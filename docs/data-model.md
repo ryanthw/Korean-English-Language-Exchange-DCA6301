@@ -1,0 +1,117 @@
+# Data Model
+
+Source: DDD "Data Design → Database Use", Figures 2–6, Tables 5–6. The ERD figures in the DDD are authoritative for columns and cardinality. This file adds the rules a developer needs when changing the schema.
+
+## Database
+
+- MySQL 8, database `languageexchangematchmaker`, **InnoDB, utf8mb4** (Korean text and emoji). Every new table must use `utf8mb4` / `utf8mb4_unicode_ci`.
+- Accessed only through Sequelize (`GG/Backend/src/models/`). `freezeTableName: true`, so the model name is the table name. Exceptions use an explicit `tableName` (e.g. `useraccount`, `AIChats`, `Transcripts`).
+- Every table has Sequelize `createdAt` / `updatedAt`.
+
+## Schema-change rules
+
+1. **Every schema change is a migration** in `GG/Backend/src/migrations/`, named `NN<verb>-<Thing>.cjs` with the next free number (currently **24**). Use CommonJS `.cjs`, because `sequelize-cli` loads it with `require`. Ignore the legacy `.mjs` files.
+2. Every migration needs a working `down`.
+3. Add the matching model in `src/models/` (ESM). Declare associations in the model's `associate`.
+4. Don't depend on `sequelize.sync()` (run at startup in `server.js`) to create tables. Production runs `npm run migrate` from the Plesk panel.
+5. Foreign keys to `useraccount.id` on **new** tables use `ON DELETE CASCADE`, so account deletion stays correct (see `APIController.deleteUser` for the manual cascade v5 needs today).
+6. Also update `GG/Backend/database/schema.mysql.sql` so a fresh install matches production (DDD Table 6).
+7. Seed catalog data with a seeder in `src/seeders/` (pattern: `seeder-Quest.cjs`).
+
+## Existing entities (v5) — summary
+
+Full columns: DDD Figures 2–5 and `DATABASE_OVERVIEW.md`.
+
+| Area | Tables | Notes |
+|---|---|---|
+| Accounts & profiles | `useraccount`, `UserProfile` (PK = FK to `useraccount.id`, 1 : 0..1), `Interest`, `UserInterest` (junction), `UserAvailability`, `MeetingModel`, `UserRatings`, `PronunciationRatings`, `UserTranslations` | `useraccount.password` is a bcrypt hash. `UserProfile.rating` is a cached average. `UserProfile.visibility` = `Show`/`Hide`. |
+| Social | `FriendRequest` (**source of truth** for friendship lifecycle), `FriendsModel` (legacy list), `ChatModel` (`aiAccessAllowed`), `MessageModel`, `PostcardModel`, `PostcardRecentMediaModel`, `VideoCallInvite`, `Transcripts` + `TranscriptUsers` | `ChatModel.senderId/receiverId` are stored as text. |
+| Games | `GameSession`, `Challenge`, `Badge`, `UserBadge` (UK userId+badgeId), `Quest`, `UserQuestProgress` | XP/level live on `useraccount` (`xp`, `level`, `gameStats` JSON cache). |
+| Teams | `Team` (`ownerID`), `TeamMember`, `TeamInvite`, `TeamMatch`, `TeamQuestProgress` | |
+| AI Assistant | `AIChats` (`userId`, `conversation` JSON text blob) | Stays as is. The tutor does **not** reuse it. |
+
+## New tables (Planned) — DDD Figure 6
+
+### `TutorScenario` — catalog, seeded by the team
+| Column | Type | Notes |
+|---|---|---|
+| id | INT PK | |
+| slug | VARCHAR UK | e.g. `cafe-order` |
+| title_en, title_ko | VARCHAR | Both required (bilingual UI) |
+| description | TEXT | Shown to learner |
+| targetLanguage | VARCHAR | `Korean` or `English` (same strings as `UserProfile.target_language`) |
+| difficulty | VARCHAR | `Beginner` / `Intermediate` / `Advanced` (same values as games) |
+| systemPrompt | TEXT | Role-play instructions for the AI. **Never sent to the browser.** |
+| isActive | BOOL | Inactive scenarios are hidden |
+
+Seeder: `src/seeders/seeder-TutorScenario.cjs`. The scenario list is `TODO(team)`. The DDD names café order, job interview and asking directions as examples.
+
+### `TutorSession` — one practice session
+| Column | Type | Notes |
+|---|---|---|
+| id | INT PK | |
+| userId | INT FK → useraccount, CASCADE | Owner. All access checks use this. |
+| scenarioId | INT FK → TutorScenario, nullable | `NULL` = free conversation |
+| targetLanguage, proficiencyLevel | VARCHAR | **Copied** from `UserProfile` at session start |
+| status | ENUM `active`,`completed`,`abandoned` | |
+| messageCount, xpEarned | INT | Cached; updated in the same transaction as message insert |
+| summary | TEXT | AI end-of-session recap |
+| saveHistory | BOOL default true | If false, delete the session's `TutorMessage` rows when it ends; keep the counts |
+| voiceEnabled | BOOL | TTS replies on/off |
+| startedAt, endedAt | DATETIME | |
+
+### `TutorMessage` — one turn
+| Column | Type | Notes |
+|---|---|---|
+| id | INT PK | |
+| sessionId | INT FK → TutorSession, CASCADE | |
+| role | ENUM `user`,`assistant` | |
+| inputMode | ENUM `text`,`voice` | Learner messages only |
+| content | TEXT | Typed text or browser STT transcript |
+| speechDurationMs | INT nullable | Voice input only. **No audio is stored.** |
+| correctedText | TEXT nullable | `NULL` if no mistakes |
+| feedback | JSON | `[{ type, original, suggestion, note }]`. `type` ∈ `grammar`,`vocabulary`,`spelling`,`politeness` (`TODO(team)`: confirm list) |
+| tokenCount | INT | Gemini tokens used. Feeds per-user daily limits. |
+
+### `TutorVocabulary`
+| Column | Type | Notes |
+|---|---|---|
+| id | INT PK | |
+| userId | INT FK, CASCADE | UK (`userId`, `term`, `language`) |
+| sessionId | INT FK → TutorSession, SET NULL | Where first seen |
+| term, translation, language | VARCHAR | |
+| timesSeen | INT default 1 | Incremented on re-encounter (upsert) |
+| mastered | BOOL default false | Set when learner uses the term correctly |
+| lastSeenAt | DATETIME | |
+
+### `UserDailyActivity` — one row per user per local day
+| Column | Type | Notes |
+|---|---|---|
+| userId | INT PK, FK, CASCADE | Composite PK (`userId`, `activityDate`) |
+| activityDate | DATE PK | In the user's `UserProfile.default_time_zone`. UTC if unset. |
+| xpEarned, gamesCompleted, tutorMessages, speakingSeconds, callMinutes | INT default 0 | Incremented (upsert) when a game finishes, a tutor message is sent, or a call ends |
+
+### `ActivityEvent` — dashboard feed
+| Column | Type | Notes |
+|---|---|---|
+| id | INT PK | |
+| recipientId | INT FK, CASCADE | The only user who can see the event |
+| actorId | INT FK, nullable, SET NULL | `NULL` for system events (badges) |
+| eventType | ENUM | `message`,`postcard`,`friend_request`,`challenge`,`team_invite`,`badge_earned`,`meeting`,`quest_completed` |
+| entityType, entityId | VARCHAR, INT | **Polymorphic, not a DB FK** (deliberate) |
+| previewText | VARCHAR(120) | Truncate server-side |
+| isRead | BOOL default false | |
+
+Index suggestions: `ActivityEvent(recipientId, createdAt)`, `TutorSession(userId, status)`, `TutorMessage(sessionId, id)`.
+
+## Planned clean-up of existing schema (DDD Table 6)
+
+Do these only as their own tasks, never on the side of a feature:
+
+| Item | Plan |
+|---|---|
+| `UserProfile.friends_list` (legacy JSON) | Drop in a migration |
+| `FriendsModel.status` overlaps `FriendRequest.status` | `FriendRequest` is the source of truth; drop the column once no code reads it |
+| `ChatModel.senderId/receiverId` stored as text | Migrate to INT and add FKs |
+| App-only FKs (FriendRequest, FriendsModel, ChatModel, PostcardModel, VideoCallInvite, Challenge, Team.ownerID, TeamInvite, TeamMatch, AIChats) | Add `FOREIGN KEY … ON DELETE CASCADE` |
+| `schema.mysql.sql` missing PostcardModel, PostcardRecentMediaModel, VideoCallInvite, TeamMatch | Add them |

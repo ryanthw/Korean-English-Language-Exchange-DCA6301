@@ -5,6 +5,15 @@ LangMatch pairs English and Korean speakers for language practice. Users build a
 **Live deployment:** https://languagematchmaker.modlangs.gatech.edu
 *(Hosted on the Georgia Tech Plesk; users on the Tech network or VPN have the most reliable access.)*
 
+## Fall 2026 Development (Team DCA-6301)
+
+This semester's team (Brock Stoller, Ryan Walker, Daniel Lim, Davis Ryan) is extending v5.0.0 with an AI Tutor, voice conversation, a Home Dashboard and improved matching.
+
+* **Specifications:** [docs/](docs/README.md) (start at `docs/README.md`; the approved design is `docs/LangMatch_Detailed_Design_Document_v2.pdf`)
+* **Agent instructions:** [AGENTS.md](AGENTS.md)
+* **Run and verify:** [docs/development.md](docs/development.md)
+* **Tasks and plans:** [docs/tasks/](docs/tasks/)
+
 ## Customer Delivery Documents
 
 | Document | Purpose |
