@@ -21,17 +21,20 @@ Key flows for this semester's features. Existing v5 flows (register → create p
 
 ## 3. Practice with voice
 
-1. In a tutor session, the learner turns on **Speak replies** (TTS toggle, saved to `voiceEnabled`).
+1. In a tutor session, spoken replies are on by default once the learner uses the mic. A speaker toggle (saved to `voiceEnabled`) mutes them.
 2. First mic use: the browser permission prompt + the notice that speech may be processed by the browser vendor.
-3. Hold the mic → "Listening…" indicator + live interim text. Release → the transcript appears in the input box, where the learner can fix recognition mistakes → the learner taps **Send** (team decision 2026-10-11: review-then-send, no auto-send).
+3. Tap the mic → "Listening…" indicator + live interim text. Tap again or stop speaking → the transcript is **sent automatically** and appears as the learner's chat bubble (Iteration Plan; team decision 2026-10-11).
 4. The reply is shown and spoken in the target language. Stop/replay buttons are on the tutor bubble.
 5. Unsupported browser / permission denied → the mic is disabled with a tooltip. Typing still works.
 
 ## 4. Home Dashboard
 
 1. After login, the user lands on `/home`, which makes one `GET /api/dashboard/summary` request (skeleton loaders while loading).
-2. Progress row: level/XP bar, streak 🔥, badges, words learned, speaking minutes this week, and a 30-day XP chart.
-3. "Up next": upcoming meetings (local time, a "Join" button when within 10 min) and pending requests with Accept/Decline.
-4. "For you": 3–5 recommendations. Partners show their reasons and a "Send request" button. Quests show progress. Tutor prompts show "Start" (→ flow 2, scenario preselected).
-5. Activity feed: newest first. Clicking an item opens its source (chat, postcards, partners, games). Items are marked read.
-6. New user with no data → empty states pointing to Complete profile / Discover / AI Tutor.
+2. "For you" (top of page): 3–5 recommendation cards, time-sensitive first. Each has a reason, a one-tap action, and a ✕ to dismiss for 24 h.
+3. Learning stats: level/XP bar, streak 🔥, words learned, games played, average pronunciation score.
+4. Social stats: friends, messages and calls/meetings this week, most active partner.
+5. Trends chart with a 7-day / 30-day / all-time toggle. Milestones: recent badges + the next 1–2 with progress bars.
+6. "Up next": upcoming meetings (local time, a "Join" button when within 10 min) and pending requests with Accept/Decline.
+7. Activity feed: newest first. Clicking an item opens its source (chat, postcards, partners, games). Items are marked read.
+8. Quick links to the main sections stay available.
+9. New user with no data → friendly empty states pointing to Complete profile / Discover / AI Tutor / Games.

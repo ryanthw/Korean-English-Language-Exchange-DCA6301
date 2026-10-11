@@ -14,7 +14,8 @@
     "migrate:status": "sequelize-cli db:migrate:status --config src/config/sequelize.config.cjs",
     "migrate:check": "node scripts/check-migrate-env.cjs",
     "check:syntax": "node scripts/check-syntax.mjs",
-    "verify": "npm run check:syntax && npm test"
+    "verify": "npm run check:syntax && npm test",
+    "lint": "eslint ."
   },
   "author": "",
   "license": "ISC",
@@ -44,6 +45,9 @@
     "zod-to-json-schema": "^3.24.6"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "globals": "^17.13.0",
     "sequelize-cli": "^6.6.5"
   },
   "engines": {

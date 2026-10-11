@@ -28,7 +28,7 @@ Requirements R-03, R-04 (bilingual, extensible UI). The refreshed UI is a **seco
 ## Responsiveness and accessibility
 
 - Mobile first. Every new page must work at **360 px** wide with no horizontal scroll. (A known v5 issue: Discover clips at unusual resolutions.)
-- All controls reachable by keyboard. The mic button also works with Space (hold).
+- All controls reachable by keyboard. The mic button toggles with Enter/Space.
 - Visible focus rings (`--ring`). Text contrast ≥ 4.5:1.
 - Tutor corrections are not shown by color alone. Use an icon/label ("Correction") as well as color.
 - Loading, empty and error states on every data-driven widget. AI errors (429/503) show a friendly retry message, not a stack trace.
@@ -39,7 +39,7 @@ Requirements R-03, R-04 (bilingual, extensible UI). The refreshed UI is a **seco
 |---|---|---|
 | `/home` | Home Dashboard | Replaces current `DashboardHome.tsx` content. Widgets per features/home-dashboard.md |
 | `/tutor` | Tutor home: scenario picker + free-conversation button + history list | Scenario cards show title in UI language, difficulty badge |
-| `/tutor/:sessionId` | Tutor conversation | Chat bubbles (reuse the `Chat.tsx` look). Learner bubble shows inline correction + expandable feedback notes. Mic button (push-to-talk), TTS toggle, End session button. Privacy notice banner on first visit |
+| `/tutor/:sessionId` | Tutor conversation | Chat bubbles (reuse the `Chat.tsx` look). Learner bubble shows inline correction + expandable feedback notes. Mic button (tap to start/stop, auto-send), speaker toggle, End session button. Privacy notice banner on first visit |
 | `/tutor/:sessionId/summary` | Session summary | Summary text, corrections recap, new words, XP earned, "Practice again" |
 | `/tutor/vocabulary` | Vocabulary list | Filter mastered / learning |
 

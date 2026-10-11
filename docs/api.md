@@ -53,25 +53,38 @@ DDD gives the message contract (example in DDD p.29). The other routes were prop
 
 ## New endpoint — Home Dashboard
 
-`GET /api/dashboard/summary` returns one object (DDD p.30) and must answer in **≤ 2 s**:
+`GET /api/dashboard/summary` returns one object (based on DDD p.30, extended for the Iteration Plan's Feature 3 stories) and must answer in **≤ 2 s**. `?range=7d|30d|all` selects the trend window (default `30d`).
 
 ```json
 {
-  "progress": { "xp": 1240, "level": 3, "streakDays": 5, "badges": 7,
-                "vocabularyLearned": 86, "speakingMinutesThisWeek": 18,
-                "last30Days": [{ "date": "2026-10-01", "xpEarned": 60 }] },
+  "learning": { "wordsLearned": 86, "gamesPlayed": 42, "xp": 1240, "level": 3, "xpIntoLevel": 240, "xpPerLevel": 500,
+                "avgPronunciationScore": 78 },
+  "social": { "friends": 4, "messagesThisWeek": 23, "callsAndMeetingsThisWeek": 2,
+              "mostActivePartner": { "id": 31, "firstName": "Jisoo", "photo": "/uploads/…" } },
+  "streak": { "days": 5, "practicedToday": false },
+  "trends": { "range": "30d", "bucket": "day",
+              "points": [{ "date": "2026-10-01", "xpEarned": 60, "activities": 4 }] },
+  "milestones": { "recent": [{ "badgeId": 3, "name": "Game Enthusiast", "earnedAt": "…" }],
+                  "next": [{ "badgeId": 7, "name": "Grammar Guru", "progress": 8, "goal": 10 }] },
   "upcoming": { "meetings": [{ "id": 12, "partner": "Minji", "startsAt": "2026-10-04T19:00:00-04:00" }],
-                "pending": { "friendRequests": 1, "challenges": 2, "teamInvites": 0 } },
-  "recommendations": { "partners": [{ "id": 31, "firstName": "Jisoo", "photo": "/uploads/…", "nativeLanguage": "Korean", "targetLanguage": "English", "score": 0.86, "reasons": ["Language swap", "2 shared interests"] }],
-                       "quests": [{ "id": 4, "title": "Win 3 grammar quizzes", "progress": 1, "goal": 3 }],
-                       "tutorPrompts": [{ "scenarioId": 2, "title": "Ordering at a café" }] },
+                "pending": { "friendRequests": 1, "challenges": 2, "teamInvites": 0, "callInvites": 0 } },
+  "recommendations": [
+    { "key": "meeting:12", "priority": 1, "reason": "Your call with Minji is in 2 hours",
+      "action": { "label": "Open schedule", "route": "/schedule" } },
+    { "key": "say-hi:31", "priority": 3, "reason": "Jisoo is online",
+      "action": { "label": "Say hi", "route": "/chat/31" } }
+  ],
   "activity": [{ "id": 77, "type": "postcard", "actor": "Minji", "preview": "Happy Chuseok!", "isRead": false, "createdAt": "…" }]
 }
 ```
 
-Plus `POST /api/dashboard/activity/read` `{ ids: number[] }` → 204, which marks the caller's feed items read.
+`reason` and `action.label` are returned as **keys + parameters** in the implementation (e.g. `{ "reasonKey": "meetingSoon", "params": { "name": "Minji", "hours": 2 } }`), so the frontend can render them in EN or KO with `t()`. The example shows rendered text for readability.
 
-Partner recommendations contain **only** `id, firstName, photo, nativeLanguage, targetLanguage, score, reasons`. Never email, age, or other private fields.
+Other dashboard endpoints:
+- `POST /api/dashboard/recommendations/:key/dismiss` → 204. Hides that card for 24 h (`RecommendationDismissal`).
+- `POST /api/dashboard/activity/read` `{ ids: number[] }` → 204. Marks the caller's feed items read.
+
+Any other user who appears in the response (partner suggestions, most active partner, online friend) is shown with **only** `id, firstName, photo` (plus `nativeLanguage, targetLanguage, score, reasons` for match suggestions). Never email, age, or other private fields.
 
 The existing `GET /api/v1/dashboard/:userId` (v5) stays until the new Home page replaces `DashboardHome.tsx`. Then delete it.
 

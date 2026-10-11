@@ -43,8 +43,10 @@ npm install --legacy-peer-deps
 |---|---|---|
 | Backend | `cd GG/Backend && npm run verify` | `check:syntax` (parses every source file) + `npm test` (Node's built-in test runner, `test/**/*.test.js`) |
 | Backend + DB | `npm run migrate:status` / `npm run migrate` on a bootstrapped DB | New migrations apply (and `npx sequelize-cli db:migrate:undo --config src/config/sequelize.config.cjs` reverts them) |
+| Backend lint | `cd GG/Backend && npm run lint` | ESLint (`eslint.config.js`). Currently 7 inherited errors, see Known issues. New code must not add errors or warnings |
 | Backend smoke | `npm run diagnose` | Node version + Sequelize can connect |
 | Frontend | `cd GG/Frontend && npm run verify` | production `vite build`, then `tsc --noEmit` (currently fails on the v5 baseline; see Known issues. New code must not add errors) |
+| Frontend lint | `cd GG/Frontend && npm run lint` | ESLint with TypeScript + React Hooks rules. 0 errors (7 warnings) on the v5 baseline, so it's **blocking** in CI |
 | CI | `.github/workflows/ci.yml` | Runs all of the above (with a MySQL service) on every push to `main` and every PR |
 | Manual | Run both servers, exercise the feature in the browser (both UI languages, 360 px width) | Behavior / UI |
 
@@ -62,6 +64,7 @@ npm install --legacy-peer-deps
 | `npm run migrate` **fails on an empty database**: `10add-game-session-challenge-badge-indexes` runs before `14create-GameSession` creates its table. There are also unnumbered duplicate migrations (`add-*.cjs`, `*.mjs`). | `Install_Guide.md` step 4 doesn't work as written | Import `database-import-all-in-one.sql` first, then `npm run migrate` (verified: server starts, health checks pass, register + login work). Follow-up task: make migrations build a DB from zero without renaming already-applied migrations. |
 | `database-import-all-in-one.sql` contains sample rows copied from the previous team's DB (names/emails) | Personal data in the repo | Deferred (team decision 2026-10-11). Replace it with synthetic seed data in a later task |
 | `tsc --noEmit` reports **66 errors** in v5 frontend code (mostly `src/api/*`, because `http.ts`'s interceptor returns `response.data` while types still say `AxiosResponse`) | Typecheck can't be a blocking gate yet | CI runs it non-blocking. Follow-up task: fix the `http` typing, then make it blocking |
+| Backend ESLint finds **7 errors** in v5 code: `matchingController.js` (unreachable code; `id`, `userNative`, `userTarget` undefined → the legacy `/api/findMatch` route throws), `aiAssistantController.js:597` (unreachable code using undefined `result`), `userController.js:293` (`return` inside `finally`; this logout handler is rewritten by task 001a) | Real bugs in rarely used paths | Backend lint is non-blocking in CI. Follow-up task: fix these, then make it blocking |
 | `vite build` warns that the main chunk is > 500 kB | Slower first load on mobile | Later: route-level code splitting |
 | Server startup still runs `sequelize.sync()` (`DB_SYNC_MODE`) | Tables not in migrations (PostcardModel, VideoCallInvite, TeamMatch) only exist through sync | Covered by DDD Table 6 clean-up |
 

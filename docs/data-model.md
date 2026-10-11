@@ -44,7 +44,7 @@ Full columns: DDD Figures 2–5 and `DATABASE_OVERVIEW.md`.
 | systemPrompt | TEXT | Role-play instructions for the AI. **Never sent to the browser.** |
 | isActive | BOOL | Inactive scenarios are hidden |
 
-Seeder: `src/seeders/seeder-TutorScenario.cjs`. Starter list (team decision 2026-10-11), one row **per target language** (12 rows): `cafe-order` (Beginner), `asking-directions` (Beginner), `weekend-plans` (Beginner), `shopping` (Intermediate), `campus-small-talk` (Intermediate), `job-interview` (Advanced). Slugs get a language suffix to stay unique (e.g. `cafe-order-ko`, `cafe-order-en`). Dr. Kim reviews the Korean prompts.
+Seeder: `src/seeders/seeder-TutorScenario.cjs`. Starter list (team decision 2026-10-11), one row **per target language** (14 rows): `cafe-order` (Beginner), `asking-directions` (Beginner), `meeting-new-friend` (Beginner), `weekend-plans` (Beginner), `shopping` (Intermediate), `campus-small-talk` (Intermediate), `job-interview` (Advanced). Slugs get a language suffix to stay unique (e.g. `cafe-order-ko`, `cafe-order-en`). Dr. Kim reviews the Korean prompts.
 
 ### `TutorSession` — one practice session
 | Column | Type | Notes |
@@ -89,7 +89,7 @@ Seeder: `src/seeders/seeder-TutorScenario.cjs`. Starter list (team decision 2026
 |---|---|---|
 | userId | INT PK, FK, CASCADE | Composite PK (`userId`, `activityDate`) |
 | activityDate | DATE PK | In the user's `UserProfile.default_time_zone`. UTC if unset. |
-| xpEarned, gamesCompleted, tutorMessages, speakingSeconds, callMinutes | INT default 0 | Incremented (upsert) when a game finishes, a tutor message is sent, or a call ends |
+| xpEarned, gamesCompleted, tutorMessages, chatMessages, speakingSeconds, callMinutes | INT default 0 | Incremented (upsert) when a game finishes, a tutor message is sent, a chat message is sent, or a call ends. `chatMessages` is added beyond DDD Figure 6 because the Iteration Plan counts chat toward the streak |
 
 ### `ActivityEvent` — dashboard feed
 | Column | Type | Notes |
@@ -101,6 +101,13 @@ Seeder: `src/seeders/seeder-TutorScenario.cjs`. Starter list (team decision 2026
 | entityType, entityId | VARCHAR, INT | **Polymorphic, not a DB FK** (deliberate) |
 | previewText | VARCHAR(120) | Truncate server-side |
 | isRead | BOOL default false | |
+
+### `RecommendationDismissal` — dashboard "not now" (Iteration Plan Feature 3 US2 AC4; not in DDD Figure 6)
+| Column | Type | Notes |
+|---|---|---|
+| userId | INT PK, FK → useraccount, CASCADE | Composite PK (`userId`, `recKey`) |
+| recKey | VARCHAR(100) PK | e.g. `say-hi:31`, `badge:grammar-guru` |
+| dismissedUntil | DATETIME | Card is hidden until this time (now + 24 h). Upsert on repeat dismissals |
 
 ### New column on an existing table
 

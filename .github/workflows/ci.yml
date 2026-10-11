@@ -37,6 +37,10 @@ jobs:
           cache-dependency-path: GG/Backend/package-lock.json
       - run: npm ci
       - run: npm run check:syntax
+      # 7 pre-existing lint errors in v5 controllers (docs/development.md → Known issues).
+      # Reported but non-blocking until those are fixed; remove continue-on-error then.
+      - run: npm run lint
+        continue-on-error: true
       # Migrations cannot build an empty DB (v5 ordering bug, see docs/development.md),
       # so bootstrap from the bundled dump first, exactly like local setup.
       - run: mysql -h 127.0.0.1 -u root languageexchangematchmaker < ../../database-import-all-in-one.sql
@@ -56,6 +60,7 @@ jobs:
           cache: npm
           cache-dependency-path: GG/Frontend/package-lock.json
       - run: npm ci --legacy-peer-deps
+      - run: npm run lint
       # 66 pre-existing type errors in v5 code (mostly http.ts interceptor typing).
       # Reported but non-blocking until the baseline is fixed; remove continue-on-error then.
       - run: npm run typecheck

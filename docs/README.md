@@ -5,8 +5,9 @@ These documents describe **what** we are building on top of the inherited LangMa
 ## Source of truth
 
 1. **[LangMatch_Detailed_Design_Document_v2.pdf](LangMatch_Detailed_Design_Document_v2.pdf)** (DDD) — the team's approved design. Section references below (e.g. "DDD Table 6") point into it.
-2. **The Markdown specs in this folder** — the implementation-level breakdown of the DDD. If one of them contradicts the DDD, the DDD wins. Fix the Markdown and tell the team.
-3. **The code** — describes v5.0.0 as it is today. Where the code and the specs differ, the specs describe the *target* and the code describes the *current state*. Each spec marks this with **Current (v5)** and **Target** labels.
+2. **[Iteration_Plan_DCA-6301.pdf](Iteration_Plan_DCA-6301.pdf)** (IP) — the team's user stories and acceptance criteria. The specs implement its stories. Where the IP and the DDD disagree, the specs follow the DDD unless the team decided otherwise (see "Differences" below).
+3. **The Markdown specs in this folder** — the implementation-level breakdown of the DDD and IP. If one of them contradicts the DDD, the DDD wins. Fix the Markdown and tell the team.
+4. **The code** — describes v5.0.0 as it is today. Where the code and the specs differ, the specs describe the *target* and the code describes the *current state*. Each spec marks this with **Current (v5)** and **Target** labels.
 
 Items marked **`TODO(team)`** are open decisions. Do not resolve them in code; ask the team.
 
@@ -37,3 +38,26 @@ Items marked **`TODO(team)`** are open decisions. Do not resolve them in code; a
 | Better partner matching | R-01 | features/matching.md |
 | Bilingual, extensible UI | R-03, R-04 | design/ui-spec.md |
 | Free to operate and secure | Client constraints | architecture.md, security.md |
+
+## Iteration Plan traceability
+
+| Iteration Plan item | Spec |
+|---|---|
+| Global Setup & Infrastructure (board, branch/PR conventions, linting, type checking, CI; global acceptance criteria) | [development.md](development.md), `/.github/workflows/ci.yml`, [AGENTS.md](../AGENTS.md) |
+| Feature 1 Voice, US1 (AC 1–6) | [features/voice.md](features/voice.md) |
+| Feature 2 AI Chatbot Tutor, US1 (AC 1–8), US2 (AC 1–4) | [features/ai-tutor.md](features/ai-tutor.md) (AC-by-AC mapping in its Acceptance section) |
+| Feature 3 Dashboard, US1 (AC 1–9), US2 (AC 1–6) | [features/home-dashboard.md](features/home-dashboard.md) |
+| (Not in IP) Partner matching improvement | [features/matching.md](features/matching.md), from DDD Table 2 / R-01 |
+| (Not in IP) Server-side sessions | [tasks/001-session-auth.md](tasks/001-session-auth.md), from DDD Security Considerations. Prerequisite for saved per-user tutor history (Tutor US2 AC3) and per-user AI limits |
+
+## Differences between the Iteration Plan and these specs (deliberate)
+
+| # | Iteration Plan says | Specs say | Why |
+|---|---|---|---|
+| 1 | Voice: backend implements text↔audio | Browser Web Speech API. The server only sees text | DDD Table 3: free, no server load, no audio stored. Whisper is too slow on shared hosting |
+| 2 | Voice AC 2: auto-detect / mixed Korean–English | Recognition uses the target language. Mixed speech is best-effort | The Web Speech API can't auto-detect language |
+| 3 | Tutor AC 6: "not just the last 10 messages" | Last 12 turns + a running summary of older turns | Keeps whole-session context within the free-tier token budget |
+| 4 | Dashboard: no activity feed | Activity feed included (20 items) | DDD Table 5 |
+| 5 | Global Setup: no authentication item | Task 001 adds server-side sessions first | DDD security design. The tutor/dashboard need a trusted user identity. **Team: add an "Authentication / sessions" row to the IP's Global Setup** |
+| 6 | Global AC: "database can be created using the migration/setup process" | Works via the bundled SQL import + `npm run migrate`. Migrations alone fail on an empty DB | Inherited v5 migration-order bug (development.md → Known issues) |
+| 7 | Global Setup: create a project board | Not in the repo | `TODO(team)`: link the board here (GitHub Projects, Trello, …) |

@@ -51,7 +51,7 @@ Source: DDD "Security and Privacy Considerations" (System Architecture) and "Sec
   | Before first microphone use | Your browser converts your speech to text. In some browsers (such as Chrome), this happens on the browser company's servers. LangMatch never receives or stores your audio. | 음성은 브라우저가 텍스트로 변환합니다. 일부 브라우저(예: Chrome)에서는 이 변환이 브라우저 회사의 서버에서 이루어집니다. LangMatch는 사용자의 음성을 받거나 저장하지 않습니다. |
 
   The AI Assistant recorder sends audio to Gemini (unlike the tutor), so its notice says "AI Assistant" instead of "AI Tutor", and it does **not** use the "never receives your audio" sentence.
-- **No tutor audio** reaches or is stored by LangMatch. The microphone listens only while the button is held, with a visible indicator.
+- **No tutor audio** reaches or is stored by LangMatch. The microphone listens only after the learner taps the mic, until they tap again or stop speaking, with a visible indicator.
 - **Retention:** `TutorSession.saveHistory = false` → delete that session's messages when it ends. Users can delete tutor and assistant history.
 
 ## Abuse and cost control

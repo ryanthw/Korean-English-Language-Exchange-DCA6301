@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Iteration Plan area | Global Setup & Infrastructure |
+| Source | DDD Security Considerations Q3–Q4 (planned session cookie + middleware). **Not in the Iteration Plan.** It's a prerequisite for IP Feature 2 US2 AC3 (saved per-user tutor history) and per-user AI limits. The team will add it to the IP's Global Setup |
 | Specs | [security.md](../security.md) (Authentication, Authorization), [api.md](../api.md) (conventions, error body), [architecture.md](../architecture.md) (Passenger/no in-memory state), DDD "Security Considerations" Q3–Q4 |
 | Owner / reviewers | Owner: Davis Ryan. Reviewers: Brock Stoller, Ryan Walker, Daniel Lim |
 | Branch | `task/001-session-auth` |
