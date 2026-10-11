@@ -63,6 +63,8 @@ npm install
    CREATE SCHEMA languageexchangematchmaker;
    ```
 3. Either set your MySQL root password to empty (`SET PASSWORD FOR 'root'@'localhost' = '';`) **or** edit `GG/Backend/src/config/sequelize.config.cjs` and put your password where the value is `null`.
+> **Note (Fall 2026):** migrations currently fail on an *empty* database (ordering bug; see `docs/development.md` → Known issues). Import `database-import-all-in-one.sql` (step 5) **before** running step 4.
+
 4. Run the migrations:
    ```bash
    cd GG/Backend

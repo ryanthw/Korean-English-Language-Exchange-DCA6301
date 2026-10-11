@@ -1,0 +1,22 @@
+# Local development database only (production uses Plesk MySQL).
+#   docker compose up -d db      # start MySQL 8 on localhost:3306
+#   docker compose down          # stop (data kept in the "mysql-data" volume)
+# Matches the defaults in GG/Backend/.env.example (root, empty password).
+services:
+  db:
+    image: mysql:8.0
+    environment:
+      MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+      MYSQL_DATABASE: languageexchangematchmaker
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1"]
+      interval: 5s
+      retries: 20
+
+volumes:
+  mysql-data:

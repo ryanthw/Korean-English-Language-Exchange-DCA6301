@@ -5,14 +5,17 @@
   "type": "module",
   "main": "src/server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node --test \"test/**/*.test.js\"",
     "start": "nodemon --exec babel-node src/server.js",
     "serve": "node src/server.js",
     "diagnose": "node -e \"console.log('Node OK:', process.version); import('./src/models/index.js').then(db => db.default.sequelize.authenticate().then(() => { console.log('DB OK'); process.exit(0); })).catch(e => { console.error('ERROR:', e.message); process.exit(1); })\"",
     "check": "node --input-type=module -e \"try { await import('./src/server.js'); } catch(e) { console.error(e); process.exit(1); }\"",
     "migrate": "sequelize-cli db:migrate --config src/config/sequelize.config.cjs",
     "migrate:status": "sequelize-cli db:migrate:status --config src/config/sequelize.config.cjs",
-    "migrate:check": "node scripts/check-migrate-env.cjs"
+    "migrate:check": "node scripts/check-migrate-env.cjs",
+    "check:syntax": "node scripts/check-syntax.mjs",
+    "verify": "npm run check:syntax && npm test",
+    "lint": "eslint ."
   },
   "author": "",
   "license": "ISC",
@@ -42,6 +45,12 @@
     "zod-to-json-schema": "^3.24.6"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "globals": "^17.13.0",
     "sequelize-cli": "^6.6.5"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

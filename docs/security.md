@@ -1,0 +1,76 @@
+# Security and Privacy
+
+Source: DDD "Security and Privacy Considerations" (System Architecture) and "Security Considerations" questions 1–7 (Data Design). The DDD wins on any conflict.
+
+## Authentication
+
+**Current (v5) — known vulnerability.** Login (`POST /api/login`, `userController.handleLogin`) checks the bcrypt hash and returns the user's `id`. The browser stores it in `sessionStorage["lm_userId"]` (`AuthContext.tsx`) and sends it as a path/query/body parameter. **The server trusts that ID on every request.** A modified client can read or change any user's data, including `DELETE /api/v1/delete-user/:id`. In addition:
+- `userController.js` keeps a module-level `currUser`, so `POST /api/logout` logs out whoever logged in **last on that server process**, not the caller.
+- `RequireAuthLayout.tsx` only checks that sessionStorage has an ID. That is a UI convenience, not security.
+- `GET /api/v1/users` returns every `useraccount` row (emails + password hashes) without login, and `GET /api/getUser/:userId` returns any user's row including `password`. `POST /api/games/award-xp` lets any caller grant XP to anyone.
+- The frontend never calls `POST /api/logout`.
+
+**Target (this semester, DDD Q4):**
+- On successful login the server issues a **signed session cookie**: `HttpOnly`, `Secure` in production, `SameSite=Lax`, signed with `SESSION_SECRET` from the environment.
+- Sessions must survive Passenger restarts and work across processes. **Store them in MySQL, not memory.**
+- Middleware on the Express API Server rejects any `/api` request without a valid session with **401** `{ code: "UNAUTHENTICATED" }`. Public allow-list: login, register, logout, `GET /api/auth/me`, `/api/health`, `/api/db-health`.
+- Handlers take the caller's identity from the session (`req.user.id`), never from the request.
+- Logout destroys the server session and clears the cookie.
+- Idle session lifetime: 7 days, rolling (team decision 2026-10-11).
+- Implemented by **[tasks/001-session-auth.md](tasks/001-session-auth.md)**.
+
+**Passwords:** bcrypt, cost 10 (`userService.js`). Never log, return, or compare plain-text passwords. Never include `password` in any response. Use `attributes: { exclude: ['password'] }`.
+
+## Authorization rules
+
+| Resource | Rule |
+|---|---|
+| Own account/profile, interests, availability | Write: owner only. Read: owner, or anyone if `visibility = Show` (public fields only) |
+| Chat + messages | Participants only (`privacyService.assertParticipant`) |
+| Tutor sessions, messages, vocabulary | Owner only (`TutorSession.userId`) → otherwise **403** |
+| Transcripts | Users linked in `TranscriptUsers` |
+| Postcards | Sender or recipient |
+| Activity feed | `recipientId` only. Never reveals activity between two other users |
+| Meetings, call invites, challenges, friend requests | The two participants |
+| Teams | Members read; owner edits/kicks/disbands |
+| Catalog admin (`POST/PUT/DELETE /api/quests`, `POST /api/badges/sync`, `POST /api/v1/interests`) | No admin role exists yet. Require login, and return **403 in production** until an admin role is designed (team decision 2026-10-11). |
+
+**Public profile fields** (what other users may see): `id, firstName, profileImage, native_language, target_language, target_language_proficiency, bio, interests, matchScore`. Showing `age, gender, profession, mbti, zodiac` on Discover cards is a v5 product decision; keep it. **Email is never public.** v5 `getDiscoverUsers` currently returns `ua.email`; remove it in task 002.
+
+## AI and voice privacy
+
+- **Only the LLM Gateway** (`src/Service/llmGateway.js`) holds the Gemini key and calls Gemini.
+- **Data minimization (tutor):** send only conversation text, scenario prompt, target language and proficiency. **Never names, emails, or other profile fields.**
+- **Prompts are assembled server-side.** The client sends only `content`. `systemPrompt` never leaves the server. User text is placed in the user turn, never concatenated into system instructions (prompt-injection mitigation).
+- **Consent flags:** `ChatModel.aiAccessAllowed` and `Transcripts.aiAccess` must be true before chat/transcript content is sent to Gemini (`privacyService.assertAIAllowed`). Target: `aiAccessAllowed` becomes true only after **both** participants opt in.
+- **Notices (UI)** (wording approved 2026-10-11; Korean drafts **pending Dr. Kim's review**):
+
+  | Where | English | Korean (draft) |
+  |---|---|---|
+  | AI Tutor screen (first visit) and AI Assistant voice recorder | Your conversations with the AI Tutor are processed by Google's Gemini AI. Please don't share personal information such as your full name, phone number, or address. | AI 튜터와의 대화는 Google의 Gemini AI가 처리합니다. 실명, 전화번호, 주소 등 개인정보는 공유하지 마세요. |
+  | Before first microphone use | Your browser converts your speech to text. In some browsers (such as Chrome), this happens on the browser company's servers. LangMatch never receives or stores your audio. | 음성은 브라우저가 텍스트로 변환합니다. 일부 브라우저(예: Chrome)에서는 이 변환이 브라우저 회사의 서버에서 이루어집니다. LangMatch는 사용자의 음성을 받거나 저장하지 않습니다. |
+
+  The AI Assistant recorder sends audio to Gemini (unlike the tutor), so its notice says "AI Assistant" instead of "AI Tutor", and it does **not** use the "never receives your audio" sentence.
+- **No tutor audio** reaches or is stored by LangMatch. The microphone listens only after the learner taps the mic, until they tap again or stop speaking, with a visible indicator.
+- **Retention:** `TutorSession.saveHistory = false` → delete that session's messages when it ends. Users can delete tutor and assistant history.
+
+## Abuse and cost control
+
+- Per-user daily AI limits → 429 (see api.md). Limits must not be in-memory only.
+- Validate all request bodies (zod). Cap tutor message length at 1000 characters.
+- Rate-limit `POST /api/login` per IP+email: **5 failed attempts per 15 minutes**, then 429 until the window passes (team decision 2026-10-11). Store counters in MySQL. This is a separate task after 001 (it's out of scope for 001).
+
+## Uploads
+
+- Images: JPEG/PNG/GIF/WebP, ≤ 5 MB, renamed `<epoch-ms>-<random>.<ext>`. **Planned:** check content type, not just extension.
+- Recordings: `.webm` ≤ 100 MB, currently saved in `uploads/recordings/` **inside the public `/uploads` path with predictable names** (`recording-<userId>-<ts>.webm`). **Planned:** move them outside the web root and delete each one after transcription.
+
+## Secrets and configuration
+
+- Secrets live only in server environment variables (Plesk) or a local, **untracked** `GG/Backend/.env`. Template: `GG/Backend/.env.example`.
+- ⚠️ **v5 committed `GG/Backend/.env` to git**, including live Gemini/Agora keys and DB credentials (the file also contains merge-conflict markers). This branch removes it from tracking. **The team must rotate those keys** (Google AI Studio, Agora console, Plesk DB password) because they remain in git history.
+- Never commit `.env`, keys, tokens, DB dumps with real user data, or `uploads/`.
+
+## Transport
+
+HTTPS only in production (Plesk-managed TLS). It's also required for microphone access. CORS allow-list is in `server.js` (production domain + localhost in dev; extend with `CORS_ORIGINS`). DB is reachable only via localhost/socket. Agora tokens expire after 1 h. **Planned:** enable Agora AES-GCM channel encryption.
