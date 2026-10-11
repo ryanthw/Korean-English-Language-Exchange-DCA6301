@@ -43,7 +43,7 @@ Items marked **`TODO(team)`** are open decisions. Do not resolve them in code; a
 
 | Iteration Plan item | Spec |
 |---|---|
-| Global Setup & Infrastructure (board, branch/PR conventions, linting, type checking, CI; global acceptance criteria) | [development.md](development.md), `/.github/workflows/ci.yml`, [AGENTS.md](../AGENTS.md) |
+| Global Setup & Infrastructure (branch/PR conventions, linting, type checking, CI; global acceptance criteria). No project board (difference #7) | [development.md](development.md), `/.github/workflows/ci.yml`, [AGENTS.md](../AGENTS.md) |
 | Feature 1 Voice, US1 (AC 1–6) | [features/voice.md](features/voice.md) |
 | Feature 2 AI Chatbot Tutor, US1 (AC 1–8), US2 (AC 1–4) | [features/ai-tutor.md](features/ai-tutor.md) (AC-by-AC mapping in its Acceptance section) |
 | Feature 3 Dashboard, US1 (AC 1–9), US2 (AC 1–6) | [features/home-dashboard.md](features/home-dashboard.md) |
@@ -60,4 +60,4 @@ Items marked **`TODO(team)`** are open decisions. Do not resolve them in code; a
 | 4 | Dashboard: no activity feed | Activity feed included (20 items) | DDD Table 5 |
 | 5 | Global Setup: no authentication item | Task 001 adds server-side sessions first | DDD security design. The tutor/dashboard need a trusted user identity. **Team: add an "Authentication / sessions" row to the IP's Global Setup** |
 | 6 | Global AC: "database can be created using the migration/setup process" | Works via the bundled SQL import + `npm run migrate`. Migrations alone fail on an empty DB | Inherited v5 migration-order bug (development.md → Known issues) |
-| 7 | Global Setup: create a project board | Not in the repo | `TODO(team)`: link the board here (GitHub Projects, Trello, …) |
+| 7 | Global Setup: create a project board | No project board | Team decision (2026-10-11): not used this semester. Work is tracked through the task files in [tasks/](tasks/) and pull requests |
