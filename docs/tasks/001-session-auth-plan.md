@@ -5,7 +5,7 @@
 | Task | [001-session-auth.md](001-session-auth.md) |
 | Proposed by | Claude Code (Opus 5.5), 2026-10-08 |
 | Inputs read | Task 001; docs/security.md, api.md, architecture.md, data-model.md, development.md; DDD v2 §Security Considerations; the repository (below) |
-| Status | **PROPOSED — not implemented. Implementation starts only after the team signs off in "Team review" at the bottom.** |
+| Status | **APPROVED WITH CHANGES (2026-10-11)**: split into 001a / 001b. See "Team review" at the bottom. Not yet implemented. |
 
 ## 1. What I found in the repository
 
@@ -43,6 +43,8 @@ CSRF: `SameSite=Lax` blocks cross-site POST/PUT/DELETE cookies. CORS already res
 ```
 cors → express.json/urlencoded → session(store) → /uploads static → /api/health, /api/db-health
 → app.use('/api', requireAuth)     // skips allow-list
+→ requireAuth on legacy web.js paths (/Register, /CreateProfile, /UpdateProfile, /Dashboard, /findFriends,
+  /createFriends, /populateData, /Translator, /Chat*, /Message*)   // team decision #2
 → web routes, api routes (with per-route self(...) guards) → SPA fallback
 ```
 
@@ -61,7 +63,8 @@ cors → express.json/urlencoded → session(store) → /uploads static → /api
 | `GET /api/auth/me` (new, in `web.js` next to login) | 200 `{ id, user }` with `password` excluded, or 401 |
 | `GET /api/getUser/:userId` | `attributes: { exclude: ['password'] }` in `userService.getUserInfoById` |
 | `GET /api/v1/users`, `POST /api/v1/create-user`, `PUT /api/v1/update-user` | Delete routes and the controller functions → 404 |
-| Legacy `web.js` non-`/api` routes | Delete (pending team decision #2). Keep `GET /` (EJS home) |
+| Legacy `web.js` non-`/api` routes | Keep, behind `requireAuth` (team decision #2). `SELF(...)` where they take an id: `/Chats/:userId` (params.userId), `/Chat/:senderId/:receiverId` (params.senderId), `POST /Chat` and `POST /Message` (body.senderId), `/createFriends/:id1/:id2` (params.id1). Keep `GET /` (EJS home) public |
+| Catalog endpoints (quests CRUD, `badges/sync`, `POST interests`) | New `devOnly` guard: 403 `{ code: 'FORBIDDEN' }` when `NODE_ENV=production` (team decision #4) |
 | `DELETE /api/v1/delete-user/:id` | `self('params.id')`. Also delete that user's rows in `Session` inside the existing transaction, then destroy the current session |
 | `POST /api/v1/create-profile`, `PUT /api/v1/update-profile` | `self('body.id')` |
 | Chat/messages | `self(...)` on `chats/:userId`, `createChat/:senderId`, `conversation/:senderId`, `POST messages (body.senderId)`. `GET messages/:chatId` → `privacyService.assertParticipant(chatId, req.user.id)` |
@@ -100,8 +103,8 @@ Split `server.js` into `src/app.js` (`export function createApp({ sessionStore }
 1. Extract `src/app.js` from `server.js`. Run the app, smoke-test `/api/health` and login. (No behavior change.)
 2. Migration + `Session` model + `config/session.js`. Wire the session middleware **without** `requireAuth`. Login/register set the session. Add `/api/auth/me`. Fix logout and `currUser`. Add the password exclusion.
 3. Frontend: AuthContext `/me` bootstrap, logout API call, 401 interceptor, loading state. Verify the UI end-to-end while the server is still permissive.
-4. Delete the dangerous/unused endpoints and the legacy `web.js` routes.
-5. Turn on `requireAuth` for `/api`. Run the manual smoke checklist (§6).
+4. Delete the dangerous/unused endpoints (`users`, `create-user`, `update-user`). Add the `devOnly` guard to catalog endpoints.
+5. Turn on `requireAuth` for `/api` and the legacy `web.js` paths. Run the manual smoke checklist (§6).
 6. Add `self(...)` guards router by router (api.js, games, challenges, teams, quests, badges, uploads, call-invite). Re-run the smoke checklist after each router.
 7. Tests (written alongside steps 2, 5 and 6), docs, `.env.example`.
 
@@ -132,15 +135,18 @@ Two accounts (A, B) that are friends. As A: login → Home → Discover (send re
 | Missing `SESSION_SECRET` on Plesk | Fail fast at startup in production with a clear log line. Add to the deploy checklist. |
 | Existing logged-in users after deploy | Everyone must log in once (no session yet). Acceptable. Tell the client. |
 | Session table growth | The store's `checkExpirationInterval` cleans expired rows. |
+| Legacy `GET /populateData` (kept per decision #2) still changes data on a GET. `SameSite=Lax` cookies *are* sent on top-level cross-site GET navigations, so a malicious link could make a logged-in user create a junk account | Low impact (creates an account, doesn't touch the victim's data). Recommend converting it to POST or deleting it in task 002 |
 | Scope creep into task 002 (resource ownership everywhere) | Only the endpoints listed in the task get ownership logic. Others get the identity guard only. |
 
 ## 8. Questions for the team
 
-1. Session lifetime: 7-day rolling (my recommendation) or browser-session-only?
-2. Delete the legacy `web.js` non-`/api` routes (my recommendation) or keep them behind auth?
-3. Approve adding `express-session` and `connect-session-sequelize` (option A)?
-4. `POST /api/badges/sync`, quest CRUD and `POST /api/v1/interests` will be "any logged-in user" until an admin role exists. OK, or disable them in production now?
-5. `PUT /api/v1/update-rating` and `POST /api/v1/add-comment`: is the `userId` the rater or the person rated? (The handler is ambiguous. I'll leave them READ-OTHER until you confirm.)
+All answered 2026-10-11 (see [task decisions](001-session-auth.md#team-decisions-2026-10-11)):
+
+1. Session lifetime → **7-day rolling.**
+2. Legacy `web.js` routes → **keep, behind `requireAuth`** (not deleted, unlike my recommendation).
+3. Libraries → **approved** (option A).
+4. Catalog endpoints → **403 in production** until an admin role exists.
+5. Rating/comment → `user_id` is the **person rated** (checked in code; the rater isn't stored). **Login only now**, redesign later.
 
 ## Appendix A — Route classification
 
@@ -148,10 +154,10 @@ Legend: **PUBLIC** (no session) · **SELF(x)** (x must equal the session user) �
 
 | Router | Classification |
 |---|---|
-| web.js | PUBLIC: `POST /api/login`, `POST /api/logout`, `GET /api/auth/me` (new). OTHER: `GET /api/getUser/:userId` (no password), `GET /api/getProfile/:userId`. SELF(params.userId): `GET /api/findMatch/:userId/...`. AUTH: `POST /api/addFriend`. REMOVE: `/Register`, `/Translator`, `/CreateProfile`, `/UpdateProfile`, `/Dashboard`, `/findFriends`, `/createFriends/:id1/:id2`, `/populateData`, `/Chat`, `/Chats/:userId`, `/Chat/:s/:r`, `/Message`, `/Message/:chatId` |
-| api.js — account/profile | PUBLIC: `POST register`. REMOVE: `GET users`, `POST create-user`, `PUT update-user`. SELF(params.id): `DELETE delete-user/:id`. SELF(body.id): `POST create-profile`, `PUT update-profile`. SELF(query.requesterId): `GET discover-users`, `GET user-names`. OTHER: `GET getUserProfile/:userId`, `GET getUserProficiencyAndRating/:userId`. AUTH: `GET user-preferences`, `GET profile-customization-options`, `POST feedback`, `POST update-rating`, `POST add-comment` (Q5) |
+| web.js | PUBLIC: `POST /api/login`, `POST /api/logout`, `GET /api/auth/me` (new). OTHER: `GET /api/getUser/:userId` (no password), `GET /api/getProfile/:userId`. SELF(params.userId): `GET /api/findMatch/:userId/...`. AUTH: `POST /api/addFriend`. Legacy, AUTH (decision #2): `/Register`, `/Translator`, `/CreateProfile`, `/UpdateProfile`, `/Dashboard`, `/findFriends`, `/populateData`, `/Message/:chatId`. Legacy, SELF: `/Chats/:userId` (params.userId), `/Chat/:s/:r` (params.senderId), `POST /Chat` and `POST /Message` (body.senderId), `/createFriends/:id1/:id2` (params.id1) |
+| api.js — account/profile | PUBLIC: `POST register`. REMOVE: `GET users`, `POST create-user`, `PUT update-user`. SELF(params.id): `DELETE delete-user/:id`. SELF(body.id): `POST create-profile`, `PUT update-profile`. SELF(query.requesterId): `GET discover-users`, `GET user-names`. OTHER: `GET getUserProfile/:userId`, `GET getUserProficiencyAndRating/:userId`. AUTH: `GET user-preferences`, `GET profile-customization-options`, `POST feedback`, `POST update-rating`, `POST add-comment` (Q5: login only, redesign later) |
 | api.js — friends | SELF(params.userId): `friends/:userId`, `friends-leaderboard/:userId`, `friendRequests/:userId`. SELF(body.userId): `PUT friendRequests/:requestId/accept\|reject` *(002)*. SELF(body.requesterId): `POST addTrueFriend`, `DELETE removeTrueFriend` (verify field). SELF(body.userId / query.userId): `POST addToFriendsList`, `GET getFriendsList`. AUTH: `POST addFriend` |
-| api.js — interests/availability | GET `users/:userId/interests` and `.../availability` → OTHER. POST/PUT/DELETE on both → SELF(params.userId). `GET interests` AUTH. `POST interests` AUTH (Q4) |
+| api.js — interests/availability | GET `users/:userId/interests` and `.../availability` → OTHER. POST/PUT/DELETE on both → SELF(params.userId). `GET interests` AUTH. `POST interests` **devOnly** (Q4) |
 | api.js — meetings/calls | SELF(params.userId): `GET meetings/:userId`. SELF(body.user1_id): `POST createMeeting`, `DELETE deleteMeeting`, `PUT moveMeeting` *(002; verify which field is the actor)*. AUTH: `POST agora/token`, `POST zoom/create-meeting` |
 | api.js — chats/messages | SELF(params.userId): `GET chats/:userId`. SELF(params.senderId): `PUT createChat/:senderId/:receiverId`, `GET conversation/:senderId/:receiverId`. SELF(body.senderId): `POST messages` + participant check. Participant check: `GET messages/:chatId`, `PUT chats/:chatId/privacy`, `POST (ai-)assistant/parse/:chatId` |
 | api.js — postcards | SELF(params.userId): `received`, `sent`, `recent-media`. SELF(params.senderId): `limit/:senderId/:receiverId`. SELF(body.senderId): `POST postcards`. SELF(body.userId): `PUT :postcardId/read`, `DELETE :postcardId` *(002)* |
@@ -159,8 +165,8 @@ Legend: **PUBLIC** (no session) · **SELF(x)** (x must equal the session user) �
 | games (`/api/games`) | OTHER: `GET user-stats/:userId`. SELF(params.userId): `GET sessions/:userId`. SELF(body.userId): all `*/start`, `*/submit`, `POST submit`, `POST award-xp` |
 | challenges | OTHER: `GET user/:userId`, `GET user/:userId/stats`, `GET :id`. SELF(params.userId): `GET friends/:userId`. SELF(body.challengerId): `POST /`. SELF(body.userId): `accept`, `decline`, `submit-score`, `DELETE :id` *(002)* |
 | teams | OTHER: `GET my-team/:userId`, `GET search`. SELF(params.userId): `matchmake`, `current-match`, `invites/:userId`. SELF(body.userId): `create`, `join`, `leave`, invite `accept`/`decline` *(002)*. SELF(body.ownerId): `update`, `kick`, `disband`, `end-match` *(002: verify owner)*. SELF(body.inviterId): `invite`, `send-invite` |
-| quests | AUTH: `GET /`, `GET team/:teamId`, `GET team-vs/...`, `POST/PUT/DELETE` catalog (Q4). SELF(params.userId): `GET user/:userId`. SELF(body.userId): `POST user/increment`, `POST team/increment` |
-| badges | OTHER: `GET user/:userId`, `GET user/:userId/all`. SELF(params.userId): `POST user/:userId/check`. AUTH: `POST sync` (Q4) |
+| quests | AUTH: `GET /`, `GET team/:teamId`, `GET team-vs/...`, `POST/PUT/DELETE` catalog → **devOnly** (Q4). SELF(params.userId): `GET user/:userId`. SELF(body.userId): `POST user/increment`, `POST team/increment` |
+| badges | OTHER: `GET user/:userId`, `GET user/:userId/all`. SELF(params.userId): `POST user/:userId/check`. **devOnly**: `POST sync` (Q4) |
 | uploads | SELF(body.userId) **after multer**: `POST profile`, `POST team`, `POST postcard`. SELF(body.userId): `DELETE profile`, `DELETE team` |
 | call-invite | SELF(body.callerId): `POST /`. SELF(params.userId): `GET incoming/:userId`. SELF(body.userId): `accept`, `decline`, `cancel` *(002)* |
 
@@ -170,17 +176,20 @@ Fields marked "verify" are confirmed by reading the handler during step 6, befor
 
 ## Team review
 
-*To be completed by the team. The plan is not approved until this section is filled in.*
+*Completed 2026-10-11.*
 
 | | |
 |---|---|
-| Reviewed by / date | |
-| Does the plan follow our DDD security design (signed cookie, middleware on every `/api` request, identity from session, 401/403)? | |
-| Decisions on Questions 1–5 | |
-| Changes we're making to the plan | |
-| Approved to implement? | ☐ Yes ☐ Yes with changes ☐ No |
+| Reviewed by / date | Davis Ryan (task owner), 2026-10-11. Reviewers Brock Stoller, Ryan Walker and Daniel Lim to confirm at the next team meeting |
+| Does the plan follow our DDD security design (signed cookie, middleware on every `/api` request, identity from session, 401/403)? | Yes |
+| Decisions on Questions 1–5 | Recorded 2026-10-11 in §8 and in the task file |
+| Changes we're making to the plan | 1. **Split the task.** **001a** = steps 1–5: the `app.js` split, session store + migration, login/register/logout/`/me`, frontend auth bootstrap + 401 handling, removing the dangerous endpoints, `devOnly` catalog guard, `requireAuth` on `/api` + legacy routes, and the explicit ownership checks in task item 7 (delete-user, create/update-profile, award-xp, chat). **001b** = step 6: per-route `self()` guards across the remaining routers (Appendix A), one router per commit with the smoke checklist. 2. Legacy `web.js` routes stay behind login instead of being deleted (decision #2). 3. Catalog endpoints are `devOnly` (decision #4). |
+| Approved to implement? | ☐ Yes ☑ **Yes with changes** ☐ No |
 
-Points we suggest the team check specifically:
-- Is splitting `server.js` into `app.js` (§2.5) acceptable scope for this task, or a separate task?
-- Is guarding ~110 routes in one task too large? An alternative split: 001a = sessions + `requireAuth` + dangerous-endpoint removal; 001b = per-route `self()` guards.
-- Do the OTHER classifications in Appendix A expose more than the DDD allows (e.g. `getUserProfile` returns age/MBTI to any logged-in user; DDD only restricts *dashboard recommendations* to public fields)?
+Review points and the team's answers:
+
+| Point raised | Team decision |
+|---|---|
+| Is splitting `server.js` into `app.js` (§2.5) acceptable scope for this task? | **Accept in 001a.** It's mechanical, it's required for the HTTP tests, and production behavior doesn't change. |
+| Is guarding ~110 routes in one task too large? | **Yes, so we're splitting into 001a / 001b** (see Changes). That keeps each PR reviewable and gets the critical fixes (sessions, password-hash leaks, delete-user) out first. |
+| Do the OTHER classifications expose more than the DDD allows (e.g. `getUserProfile` returns age/MBTI to any logged-in user)? | **Acceptable for 001.** It matches v5 Discover behavior. Which profile fields are public will be revisited in task 002. |

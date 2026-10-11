@@ -4,9 +4,10 @@
 |---|---|
 | Iteration Plan area | Global Setup & Infrastructure |
 | Specs | [security.md](../security.md) (Authentication, Authorization), [api.md](../api.md) (conventions, error body), [architecture.md](../architecture.md) (Passenger/no in-memory state), DDD "Security Considerations" Q3–Q4 |
-| Owner / reviewers | `TODO(team)` |
+| Owner / reviewers | Owner: Davis Ryan. Reviewers: Brock Stoller, Ryan Walker, Daniel Lim |
 | Branch | `task/001-session-auth` |
-| Plan | [001-session-auth-plan.md](001-session-auth-plan.md) (agent-proposed, team-reviewed) |
+| Plan | [001-session-auth-plan.md](001-session-auth-plan.md) (agent-proposed; team-approved with changes 2026-10-11) |
+| Delivery | **001a** (branch `task/001a-sessions`): scope items 1–5, 7–11 → acceptance 1–3, 5–11. **001b** (branch `task/001b-identity-guards`): scope item 6 → acceptance 3, 4, 9 re-checked per router |
 
 ## Why this is first
 
@@ -17,14 +18,14 @@ The AI Tutor, the Home Dashboard and the per-user AI rate limits all need to kno
 **In scope**
 
 1. **Session issuance.** On successful login *and* registration, the server creates a session tied to the user's id and sets a signed cookie: `HttpOnly`, `SameSite=Lax`, `Secure` when `NODE_ENV=production`, signed with `SESSION_SECRET`. Regenerate the session ID on login (prevents session fixation).
-2. **Persistent session store in MySQL** via a new migration (survives Passenger restarts and multiple processes). Rolling idle expiry, 7 days (proposal; see open decisions).
+2. **Persistent session store in MySQL** via a new migration (survives Passenger restarts and multiple processes). Rolling idle expiry, 7 days (team decision 2026-10-11).
 3. **`GET /api/auth/me`** → 200 `{ id, user }` (no password) or 401.
 4. **Logout** (`POST /api/logout`) destroys the caller's session, clears the cookie and sets *that* user's `loggedIn = false`. Remove the module-level `currUser` in `userController.js`.
 5. **`requireAuth` middleware** on every `/api` route except the public allow-list: `POST /api/login`, `POST /api/v1/register`, `POST /api/logout`, `GET /api/auth/me`, `GET /api/health`, `GET /api/db-health`. Unauthenticated → **401** `{ code: "UNAUTHENTICATED", message }`. Sets `req.user = { id }`.
 6. **Identity enforcement for existing endpoints.** Where a v5 endpoint takes the *acting* user's id from the path/body/query (`userId`, `senderId`, `requesterId`, `ownerId`, `challengerId`, `inviterId`, `callerId`, …), the server rejects a value that differs from `req.user.id` with **403** `{ code: "FORBIDDEN" }`. Endpoints that legitimately read *another* user's public data (profile view, game profile, badges) stay readable to any logged-in user.
 7. **Explicit ownership checks** on the highest-risk endpoints: `DELETE /api/v1/delete-user/:id`, `POST /api/v1/create-profile`, `PUT /api/v1/update-profile` (both use `req.body.id`), `POST /api/games/award-xp`, chat/message endpoints (participant check via `privacyService.assertParticipant`).
 8. **Remove unused, dangerous v1 endpoints.** `GET /api/v1/users` returns `SELECT * FROM useraccount`, **including every email and password hash**. `POST /api/v1/create-user` and `PUT /api/v1/update-user` are tutorial leftovers that write arbitrary accounts. The frontend uses none of them. Also, `GET /api/getUser/:userId` (used by the Games profile page) returns the full `useraccount` row **including `password`**. Exclude it.
-9. **Legacy non-`/api` routes in `web.js`** (`/Register`, `/CreateProfile`, `/UpdateProfile`, `/Dashboard`, `/findFriends`, `/createFriends/:id1/:id2`, `/populateData`, `/Chat*`, `/Message*`, `/Translator`) are unused by the current frontend. Disable them (see open decisions).
+9. **Legacy non-`/api` routes in `web.js`** (`/Register`, `/CreateProfile`, `/UpdateProfile`, `/Dashboard`, `/findFriends`, `/createFriends/:id1/:id2`, `/populateData`, `/Chat*`, `/Message*`, `/Translator`) are unused by the current frontend. **Keep them, but behind `requireAuth`** (team decision). Identity guards apply where they take a user id.
 10. **Frontend.** `AuthContext` determines login state from `GET /api/auth/me` on load (not from sessionStorage alone). An Axios response interceptor sends any 401 to `/login`. Logout calls `POST /api/logout` before clearing local state. The frontend may keep sending its own `userId` in existing calls (they will match), so existing pages keep working without a rewrite.
 11. **Tests + config.** Automated tests for the middleware and the auth endpoints. `SESSION_SECRET` added to `.env.example` (done) and documented for Plesk.
 
@@ -50,8 +51,10 @@ The AI Tutor, the Home Dashboard and the per-user AI rate limits all need to kno
 10. `npm run migrate` creates the session table on a freshly bootstrapped DB (docs/development.md), and `db:migrate:undo` removes it.
 11. `GG/Backend: npm run verify` and `GG/Frontend: npm run verify` pass. New tests cover items 2, 3, 4, 5 and 7.
 
-## Open decisions for the team (resolve before implementation)
+## Team decisions (2026-10-11)
 
-1. Session lifetime: 7-day rolling (proposal) vs. browser-session only (closer to v5's sessionStorage behavior).
-2. Legacy `web.js` non-`/api` routes: **disable** (proposal; the frontend doesn't use them) vs. protect with `requireAuth`.
-3. Session library: see plan (express-session + Sequelize store is the proposal).
+1. **Session lifetime:** 7 days, rolling (each request extends it).
+2. **Legacy `web.js` non-`/api` routes:** keep, behind `requireAuth`.
+3. **Session library:** `express-session` + `connect-session-sequelize`, with a MySQL `Session` table created by our migration.
+4. **Catalog/admin endpoints** (`POST/PUT/DELETE /api/quests`, `POST /api/badges/sync`, `POST /api/v1/interests`): require login, and return **403 in production** (`NODE_ENV=production`) until an admin role exists.
+5. **`POST /api/v1/update-rating`, `POST /api/v1/add-comment`:** `user_id` is the person being rated (verified in `APIController.js`). The rater isn't recorded. Unused by the frontend. Require login only; redesign in a follow-up task (record the rater, one rating per partner per session).

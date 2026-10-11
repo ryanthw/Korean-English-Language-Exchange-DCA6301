@@ -16,7 +16,7 @@ Source: DDD "Security and Privacy Considerations" (System Architecture) and "Sec
 - Middleware on the Express API Server rejects any `/api` request without a valid session with **401** `{ code: "UNAUTHENTICATED" }`. Public allow-list: login, register, logout, `GET /api/auth/me`, `/api/health`, `/api/db-health`.
 - Handlers take the caller's identity from the session (`req.user.id`), never from the request.
 - Logout destroys the server session and clears the cookie.
-- Idle session lifetime: `TODO(team)` (proposal: 7 days rolling).
+- Idle session lifetime: 7 days, rolling (team decision 2026-10-11).
 - Implemented by **[tasks/001-session-auth.md](tasks/001-session-auth.md)**.
 
 **Passwords:** bcrypt, cost 10 (`userService.js`). Never log, return, or compare plain-text passwords. Never include `password` in any response. Use `attributes: { exclude: ['password'] }`.
@@ -33,7 +33,7 @@ Source: DDD "Security and Privacy Considerations" (System Architecture) and "Sec
 | Activity feed | `recipientId` only. Never reveals activity between two other users |
 | Meetings, call invites, challenges, friend requests | The two participants |
 | Teams | Members read; owner edits/kicks/disbands |
-| Catalog admin (`POST/PUT/DELETE /api/quests`, `POST /api/badges/sync`, `POST /api/v1/interests`) | `TODO(team)`: no admin role exists. Proposal: disable in production until an admin role is designed. |
+| Catalog admin (`POST/PUT/DELETE /api/quests`, `POST /api/badges/sync`, `POST /api/v1/interests`) | No admin role exists yet. Require login, and return **403 in production** until an admin role is designed (team decision 2026-10-11). |
 
 **Public profile fields** (what other users may see): `id, firstName, profileImage, native_language, target_language, target_language_proficiency, bio, interests, matchScore`. Showing `age, gender, profession, mbti, zodiac` on Discover cards is a v5 product decision; keep it. **Email is never public.** v5 `getDiscoverUsers` currently returns `ua.email`; remove it in task 002.
 
