@@ -43,7 +43,7 @@ Items marked **`TODO(team)`** are open decisions. Do not resolve them in code; a
 
 | Iteration Plan item | Spec |
 |---|---|
-| Global Setup & Infrastructure (branch/PR conventions, linting, type checking, CI; global acceptance criteria). No project board (difference #7) | [development.md](development.md), `/.github/workflows/ci.yml`, [AGENTS.md](../AGENTS.md) |
+| Global Setup & Infrastructure (branch/PR conventions, linting, type checking, CI; global acceptance criteria). | [development.md](development.md), `/.github/workflows/ci.yml`, [AGENTS.md](../AGENTS.md) |
 | Feature 1 Voice, US1 (AC 1–6) | [features/voice.md](features/voice.md) |
 | Feature 2 AI Chatbot Tutor, US1 (AC 1–8), US2 (AC 1–4) | [features/ai-tutor.md](features/ai-tutor.md) (AC-by-AC mapping in its Acceptance section) |
 | Feature 3 Dashboard, US1 (AC 1–9), US2 (AC 1–6) | [features/home-dashboard.md](features/home-dashboard.md) |
