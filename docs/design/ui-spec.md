@@ -4,7 +4,8 @@ Requirements R-03, R-04 (bilingual, extensible UI). The refreshed UI is a **seco
 
 ## Prototype references
 
-- **`TODO(team)`:** link the Figma/prototype frames for the AI Tutor, voice controls and Home Dashboard here. Until linked, build from the wireframe-level descriptions in [user-flows.md](user-flows.md) and existing pages' patterns.
+- **Mid-level prototype (Figma):** https://www.figma.com/proto/ft66BYaAdU2rQSlI1Fpzge/Mid-Level-Prototype?node-id=35-3&starting-point-node-id=4%3A2983
+- The prototype is the visual reference for layout. This spec and [user-flows.md](user-flows.md) define behavior. If they conflict, ask the team.
 
 ## Design system (existing — reuse it)
 
@@ -21,12 +22,12 @@ Requirements R-03, R-04 (bilingual, extensible UI). The refreshed UI is a **seco
 ## Internationalization (EN / KO)
 
 - **Every user-visible string** in new UI uses `const { t } = useLanguage()` → `t('English', '한국어')` (`context/LanguageContext.tsx`). No hard-coded single-language strings.
-- Korean copy for new screens: `TODO(team)`. A native speaker should review it before release (Dr. Kim's students?).
+- Korean copy for new screens: developers write drafts. **Dr. Kim (client) reviews** all Korean UI text before release (team decision 2026-10-11).
 - The *target* language of practice (tutor, voice) is data (`targetLanguage`), separate from the *UI* language (`language` in `LanguageContext`). Never assume target = Korean.
 
 ## Responsiveness and accessibility
 
-- Mobile first. Korean partner students often use phones. Every new page must work at **360 px** wide with no horizontal scroll. (A known v5 issue: Discover clips at unusual resolutions.)
+- Mobile first. Every new page must work at **360 px** wide with no horizontal scroll. (A known v5 issue: Discover clips at unusual resolutions.)
 - All controls reachable by keyboard. The mic button also works with Space (hold).
 - Visible focus rings (`--ring`). Text contrast ≥ 4.5:1.
 - Tutor corrections are not shown by color alone. Use an icon/label ("Correction") as well as color.

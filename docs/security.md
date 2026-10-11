@@ -43,7 +43,14 @@ Source: DDD "Security and Privacy Considerations" (System Architecture) and "Sec
 - **Data minimization (tutor):** send only conversation text, scenario prompt, target language and proficiency. **Never names, emails, or other profile fields.**
 - **Prompts are assembled server-side.** The client sends only `content`. `systemPrompt` never leaves the server. User text is placed in the user turn, never concatenated into system instructions (prompt-injection mitigation).
 - **Consent flags:** `ChatModel.aiAccessAllowed` and `Transcripts.aiAccess` must be true before chat/transcript content is sent to Gemini (`privacyService.assertAIAllowed`). Target: `aiAccessAllowed` becomes true only after **both** participants opt in.
-- **Notices (UI):** the tutor screen and the AI Assistant voice recorder show: conversations are processed by Google AI, don't share personal information. Browser speech recognition may use the browser vendor's cloud (e.g., Chrome). Copy text: `TODO(team)` in EN + KO.
+- **Notices (UI)** (wording approved 2026-10-11; Korean drafts **pending Dr. Kim's review**):
+
+  | Where | English | Korean (draft) |
+  |---|---|---|
+  | AI Tutor screen (first visit) and AI Assistant voice recorder | Your conversations with the AI Tutor are processed by Google's Gemini AI. Please don't share personal information such as your full name, phone number, or address. | AI 튜터와의 대화는 Google의 Gemini AI가 처리합니다. 실명, 전화번호, 주소 등 개인정보는 공유하지 마세요. |
+  | Before first microphone use | Your browser converts your speech to text. In some browsers (such as Chrome), this happens on the browser company's servers. LangMatch never receives or stores your audio. | 음성은 브라우저가 텍스트로 변환합니다. 일부 브라우저(예: Chrome)에서는 이 변환이 브라우저 회사의 서버에서 이루어집니다. LangMatch는 사용자의 음성을 받거나 저장하지 않습니다. |
+
+  The AI Assistant recorder sends audio to Gemini (unlike the tutor), so its notice says "AI Assistant" instead of "AI Tutor", and it does **not** use the "never receives your audio" sentence.
 - **No tutor audio** reaches or is stored by LangMatch. The microphone listens only while the button is held, with a visible indicator.
 - **Retention:** `TutorSession.saveHistory = false` → delete that session's messages when it ends. Users can delete tutor and assistant history.
 
@@ -51,7 +58,7 @@ Source: DDD "Security and Privacy Considerations" (System Architecture) and "Sec
 
 - Per-user daily AI limits → 429 (see api.md). Limits must not be in-memory only.
 - Validate all request bodies (zod). Cap tutor message length at 1000 characters.
-- Rate-limit `POST /api/login` per IP+email. `TODO(team)`: thresholds (proposal: 10 failures / 15 min).
+- Rate-limit `POST /api/login` per IP+email: **5 failed attempts per 15 minutes**, then 429 until the window passes (team decision 2026-10-11). Store counters in MySQL. This is a separate task after 001 (it's out of scope for 001).
 
 ## Uploads
 
