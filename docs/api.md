@@ -37,7 +37,7 @@ Note for Plesk: only paths under `/api` and `/uploads` reliably reach Node in pr
 
 ## New endpoints — AI Tutor
 
-DDD gives the message contract (example in DDD p.29). The other routes are the **proposed** surface needed to deliver features/ai-tutor.md. **`TODO(team)`: confirm before starting the tutor task.**
+DDD gives the message contract (example in DDD p.29). The other routes were proposed to deliver features/ai-tutor.md and **approved by the team on 2026-10-11**.
 
 | Method & path | Body | Response | Errors |
 |---|---|---|---|
@@ -78,6 +78,7 @@ The existing `GET /api/v1/dashboard/:userId` (v5) stays until the new Home page 
 ## AI rate limiting
 
 - Applies to every endpoint that calls the LLM Gateway (tutor messages, session start/end, AI assistant, translate).
-- Per user per day, counted from `TutorMessage.tokenCount` and a per-user request counter that survives restarts (stored in MySQL, not memory).
-- Over limit → 429 `{ code: "RATE_LIMITED", message, retryAfterSeconds }`.
-- **`TODO(team)`: daily limit values** (requests and/or tokens per user). Pick them after measuring the Gemini free-tier quota for the chosen model.
+- Per user per **local day** (user's time zone): **50 tutor messages** and **20 other AI calls** (team decision 2026-10-11). Set by `AI_DAILY_TUTOR_MESSAGES` (default 50) and `AI_DAILY_OTHER_CALLS` (default 20).
+- Counters survive restarts and work across processes (stored in MySQL: tutor messages via `UserDailyActivity.tutorMessages`, other calls via a counter column or table added with the limiter task). `TutorMessage.tokenCount` is recorded for measuring real quota use.
+- Over limit → 429 `{ code: "RATE_LIMITED", message, retryAfterSeconds }` (seconds until local midnight).
+- Revisit the values after measuring real usage against the Gemini free-tier quota.

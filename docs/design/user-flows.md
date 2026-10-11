@@ -23,7 +23,7 @@ Key flows for this semester's features. Existing v5 flows (register → create p
 
 1. In a tutor session, the learner turns on **Speak replies** (TTS toggle, saved to `voiceEnabled`).
 2. First mic use: the browser permission prompt + the notice that speech may be processed by the browser vendor.
-3. Hold the mic → "Listening…" indicator + live interim text. Release → the transcript appears in the input (editable) → auto-send after release (`TODO(team)`: auto-send vs. confirm).
+3. Hold the mic → "Listening…" indicator + live interim text. Release → the transcript appears in the input box, where the learner can fix recognition mistakes → the learner taps **Send** (team decision 2026-10-11: review-then-send, no auto-send).
 4. The reply is shown and spoken in the target language. Stop/replay buttons are on the tutor bubble.
 5. Unsupported browser / permission denied → the mic is disabled with a tooltip. Typing still works.
 

@@ -30,11 +30,11 @@ A motivating landing page (`/home`, replacing the content of `DashboardHome.tsx`
 - Empty states for new users (no activity, no matches) with a call to action (complete profile / start a tutor session).
 - All strings EN/KO via the translation helper.
 
-## Open decisions — `TODO(team)`
+## Team decisions (2026-10-11)
 
-- Feed length (proposal: 20 latest) and whether to show read items.
-- Backfill `UserDailyActivity` from existing `GameSession` rows in the migration? (Proposal: yes, XP and games only.)
-- Final layout: follow the team's UI prototype (design/ui-spec.md).
+- **Activity feed:** the 20 newest events. Read events stay visible but dimmed.
+- **Backfill:** the `UserDailyActivity` migration fills `xpEarned` and `gamesCompleted` from existing `GameSession` rows (grouped by user and local date in `UserProfile.default_time_zone`, UTC if unset). Speaking, tutor and call columns start at 0. The migration's `down` drops the table.
+- **Layout:** follow the team's UI prototype (design/ui-spec.md).
 
 ## Acceptance
 

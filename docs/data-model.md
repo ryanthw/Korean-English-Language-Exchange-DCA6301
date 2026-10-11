@@ -44,7 +44,7 @@ Full columns: DDD Figures 2–5 and `DATABASE_OVERVIEW.md`.
 | systemPrompt | TEXT | Role-play instructions for the AI. **Never sent to the browser.** |
 | isActive | BOOL | Inactive scenarios are hidden |
 
-Seeder: `src/seeders/seeder-TutorScenario.cjs`. The scenario list is `TODO(team)`. The DDD names café order, job interview and asking directions as examples.
+Seeder: `src/seeders/seeder-TutorScenario.cjs`. Starter list (team decision 2026-10-11), one row **per target language** (12 rows): `cafe-order` (Beginner), `asking-directions` (Beginner), `weekend-plans` (Beginner), `shopping` (Intermediate), `campus-small-talk` (Intermediate), `job-interview` (Advanced). Slugs get a language suffix to stay unique (e.g. `cafe-order-ko`, `cafe-order-en`). Dr. Kim reviews the Korean prompts.
 
 ### `TutorSession` — one practice session
 | Column | Type | Notes |
@@ -70,7 +70,7 @@ Seeder: `src/seeders/seeder-TutorScenario.cjs`. The scenario list is `TODO(team)
 | content | TEXT | Typed text or browser STT transcript |
 | speechDurationMs | INT nullable | Voice input only. **No audio is stored.** |
 | correctedText | TEXT nullable | `NULL` if no mistakes |
-| feedback | JSON | `[{ type, original, suggestion, note }]`. `type` ∈ `grammar`,`vocabulary`,`spelling`,`politeness` (`TODO(team)`: confirm list) |
+| feedback | JSON | `[{ type, original, suggestion, note }]`. `type` ∈ `grammar`,`vocabulary`,`spelling` (team decision 2026-10-11) |
 | tokenCount | INT | Gemini tokens used. Feeds per-user daily limits. |
 
 ### `TutorVocabulary`
@@ -101,6 +101,12 @@ Seeder: `src/seeders/seeder-TutorScenario.cjs`. The scenario list is `TODO(team)
 | entityType, entityId | VARCHAR, INT | **Polymorphic, not a DB FK** (deliberate) |
 | previewText | VARCHAR(120) | Truncate server-side |
 | isRead | BOOL default false | |
+
+### New column on an existing table
+
+| Table.column | Type | Notes |
+|---|---|---|
+| `UserProfile.preferred_partner_gender` | VARCHAR, nullable | `NULL` = no preference. Used as a minor matching score factor, never a filter (features/matching.md) |
 
 Index suggestions: `ActivityEvent(recipientId, createdAt)`, `TutorSession(userId, status)`, `TutorMessage(sessionId, id)`.
 

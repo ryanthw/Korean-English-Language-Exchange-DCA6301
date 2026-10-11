@@ -16,15 +16,31 @@ It does **not** consider availability overlap, and it doesn't explain scores.
 
 - **One Matchmaking Service** (`Service/matchingService.js`) used by Discover, the Home Dashboard recommendations and the AI Assistant tool.
 - **Weights in config:** add a `weights` block to `GG/Backend/config/profile-matching.json`. No weights in code.
-- **Factors:** language pair (required/strongest), shared interests, learning goal, communication style, commitment level, **weekly availability overlap** (new; from `UserAvailability`, normalized to UTC). MBTI/zodiac stay as minor factors (v5 behavior) unless the team decides otherwise (`TODO(team)`).
+- **Factors:** language pair (required/strongest), shared interests, learning goal, communication style, commitment level, **weekly availability overlap** (new; from `UserAvailability`, normalized to UTC). MBTI/zodiac stay as minor factors (v5 behavior; team decision 2026-10-11). **Gender preference** is a score factor, never a filter (see below).
 - **Explainable:** every result includes `score` (0–100) and `reasons[]` (e.g., `"Language swap"`, `"3 shared interests"`, `"4 h weekly overlap"`), shown on Discover cards and the dashboard.
 - Only `visibility = Show` profiles. Exclude self, existing friends and blocked/cooldown pairs (`FriendRequest.blockedUntil`).
 - Embedding similarity is a **possible later strategy**, not this semester.
 
-## Open decisions — `TODO(team)`
+## Team decisions (2026-10-11)
 
-- Final weights and whether gender preference (mentioned in v5 release notes) is a filter or a factor.
-- Minimum availability overlap that counts.
+- **Gender preference: a score factor only.** Nobody is hidden. ⚠️ v5 has **no** preference field (the v5 release notes claim one, but only the user's own `gender` is stored). Add a nullable `UserProfile.preferred_partner_gender` (`No preference` default, plus the existing gender options) via migration, and add a dropdown to `CreateProfile`/`EditProfile`. The bonus applies only when the viewer has a preference and the candidate matches it.
+- **MBTI and zodiac:** keep as minor factors.
+- **Availability overlap:** compute weekly overlap in UTC from both users' `UserAvailability`. **< 1 h/week = 0 points.** Points scale linearly from 1 h up to a cap at **5 h/week**. If either user has no availability set, the factor is skipped (no penalty) and the score is normalized over the remaining factors.
+
+Starting weights for `profile-matching.json` (v5 values kept; new factors marked; tune via config):
+
+```json
+"weights": {
+  "languageSwap": 50, "languageOneWay": 25,
+  "learningGoal": 40, "communicationStyle": 40,
+  "commitmentMax": 25, "commitmentStepPenalty": 5,
+  "interestEach": 5, "interestCap": 25,
+  "mbti": 15, "zodiac": 15,
+  "availabilityMax": 25, "availabilityMinHours": 1, "availabilityCapHours": 5,
+  "genderPreference": 10
+}
+```
+`availabilityMax` and `genderPreference` are new, and their values are starting points the team can tune.
 
 ## Acceptance
 
