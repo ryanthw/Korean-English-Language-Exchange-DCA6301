@@ -50,5 +50,5 @@ LangMatch: a Korean/English language-exchange web app for Dr. Yongtaek Kim (Geor
 ## Git
 
 - Work on a branch `task/<NNN>-<slug>`. Never push to `main`, force-push, or rewrite history.
-- Commit messages: imperative summary + why. AI co-author trailers: `TODO(team)` decision (the inherited `.githooks/commit-msg` rejects them if the hook is enabled).
+- Commit messages: imperative summary + why. AI-assisted commits **should** include a `Co-Authored-By:` trailer naming the AI tool (team decision 2026-10-11).
 - Never commit `.env`, keys, `node_modules`, build output, uploads or real user data.

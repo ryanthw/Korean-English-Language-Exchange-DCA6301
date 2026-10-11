@@ -60,7 +60,7 @@ npm install --legacy-peer-deps
 | Issue | Impact | Workaround / follow-up |
 |---|---|---|
 | `npm run migrate` **fails on an empty database**: `10add-game-session-challenge-badge-indexes` runs before `14create-GameSession` creates its table. There are also unnumbered duplicate migrations (`add-*.cjs`, `*.mjs`). | `Install_Guide.md` step 4 doesn't work as written | Import `database-import-all-in-one.sql` first, then `npm run migrate` (verified: server starts, health checks pass, register + login work). Follow-up task: make migrations build a DB from zero without renaming already-applied migrations. |
-| `database-import-all-in-one.sql` contains sample rows copied from the previous team's DB (names/emails) | Personal data in the repo | `TODO(team)`: replace it with synthetic seed data |
+| `database-import-all-in-one.sql` contains sample rows copied from the previous team's DB (names/emails) | Personal data in the repo | Deferred (team decision 2026-10-11). Replace it with synthetic seed data in a later task |
 | `tsc --noEmit` reports **66 errors** in v5 frontend code (mostly `src/api/*`, because `http.ts`'s interceptor returns `response.data` while types still say `AxiosResponse`) | Typecheck can't be a blocking gate yet | CI runs it non-blocking. Follow-up task: fix the `http` typing, then make it blocking |
 | `vite build` warns that the main chunk is > 500 kB | Slower first load on mobile | Later: route-level code splitting |
 | Server startup still runs `sequelize.sync()` (`DB_SYNC_MODE`) | Tables not in migrations (PostcardModel, VideoCallInvite, TeamMatch) only exist through sync | Covered by DDD Table 6 clean-up |
@@ -76,4 +76,4 @@ npm install --legacy-peer-deps
 
 - Branch per task: `task/<NNN>-<slug>`. PR into `main` with at least one teammate review. CI must pass.
 - Don't commit `.env`, `node_modules`, `GG/Frontend/build`, `GG/Backend/src/uploads`, or DB dumps containing real users.
-- `.githooks/commit-msg` (inherited) rejects AI co-author trailers. Enable with `git config core.hooksPath .githooks` if the team keeps that policy (`TODO(team)`).
+- AI-assisted commits include a `Co-Authored-By:` trailer (team decision 2026-10-11). The inherited `.githooks/commit-msg`, which blocked these trailers, was removed.
