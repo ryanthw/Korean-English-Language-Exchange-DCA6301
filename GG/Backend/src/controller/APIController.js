@@ -7,6 +7,7 @@ import {
 import { pool } from '../config/connectDB.js'; //TOWNSHEND: this was formally connected to sequelize...
 //but the methods were using .execute method, so I changed the import to the pool object
 import db from '../models/index.js';
+import { endUserSession } from '../config/session.js';
 import { createZoomMeeting, hasZoomConfig } from '../Service/zoomService.js';
 import agoraToken from 'agora-token';
 
@@ -138,6 +139,8 @@ let deleteUser = async (req, res) => { // DELETE function
             ['DELETE FROM UserAvailability WHERE userId = ?', [userId]],
             ['DELETE FROM PronunciationRatings WHERE userId = ?', [userId]],
             ['DELETE FROM UserRatings WHERE userId = ?', [userId]],
+            // Log the user out everywhere (the Session.userId FK also cascades).
+            ['DELETE FROM Session WHERE userId = ?', [userId]],
             // UserProfile FK on the live DB lacks ON DELETE CASCADE, so delete it explicitly.
             ['DELETE FROM UserProfile WHERE id = ?', [userId]],
         ];
@@ -152,6 +155,7 @@ let deleteUser = async (req, res) => { // DELETE function
         }
         await conn.execute('DELETE FROM useraccount WHERE id = ?', [userId]);
         await conn.commit();
+        await endUserSession(req, res);
         return res.status(200).json({ message: 'ok' });
     } catch (err) {
         if (conn) {

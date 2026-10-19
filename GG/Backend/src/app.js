@@ -8,6 +8,7 @@ import { fileURLToPath } from "url";
 import path from "path";
 import fs from "fs";
 import { createSessionMiddleware } from './config/session.js';
+import { requireAuthExceptPublic } from './middleware/auth.js';
 
 const defaultOrigins = [
     "http://localhost:3000",
@@ -109,6 +110,8 @@ export function createApp({ sessionStore } = {}) {
 
     // After /uploads and the health checks so static files and probes don't read or roll a session.
     app.use(createSessionMiddleware({ store: sessionStore }));
+    // Every /api route needs a session except login/logout/register/me (middleware/auth.js).
+    app.use('/api', requireAuthExceptPublic);
 
     configViewEngine(app);
     //init web route
