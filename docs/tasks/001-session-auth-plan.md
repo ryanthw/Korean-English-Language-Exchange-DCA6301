@@ -5,7 +5,7 @@
 | Task | [001-session-auth.md](001-session-auth.md) |
 | Proposed by | Claude Code (Opus 5.5), 2026-10-08 |
 | Inputs read | Task 001; docs/security.md, api.md, architecture.md, data-model.md, development.md; DDD v2 §Security Considerations; the repository (below) |
-| Status | **APPROVED WITH CHANGES (2026-10-11)**: split into 001a / 001b. See "Team review" at the bottom. Not yet implemented. |
+| Status | **APPROVED WITH CHANGES (2026-10-11)**: split into 001a / 001b. See "Team review" at the bottom. **001a implemented on `task/001a-sessions` (2026-10-19), awaiting PR review.** 001b not started. |
 
 ## 1. What I found in the repository
 
