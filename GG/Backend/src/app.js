@@ -7,6 +7,7 @@ import mysql from "mysql2/promise";
 import { fileURLToPath } from "url";
 import path from "path";
 import fs from "fs";
+import { createSessionMiddleware } from './config/session.js';
 
 const defaultOrigins = [
     "http://localhost:3000",
@@ -36,8 +37,9 @@ const __dirname_app  = path.dirname(__filename_app);
 /**
  * Builds the Express app (middleware + routes). No DB sync, MCP server or listen():
  * those stay in server.js so tests can create the app without side effects.
+ * `sessionStore` defaults to the MySQL store; tests pass express-session's MemoryStore.
  */
-export function createApp() {
+export function createApp({ sessionStore } = {}) {
     const app = express();
 
     const extraOrigins = (process.env.CORS_ORIGINS || "")
@@ -104,6 +106,9 @@ export function createApp() {
             });
         }
     });
+
+    // After /uploads and the health checks so static files and probes don't read or roll a session.
+    app.use(createSessionMiddleware({ store: sessionStore }));
 
     configViewEngine(app);
     //init web route

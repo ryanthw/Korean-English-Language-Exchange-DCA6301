@@ -3,8 +3,15 @@ import { createApp } from './app.js';
 import { startMCPServer } from './mcp/server.js';
 import { syncBadgeDefinitions } from './Service/milestoneService.js';
 import { sequelize, alignUserProfileBioWithDatabase } from "./models/index.js";
+import { assertSessionSecretConfigured } from './config/session.js';
 
 dotenv.config();
+try {
+    assertSessionSecretConfigured();
+} catch (err) {
+    console.error(`Refusing to start: ${err.message}`);
+    process.exit(1);
+}
 const app = createApp();
 
 const port = process.env.PORT || 8080;
