@@ -27,6 +27,7 @@ import userController from '../controller/userController.js';
 import { submitFeedback } from '../controller/feedbackController.js';
 import postcardController from '../controller/postcardController.js';
 import callInviteRoutes from './callInviteRoutes.js';
+import { devOnly } from '../middleware/auth.js';
 
 // ES module equivalent of __dirname
 const __filename = fileURLToPath(import.meta.url);
@@ -81,15 +82,12 @@ const memoryUpload = multer({
 
 const initAPIRoute = (app) => { 
     router.get("/meetings/:userId", getMeetingsForUser);
-    router.get('/users', APIController.getAllUsers);
     /** Same behavior as POST /Register (web.js); use this path when the host only proxies /api (e.g. Plesk). */
     router.post('/feedback', submitFeedback);
     router.post('/register', userController.handleRegister);
     /** Same as POST /CreateProfile and PUT /UpdateProfile (web.js). */
     router.post('/create-profile', userController.handleProfileCreation);
     router.put('/update-profile', userController.handleProfileUpdate);
-    router.post('/create-user', APIController.createNewUser);
-    router.put('/update-user', APIController.updateUser);
     router.delete('/delete-user/:id', APIController.deleteUser);
     router.get('/user-names', APIController.getUserNames);
     router.get('/discover-users', APIController.getDiscoverUsers);
@@ -119,7 +117,7 @@ const initAPIRoute = (app) => {
     router.put('/moveMeeting', APIController.moveMeeting);
 
     router.get('/interests', interestController.listInterests);
-    router.post('/interests', interestController.createInterest);
+    router.post('/interests', devOnly, interestController.createInterest);
 
     router.get('/users/:userId/interests', userInterestController.getUserInterests);
     router.post('/users/:userId/interests', userInterestController.addUserInterest);

@@ -70,45 +70,6 @@ const sortedPair = (userId1, userId2) => {
   const b = Math.max(Number(userId1), Number(userId2));
   return { a, b };
 };
-//TOWNSHEND: getAllUsers may be the best way to sort users on a page since all data on a UserAccount is attached to the user
-// I can explore this more
-let getAllUsers = async (req, res) => {
-    const [rows, fields] = await pool.execute(`SELECT * FROM useraccount`);
-    return res.status(200).json({
-        message: 'ok',
-        data: rows
-    })
-}
-
-let createNewUser = async (req, res) => { //POST function
-    let { firstName, lastName, email, address } = req.body;
-    if (!firstName || !lastName || !email || !address) {
-        return res.status(200).json({
-            message: 'missing @params'
-        })
-    }
-    await pool.execute('insert into useraccount(firstName, lastName, email, address) values(?, ?, ?, ?)', [firstName, lastName, email, address]);
-    return res.status(200).json({
-        message: 'ok'
-    })
-}
-
-let updateUser = async (req, res) => { // PUT function
-    let { firstName, lastName, email, address, id } = req.body;
-    if (!firstName || !lastName || !email || !address || !id) {
-        return res.status(200).json({
-            message: 'missing @params'
-        })
-    }
-
-    await pool.execute('update useraccount set firstName = ?, lastName= ?, email = ?, address= ? WHERE id = ?',
-        [firstName, lastName, email, address, id]);
-    return res.status(200).json({
-        message: 'ok'
-    })
-    
-}
-
 let deleteUser = async (req, res) => { // DELETE function
     const userId = Number(req.params.id);
     if (!userId || Number.isNaN(userId)) {
@@ -1458,7 +1419,7 @@ let moveMeeting = async (req, res) => {
 };
 
 const APIController = {
-    addFriend, getAllUsers, createNewUser, updateUser, deleteUser, getUserNames, getDiscoverUsers, getUserPreferences, getUserProfile, getProfileCustomizationOptions, updateRating,
+    addFriend, deleteUser, getUserNames, getDiscoverUsers, getUserPreferences, getUserProfile, getProfileCustomizationOptions, updateRating,
     addComment, getUserProficiencyAndRating, addToFriendsList, getFriendsList, removeFriend, addTrueFriend, removeTrueFriend,
     getTrueFriendsList, getFriendsLeaderboard, getUserAvailability, createMeeting, deleteMeeting, moveMeeting, createZoomMeetingLink, createAgoraRtcToken,
     getFriendRequests, acceptFriendRequest, rejectFriendRequest
