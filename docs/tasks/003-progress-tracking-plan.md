@@ -113,7 +113,7 @@ Davis's summary endpoint (D6KELE-19) calls both and places them under `learning`
 ## Verification
 
 - `cd GG/Backend && npm run verify && npm run lint`.
-- `docker compose up -d db` + import (docs/development.md) → `npm run migrate`. Compare `SELECT userId, SUM(xpEarned), SUM(gamesCompleted) FROM UserDailyActivity GROUP BY userId` with the same sums over completed `GameSession`. Then `db:migrate:undo` and `migrate` again.
+- `docker compose up -d db` + import (docs/development.md) → `npm run migrate`. Compare `SELECT userId, SUM(xpEarned), SUM(gamesCompleted) FROM UserDailyActivity GROUP BY userId` with the same sums over completed `GameSession`. Then `npx sequelize-cli db:migrate:undo --name 25create-UserDailyActivity.cjs --config src/config/sequelize.config.cjs` and `migrate` again. (Plain `db:migrate:undo` reverts `add-xp-level-to-users.cjs` instead, because the unnumbered migrations sort last.)
 - Manual: log in, play one solo game of each type on the Games page. Check for a new completed `GameSession` row per game (with `score` as a %), and that today's `UserDailyActivity` row went up by 3 games and the awarded XP. Call both service functions for that user from a scratch script.
 - Not testable here: performance on the 1,000-user / 50,000-session seed (no seeder yet). The query shapes are index-friendly, but this isn't measured.
 

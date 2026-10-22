@@ -486,4 +486,27 @@ CREATE TABLE `GameSession` (
     FOREIGN KEY (`challengeId`) REFERENCES `Challenge` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- ---------------------------------------------------------------------------
+-- Dashboard (migration 25create-UserDailyActivity)
+-- ---------------------------------------------------------------------------
+
+DROP TABLE IF EXISTS `UserDailyActivity`;
+CREATE TABLE `UserDailyActivity` (
+  `userId` INT NOT NULL,
+  `activityDate` DATE NOT NULL,
+  `xpEarned` INT NOT NULL DEFAULT 0,
+  `gamesCompleted` INT NOT NULL DEFAULT 0,
+  `tutorMessages` INT NOT NULL DEFAULT 0,
+  `tutorSessions` INT NOT NULL DEFAULT 0,
+  `chatMessages` INT NOT NULL DEFAULT 0,
+  `speakingSeconds` INT NOT NULL DEFAULT 0,
+  `callMinutes` INT NOT NULL DEFAULT 0,
+  `callsCompleted` INT NOT NULL DEFAULT 0,
+  `createdAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updatedAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`userId`, `activityDate`),
+  CONSTRAINT `UserDailyActivity_userId_useraccount_fk`
+    FOREIGN KEY (`userId`) REFERENCES `useraccount` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 SET FOREIGN_KEY_CHECKS = 1;
