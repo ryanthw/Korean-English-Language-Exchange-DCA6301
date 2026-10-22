@@ -9,6 +9,7 @@ import {
 } from '../Service/gameContentService.js';
 import { XP_PER_LEVEL, CHALLENGE_ACTIVE_STATUSES } from '../Service/gameConfig.js';
 import { incrementGameStat, checkAndAwardBadges } from '../Service/milestoneService.js';
+import { recordActivity } from '../Service/dailyActivityService.js';
 
 const router = express.Router();
 
@@ -41,6 +42,7 @@ async function awardXp(userId, xpAmount) {
   }
 
   await user.update({ xp: newXp, level: newLevel });
+  await recordActivity(userId, { xpEarned: xpAmount });
   return { xp: newXp, level: newLevel, xpToNext: newLevel * XP_PER_LEVEL, leveledUp };
 }
 
@@ -247,6 +249,7 @@ async function saveGameSession(userId, gameType, difficulty, result, challengeId
         completedAt: new Date(),
       });
     }
+    await recordActivity(userId, { gamesCompleted: 1 });
 
     await updateChallengeFromGameResult(userId, resolvedChallengeId, result.score);
   } catch (err) {

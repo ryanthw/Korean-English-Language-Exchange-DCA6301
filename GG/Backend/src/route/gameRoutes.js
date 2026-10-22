@@ -3,6 +3,7 @@ import db from '../models/index.js';
 import { XP_PER_LEVEL } from '../Service/gameConfig.js';
 import { checkAndAwardBadges } from '../Service/milestoneService.js';
 import { saveSoloGameSession } from '../Service/gameSessionService.js';
+import { recordActivity } from '../Service/dailyActivityService.js';
  
 const router = express.Router();
  
@@ -82,7 +83,8 @@ router.post('/award-xp', async (req, res) => {
     }
  
     await user.update({ xp: newXp, level: newLevel });
- 
+    await recordActivity(userId, { xpEarned: xpAmount });
+
     return res.json({
       xp: newXp,
       level: newLevel,
@@ -159,6 +161,7 @@ router.post('/submit', async (req, res) => {
 
     // ── 5. Record the game for history and dashboard progress (non-fatal) ─
     await saveSoloGameSession({ userId, gameType, score, totalQuestions, xpAwarded });
+    await recordActivity(userId, { xpEarned: xpAwarded, gamesCompleted: 1 });
 
     // ── 6. Check for newly earned badges (non-fatal) ──────────────────────
     let newBadges = [];

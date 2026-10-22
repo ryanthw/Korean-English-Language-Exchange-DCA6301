@@ -1,6 +1,7 @@
 import express from 'express';
 import db from '../models/index.js';
 import { CHALLENGE_XP_BONUS, XP_PER_LEVEL } from '../Service/gameConfig.js';
+import { recordActivity } from '../Service/dailyActivityService.js';
 
 const router = express.Router();
 
@@ -14,6 +15,7 @@ async function awardXp(userId, xpAmount) {
     newLevel++;
   }
   await user.update({ xp: newXp, level: newLevel });
+  await recordActivity(userId, { xpEarned: xpAmount });
 }
 
 async function areUsersFriends(userIdA, userIdB) {

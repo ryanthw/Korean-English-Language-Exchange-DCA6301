@@ -9,7 +9,7 @@ Task: [003-progress-tracking.md](003-progress-tracking.md) · Jira D6KELE-22
 1. **The Games page doesn't create `GameSession` rows.** `Games.tsx` submits every solo game through `submitGameResult` → `POST /api/games/submit` (`gameRoutes.js`). That handler updates `xp`, `level` and the `gameStats` JSON, but never inserts a `GameSession`. Only the `/api/games/<type>/start|submit` routes in `gameLogicRoutes.js` write `GameSession`, and the frontend doesn't call them. **Fixed in this task (D2).**
 2. **`gameStats.games_played` is complete.** Both submit paths increment it (`gameRoutes.js` directly, `gameLogicRoutes.js` via `milestoneService.incrementGameStat`).
 3. **XP per level isn't constant.** All four XP-awarding paths level up at `level × XP_PER_LEVEL` (500 from `config/game-runtime.json`: 500 XP to finish level 1, 1,000 for level 2, …), and `useraccount.xp` stores XP *into the current level*. api.md's `"xpPerLevel": 500` is only an example (D3, D7).
-4. **XP is awarded in four places**, each with its own copy of the level-up loop: `gameRoutes.js` (`/submit`, `/award-xp`), `gameLogicRoutes.js` (`awardXp`: game submits + quest rewards), `challengeRoutes.js` (`awardXp`: winner bonus). Each one gets the `recordActivity` hook.
+4. **XP is awarded in five places**, each with its own copy of the level-up loop: `gameRoutes.js` (`/submit`, `/award-xp`), `gameLogicRoutes.js` (`awardXp`: game submits + quest rewards), `challengeRoutes.js` (`awardXp`: winner bonus), and `questRoutes.js` (quest completion; found in step 4, and it hard-codes `500` instead of `XP_PER_LEVEL`). Each one gets the `recordActivity` hook.
 5. **"Pronunciation drill" on the Games page is a multiple-choice quiz.** Its score is quiz accuracy, not a speech score. **Out of scope** (owner, 2026-10-22). `avgPronunciationScore` is kept as specced (D4).
 6. `UserProfile.default_time_zone` stores IANA names (`UTC`, `America/New_York`, `Asia/Seoul`, …), so `Intl.DateTimeFormat` handles local dates. No date library is needed.
 7. Task 001a (PR #2) adds `24create-Session.cjs`, so this task uses **25**.
@@ -56,7 +56,7 @@ Follow-ups: update data-model.md (`UserDailyActivity`: add `tutorSessions`, `cal
 
 The real rule today is `level × 500` per level, which already grows linearly (500, 1,000, 1,500 …). The owner suggested something more varied.
 
-- **Recommended:** keep the current curve in this task. Changing it re-levels every existing user and changes what the Games page shows. It isn't in D6KELE-22's scope, and any curve change has to be made in all four duplicated level-up loops at once.
+- **Recommended:** keep the current curve in this task. Changing it re-levels every existing user and changes what the Games page shows. It isn't in D6KELE-22's scope, and any curve change has to be made in all five duplicated level-up loops at once (`questRoutes.js` also hard-codes `500`).
 - In this task, add one helper, `xpForLevel(level)` in `gameConfig.js`, and have the dashboard read through it. A later "level curve" ticket can then merge the four loops into that helper and change the formula in one place (with a migration that recomputes stored levels, if needed).
 
 ## Changes
@@ -79,6 +79,7 @@ The real rule today is `level × 500` per level, which already grows linearly (5
 | `src/route/gameRoutes.js` | `POST /submit`: after the XP update, insert a completed `GameSession` (D2) and `recordActivity(userId, { xpEarned: xpAwarded, gamesCompleted: 1 })`. `POST /award-xp`: `recordActivity(userId, { xpEarned: xpAmount })` |
 | `src/route/gameLogicRoutes.js` | `awardXp` records `xpEarned` (game + quest XP). `saveGameSession` records `gamesCompleted: 1` |
 | `src/route/challengeRoutes.js` | `awardXp` records `xpEarned` (winner bonus) |
+| `src/route/questRoutes.js` | Quest-completion XP records `xpEarned` (added in step 4) |
 | `src/Service/gameConfig.js` | Add `xpForLevel(level)` = `level × XP_PER_LEVEL` (D7). The existing loops aren't changed |
 | `database/schema.mysql.sql` | `CREATE TABLE UserDailyActivity` |
 | `docs/api.md` | `xpPerLevel` meaning (D3) |
