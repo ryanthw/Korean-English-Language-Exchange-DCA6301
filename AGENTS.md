@@ -34,7 +34,7 @@ LangMatch: a Korean/English language-exchange web app for Dr. Yongtaek Kim (Geor
 
 ## Verification (required before you say "done")
 
-- Backend: `cd GG/Backend && npm run verify` (syntax check + `node:test` tests) and `npm run lint` (don't add new ESLint errors/warnings). Add tests for new services, middleware and endpoints in `GG/Backend/test/`.
+- Backend: `cd GG/Backend && npm run verify` (syntax check + `node:test` tests) and `npm run lint` (don't add new ESLint errors/warnings). Add tests for new services, middleware and endpoints in `GG/Backend/test/`, **in the same commit as the code they test**, following `docs/development.md` → "Writing tests" (test kinds, file names, writing testable code). Plans list the tests for each step.
 - Schema: run `npm run migrate` against a freshly bootstrapped database (`docker compose up -d db` + the import in `docs/development.md`), and confirm `down` works for new migrations.
 - Frontend: `cd GG/Frontend && npm run lint` (must pass) and `npm run verify` (build + typecheck; don't add new type errors).
 - For UI changes, run both servers (`docs/development.md`) and check the flow in English and Korean at 360 px width.
