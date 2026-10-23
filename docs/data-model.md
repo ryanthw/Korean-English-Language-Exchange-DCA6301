@@ -106,7 +106,7 @@ Seeder: `src/seeders/seeder-TutorScenario.cjs`. Starter list (team decision 2026
 | Column | Type | Notes |
 |---|---|---|
 | userId | INT PK, FK → useraccount, CASCADE | Composite PK (`userId`, `recKey`) |
-| recKey | VARCHAR(100) PK | e.g. `say-hi:31`, `badge:grammar-guru` |
+| recKey | VARCHAR(100) PK | e.g. `say-hi:31`, `badge:7` |
 | dismissedUntil | DATETIME | Card is hidden until this time (now + 24 h). Upsert on repeat dismissals |
 
 ### New column on an existing table
