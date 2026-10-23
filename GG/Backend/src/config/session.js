@@ -8,17 +8,25 @@ const SESSION_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000; // 7 days, rolling (team dec
 
 const SequelizeStore = connectSessionSequelize(session.Store);
 
-/** Throws in production when SESSION_SECRET is missing; server.js calls this before listening. */
+const PLACEHOLDER_SECRET = 'change_me_to_a_long_random_string'; // the value in .env.example
+const MIN_SECRET_LENGTH = 32;
+
+/** Throws in production when SESSION_SECRET is missing, the placeholder or too short; server.js calls this before listening. */
 export function assertSessionSecretConfigured() {
-  if (process.env.NODE_ENV === 'production' && !process.env.SESSION_SECRET) {
+  if (process.env.NODE_ENV !== 'production') return;
+  const secret = process.env.SESSION_SECRET;
+  if (!secret) {
     throw new Error('SESSION_SECRET must be set in production (see GG/Backend/.env.example).');
+  }
+  if (secret === PLACEHOLDER_SECRET || secret.length < MIN_SECRET_LENGTH) {
+    throw new Error(`SESSION_SECRET must be a random string of at least ${MIN_SECRET_LENGTH} characters, not the .env.example placeholder.`);
   }
 }
 
 let devSecret;
 function getSessionSecret() {
-  if (process.env.SESSION_SECRET) return process.env.SESSION_SECRET;
   assertSessionSecretConfigured();
+  if (process.env.SESSION_SECRET) return process.env.SESSION_SECRET;
   if (!devSecret) {
     devSecret = crypto.randomBytes(32).toString('hex');
     console.warn('[session] SESSION_SECRET not set; using a random dev secret (sessions end on restart).');

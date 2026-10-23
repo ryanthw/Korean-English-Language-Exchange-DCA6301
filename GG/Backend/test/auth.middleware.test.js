@@ -1,4 +1,4 @@
-import { test, describe, afterEach } from 'node:test';
+import { test, describe, before, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   requireAuth,
@@ -176,5 +176,41 @@ describe('requireTrustedOrigin', () => {
 
   test('no Origin and no Referer (non-browser client) passes', () => {
     assert.equal(run(guard, req('POST')).nextCalled, true);
+  });
+});
+
+describe('assertSessionSecretConfigured', () => {
+  let assertSessionSecretConfigured;
+  let originalEnv;
+  let originalSecret;
+  before(async () => {
+    // Import first: loading the models runs dotenv, which would refill a deleted SESSION_SECRET.
+    ({ assertSessionSecretConfigured } = await import('../src/config/session.js'));
+    originalEnv = process.env.NODE_ENV;
+    originalSecret = process.env.SESSION_SECRET;
+  });
+  afterEach(() => {
+    process.env.NODE_ENV = originalEnv;
+    if (originalSecret === undefined) delete process.env.SESSION_SECRET;
+    else process.env.SESSION_SECRET = originalSecret;
+  });
+  const check = async () => assertSessionSecretConfigured();
+
+  test('production rejects a missing, placeholder or short secret', async () => {
+    process.env.NODE_ENV = 'production';
+    for (const secret of [undefined, 'change_me_to_a_long_random_string', 'short-secret']) {
+      if (secret === undefined) delete process.env.SESSION_SECRET;
+      else process.env.SESSION_SECRET = secret;
+      await assert.rejects(check, /SESSION_SECRET/, String(secret));
+    }
+  });
+
+  test('production accepts a long random secret; development accepts anything', async () => {
+    process.env.NODE_ENV = 'production';
+    process.env.SESSION_SECRET = 'x'.repeat(32);
+    await check();
+    process.env.NODE_ENV = 'development';
+    process.env.SESSION_SECRET = 'change_me_to_a_long_random_string';
+    await check();
   });
 });

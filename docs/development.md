@@ -72,7 +72,7 @@ npm install --legacy-peer-deps
 
 1. `cd GG/Frontend && npm run build`. Copy `build/*` into `GG/Backend/src/public/`.
 2. Upload/pull to Plesk. Run `npm install` and `npm run migrate` from the Plesk Node.js panel (`npm run migrate:check` diagnoses env problems).
-3. Set env vars in the Plesk Node.js panel (never upload `.env` with real secrets to git). `SESSION_SECRET` is required in production: the server refuses to start without it. The first deploy with sessions (task 001a) logs everyone out once.
+3. Set env vars in the Plesk Node.js panel (never upload `.env` with real secrets to git). `SESSION_SECRET` is required in production: the server refuses to start without it, with the `.env.example` placeholder, or with fewer than 32 characters. The first deploy with sessions (task 001a) logs everyone out once.
 4. Restart the app. Check `/api/health` and `/api/db-health`.
 
 ## Repository hygiene
