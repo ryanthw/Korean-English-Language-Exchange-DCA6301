@@ -41,7 +41,7 @@ let initWebRoute = (app) => {
 
 
     //Chat routes
-    router.post('/Chat', requireAuth, self('params.senderId', 'body.senderId'), chatController.createChat)
+    router.post('/Chat', requireAuth, self('body.senderId'), chatController.createChat)
     router.get('/Chats/:userId', requireAuth, self('params.userId'), chatController.findChats)
     router.get('/Chat/:senderId/:receiverId', requireAuth, self('params.senderId'), chatController.findChat)
     //Message Routes
