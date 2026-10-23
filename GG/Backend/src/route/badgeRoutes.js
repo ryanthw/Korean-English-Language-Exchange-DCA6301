@@ -1,4 +1,5 @@
 import express from 'express';
+import { devOnly } from '../middleware/auth.js';
 import {
   syncBadgeDefinitions,
   checkAndAwardBadges,
@@ -8,7 +9,7 @@ import {
 
 const router = express.Router();
 
-router.post('/sync', async (_req, res) => {
+router.post('/sync', devOnly, async (_req, res) => {
   try {
     await syncBadgeDefinitions();
     return res.status(200).json({ message: 'Badge definitions synced.' });

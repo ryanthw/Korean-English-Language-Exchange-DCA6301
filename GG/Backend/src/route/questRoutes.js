@@ -7,6 +7,7 @@
 import express from 'express';
 import db from '../models/index.js';
 import { recordActivity } from '../Service/dailyActivityService.js';
+import { devOnly } from '../middleware/auth.js';
 
 const router = express.Router();
 
@@ -90,7 +91,7 @@ router.get('/', async (req, res) => {
 // POST /api/quests
 // Create a new quest
 // Body: { title, description, type, gameType, goal, xpReward, resetType }
-router.post('/', async (req, res) => {
+router.post('/', devOnly, async (req, res) => {
   try {
     const { title, description, type, gameType, goal, xpReward, resetType } = req.body;
     if (!title || !description) {
@@ -115,7 +116,7 @@ router.post('/', async (req, res) => {
 
 // PUT /api/quests/:id
 // Update a quest's details
-router.put('/:id', async (req, res) => {
+router.put('/:id', devOnly, async (req, res) => {
   try {
     const quest = await db.Quest.findByPk(req.params.id);
     if (!quest) return res.status(404).json({ error: 'Quest not found' });
@@ -130,7 +131,7 @@ router.put('/:id', async (req, res) => {
 // DELETE /api/quests/:id
 // Soft delete — sets isActive to false instead of removing the row
 // This preserves existing progress records
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', devOnly, async (req, res) => {
   try {
     const quest = await db.Quest.findByPk(req.params.id);
     if (!quest) return res.status(404).json({ error: 'Quest not found' });

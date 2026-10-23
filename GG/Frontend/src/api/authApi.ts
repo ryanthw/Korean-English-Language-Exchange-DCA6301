@@ -27,3 +27,17 @@ export function registerApi(
     }
   ) as unknown as Promise<LoginResponse>;
 }
+
+export type MeResponse = {
+  id: number;
+  user: unknown;
+};
+
+/** Who the session cookie belongs to. Rejects with a 401 when not logged in. */
+export function meApi() {
+  return http.get<MeResponse>('/api/auth/me') as unknown as Promise<MeResponse>;
+}
+
+export function logoutApi() {
+  return http.post('/api/logout');
+}

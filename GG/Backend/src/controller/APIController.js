@@ -7,6 +7,7 @@ import {
 import { pool } from '../config/connectDB.js'; //TOWNSHEND: this was formally connected to sequelize...
 //but the methods were using .execute method, so I changed the import to the pool object
 import db from '../models/index.js';
+import { endUserSession } from '../config/session.js';
 import { createZoomMeeting, hasZoomConfig } from '../Service/zoomService.js';
 import agoraToken from 'agora-token';
 
@@ -70,45 +71,6 @@ const sortedPair = (userId1, userId2) => {
   const b = Math.max(Number(userId1), Number(userId2));
   return { a, b };
 };
-//TOWNSHEND: getAllUsers may be the best way to sort users on a page since all data on a UserAccount is attached to the user
-// I can explore this more
-let getAllUsers = async (req, res) => {
-    const [rows, fields] = await pool.execute(`SELECT * FROM useraccount`);
-    return res.status(200).json({
-        message: 'ok',
-        data: rows
-    })
-}
-
-let createNewUser = async (req, res) => { //POST function
-    let { firstName, lastName, email, address } = req.body;
-    if (!firstName || !lastName || !email || !address) {
-        return res.status(200).json({
-            message: 'missing @params'
-        })
-    }
-    await pool.execute('insert into useraccount(firstName, lastName, email, address) values(?, ?, ?, ?)', [firstName, lastName, email, address]);
-    return res.status(200).json({
-        message: 'ok'
-    })
-}
-
-let updateUser = async (req, res) => { // PUT function
-    let { firstName, lastName, email, address, id } = req.body;
-    if (!firstName || !lastName || !email || !address || !id) {
-        return res.status(200).json({
-            message: 'missing @params'
-        })
-    }
-
-    await pool.execute('update useraccount set firstName = ?, lastName= ?, email = ?, address= ? WHERE id = ?',
-        [firstName, lastName, email, address, id]);
-    return res.status(200).json({
-        message: 'ok'
-    })
-    
-}
-
 let deleteUser = async (req, res) => { // DELETE function
     const userId = Number(req.params.id);
     if (!userId || Number.isNaN(userId)) {
@@ -177,6 +139,8 @@ let deleteUser = async (req, res) => { // DELETE function
             ['DELETE FROM UserAvailability WHERE userId = ?', [userId]],
             ['DELETE FROM PronunciationRatings WHERE userId = ?', [userId]],
             ['DELETE FROM UserRatings WHERE userId = ?', [userId]],
+            // Log the user out everywhere (the Session.userId FK also cascades).
+            ['DELETE FROM Session WHERE userId = ?', [userId]],
             // UserProfile FK on the live DB lacks ON DELETE CASCADE, so delete it explicitly.
             ['DELETE FROM UserProfile WHERE id = ?', [userId]],
         ];
@@ -191,6 +155,7 @@ let deleteUser = async (req, res) => { // DELETE function
         }
         await conn.execute('DELETE FROM useraccount WHERE id = ?', [userId]);
         await conn.commit();
+        await endUserSession(req, res);
         return res.status(200).json({ message: 'ok' });
     } catch (err) {
         if (conn) {
@@ -1458,7 +1423,7 @@ let moveMeeting = async (req, res) => {
 };
 
 const APIController = {
-    addFriend, getAllUsers, createNewUser, updateUser, deleteUser, getUserNames, getDiscoverUsers, getUserPreferences, getUserProfile, getProfileCustomizationOptions, updateRating,
+    addFriend, deleteUser, getUserNames, getDiscoverUsers, getUserPreferences, getUserProfile, getProfileCustomizationOptions, updateRating,
     addComment, getUserProficiencyAndRating, addToFriendsList, getFriendsList, removeFriend, addTrueFriend, removeTrueFriend,
     getTrueFriendsList, getFriendsLeaderboard, getUserAvailability, createMeeting, deleteMeeting, moveMeeting, createZoomMeetingLink, createAgoraRtcToken,
     getFriendRequests, acceptFriendRequest, rejectFriendRequest

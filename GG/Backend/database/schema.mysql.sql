@@ -66,6 +66,22 @@ CREATE TABLE `UserProfile` (
     FOREIGN KEY (`id`) REFERENCES `useraccount` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Login sessions (express-session store; migration 24create-Session)
+DROP TABLE IF EXISTS `Session`;
+CREATE TABLE `Session` (
+  `sid` VARCHAR(36) NOT NULL,
+  `userId` INT DEFAULT NULL,
+  `expires` DATETIME DEFAULT NULL,
+  `data` TEXT,
+  `createdAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updatedAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`sid`),
+  KEY `Session_user` (`userId`),
+  KEY `Session_expires` (`expires`),
+  CONSTRAINT `Session_userId_useraccount_fk`
+    FOREIGN KEY (`userId`) REFERENCES `useraccount` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- ---------------------------------------------------------------------------
 -- Interests
 -- ---------------------------------------------------------------------------

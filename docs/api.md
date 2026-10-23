@@ -53,10 +53,12 @@ DDD gives the message contract (example in DDD p.29). The other routes were prop
 
 ## New endpoint — Home Dashboard
 
-`GET /api/dashboard/summary` returns one object (based on DDD p.30, extended for the Iteration Plan's Feature 3 stories) and must answer in **≤ 2 s**. `?range=7d|30d|all` selects the trend window (default `30d`).
+`GET /api/dashboard/summary` returns one object (based on DDD p.30, extended for the Iteration Plan's Feature 3 stories) and must answer in **≤ 2 s**. `?range=7d|30d|all` selects the trend window (default `30d`). The full TypeScript types, empty shapes, service functions and ticket ownership are in [features/home-dashboard.md](features/home-dashboard.md) → **Integration contract**, which wins if this example and that section differ.
 
 ```json
 {
+  "profile": { "firstName": "Alex", "photo": "/uploads/…", "nativeLanguage": "English", "targetLanguage": "Korean",
+               "proficiency": "Beginner", "profileComplete": true },
   "learning": { "wordsLearned": 86, "gamesPlayed": 42, "xp": 1240, "level": 3, "xpIntoLevel": 240, "xpPerLevel": 500,
                 "avgPronunciationScore": 78 },
   "social": { "friends": 4, "messagesThisWeek": 23, "callsAndMeetingsThisWeek": 2,
@@ -64,23 +66,27 @@ DDD gives the message contract (example in DDD p.29). The other routes were prop
   "streak": { "days": 5, "practicedToday": false },
   "trends": { "range": "30d", "bucket": "day",
               "points": [{ "date": "2026-10-01", "xpEarned": 60, "activities": 4 }] },
-  "milestones": { "recent": [{ "badgeId": 3, "name": "Game Enthusiast", "earnedAt": "…" }],
-                  "next": [{ "badgeId": 7, "name": "Grammar Guru", "progress": 8, "goal": 10 }] },
-  "upcoming": { "meetings": [{ "id": 12, "partner": "Minji", "startsAt": "2026-10-04T19:00:00-04:00" }],
-                "pending": { "friendRequests": 1, "challenges": 2, "teamInvites": 0, "callInvites": 0 } },
+  "milestones": { "recent": [{ "badgeId": 3, "name": "Game Enthusiast", "icon": "🎮", "tier": "bronze", "earnedAt": "…" }],
+                  "next": [{ "badgeId": 7, "name": "Grammar Guru", "icon": "📚", "tier": "silver", "progress": 8, "goal": 10 }] },
+  "upcoming": { "meetings": [{ "id": 12, "partner": { "id": 44, "firstName": "Minji", "photo": null },
+                               "startsAt": "2026-10-04T19:00:00-04:00", "endsAt": "2026-10-04T20:00:00-04:00", "topic": null }],
+                "pending": { "friendRequests": 1, "challenges": 2, "teamInvites": 0, "callInvites": 0,
+                             "items": [{ "type": "challenge", "id": 9, "from": { "id": 31, "firstName": "Jisoo", "photo": null },
+                                         "detail": "grammar-quiz", "createdAt": "…" }] } },
   "recommendations": [
-    { "key": "meeting:12", "priority": 1, "reason": "Your call with Minji is in 2 hours",
-      "action": { "label": "Open schedule", "route": "/schedule" } },
-    { "key": "say-hi:31", "priority": 3, "reason": "Jisoo is online",
-      "action": { "label": "Say hi", "route": "/chat/31" } }
+    { "key": "meeting:12", "priority": 1, "reasonKey": "meetingSoon", "params": { "name": "Minji", "hours": 2 },
+      "action": { "route": "/schedule" } },
+    { "key": "say-hi:31", "priority": 3, "reasonKey": "sayHi", "params": { "name": "Jisoo" },
+      "action": { "route": "/chat/31" } }
   ],
-  "activity": [{ "id": 77, "type": "postcard", "actor": "Minji", "preview": "Happy Chuseok!", "isRead": false, "createdAt": "…" }]
+  "activity": [{ "id": 77, "type": "postcard", "actor": { "id": 44, "firstName": "Minji", "photo": null },
+                 "preview": "Happy Chuseok!", "entityType": "postcard", "entityId": 5, "isRead": false, "createdAt": "…" }]
 }
 ```
 
 `learning.xpIntoLevel` is the XP earned inside the current level (`useraccount.xp`). `learning.xpPerLevel` is the XP needed to finish the **current** level under the game's level rule (`xpForLevel(level)` in `gameConfig.js`, today `level × 500`), so `xpIntoLevel / xpPerLevel` is the level progress bar. The `500` in the example is only right at level 1 (task 003, D3). `avgPronunciationScore` is `null` until the user has completed a pronunciation drill. `trends.points[].activities` follows the activity definition in [features/home-dashboard.md](features/home-dashboard.md) → Rules.
 
-`reason` and `action.label` are returned as **keys + parameters** in the implementation (e.g. `{ "reasonKey": "meetingSoon", "params": { "name": "Minji", "hours": 2 } }`), so the frontend can render them in EN or KO with `t()`. The example shows rendered text for readability.
+Recommendation text is returned as **a key + parameters** (`reasonKey`, `params`), so the frontend renders the reason and the button label in EN or KO with `t()`.
 
 Other dashboard endpoints:
 - `POST /api/dashboard/recommendations/:key/dismiss` → 204. Hides that card for 24 h (`RecommendationDismissal`).

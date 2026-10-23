@@ -1,6 +1,7 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { motion } from 'motion/react';
+import { toast } from 'sonner';
 import { Mail, Lock, Eye, EyeOff, LogIn } from 'lucide-react';
 import { loginApi } from '@/api/authApi';
 import { fetchUserProfilePayload } from '@/api/profileApi';
@@ -21,6 +22,16 @@ export function Login() {
   const [errMsg, setErrMsg] = useState('');
   const navigate = useNavigate();
   const { setUserId } = useAuth();
+  const [searchParams] = useSearchParams();
+  const sessionExpired = searchParams.get('expired') === '1';
+  const expiredToastShown = useRef(false);
+
+  useEffect(() => {
+    if (sessionExpired && !expiredToastShown.current) {
+      expiredToastShown.current = true;
+      toast.info(t('Your session expired. Please log in again.', '세션이 만료되었습니다. 다시 로그인해 주세요.'));
+    }
+  }, [sessionExpired, t]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

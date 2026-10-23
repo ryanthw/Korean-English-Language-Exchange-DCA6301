@@ -37,6 +37,8 @@ npm install --legacy-peer-deps
 
 `GG/socket` (Socket.io) is **not** needed. Chat uses HTTP polling.
 
+**Testing with two accounts:** the login cookie is shared by every tab in a browser profile, so logging in as B in a second tab makes the first tab B too (it switches when you return to it). Use a second browser profile, a private window or another browser for user B.
+
 ## Verify a change
 
 | Area | Command | What it checks |
@@ -52,10 +54,39 @@ npm install --legacy-peer-deps
 
 ### Writing tests
 
-- Backend tests live in `GG/Backend/test/`, named `*.test.js`, and use `node:test` + `node:assert/strict`. **No extra test framework.**
-- Prefer testing services and middleware as plain functions. For HTTP-level tests, create the Express app without `listen` (see tasks/001 plan, which introduces `src/app.js`).
-- Tests that need MySQL use the `DB_*` env vars (CI provides a bootstrapped, migrated DB). They must create and clean up their own rows.
+Convention set 2026-10-22 (Ryan Walker, with task 003).
+
+**Tests ship with the code.** Every implementation step that adds or changes logic adds or updates its tests in the **same commit**. A PR that adds logic without tests must say why in its description. Each task plan lists the tests for each step.
+
+**Tools.** Backend tests live in `GG/Backend/test/` and use `node:test` + `node:assert/strict`. **No extra test framework.** For stubs, use `node:test`'s built-in `mock` (`t.mock.method(obj, 'name', fn)`); don't add mocking libraries.
+
+**Kinds of tests and file names**
+
+| Kind | File name | Needs | Runs |
+|---|---|---|---|
+| Unit: pure functions, middleware with fake `req`/`res` | `<module>.test.js` | Nothing | Always |
+| DB: services that read/write MySQL, migrations | `<module>.db.test.js` | `DB_*` env vars, a bootstrapped + migrated DB | Only when `DB_HOST` is set (CI always sets it): `describe('…', { skip: !process.env.DB_HOST }, …)` |
+| HTTP: routes end to end | `<area>.http.test.js` | `createApp()` from `src/app.js` (no `listen` on a fixed port; use `listen(0)`) | Always. Cases that need MySQL skip as above |
+
+**Write code so it can be tested**
+
+- **Put the logic in pure functions.** A service that reads the DB and then computes something should be split: a small DB layer that fetches rows, and exported pure helpers that turn rows into the result. Most tests then need no database. (Example: task 003's `localDate.js` and `progressService` shaping helpers.)
+- **Pass time in.** Functions that depend on "now" take it as an argument with a default (`at = new Date()`), so tests can fix the date. Don't read `Date.now()` deep inside logic.
+- **Keep routes and controllers thin.** Validation and rules live in services (routes → controllers → services → models), where they can be called directly.
+- **Read config through one helper** (e.g. `gameConfig.js`) so tests and code agree on the values.
+- **Return values, don't just log.** A function whose only effect is a `console.log` can't be checked.
+
+**DB and HTTP test rules**
+
+- Create your own rows (unique emails/markers, e.g. `test+<random>@example.com`), never rely on the sample data's ids, and delete what you created in `after`. Your local dev DB is the test DB, so leftovers pollute it.
+- Close DB pools in `after` (`db.sequelize.close()`, `pool.end()`), or the test process hangs.
 - Tests must never call Gemini or Agora. Stub the LLM Gateway.
+
+**What to cover** for new logic: the normal case, each validation/error branch (400/401/403/404/409), that another user's data is never returned, and edge cases the spec names (e.g. time zones around midnight).
+
+**Run:** `npm test` (all), `node --test test/<file>.test.js` (one file). With `DB_*` set to your Docker DB, the DB tests run locally too.
+
+**Frontend:** there's no test runner yet (`npm run verify` is build + typecheck). Until there is one, put frontend logic (data mapping, formatting, date math) in plain TypeScript functions outside components, so it can be tested once a runner is added. Adding a runner (Vitest) is a separate follow-up task.
 
 ## Known issues (verified 2026-10-08 in Node 22 + MySQL 8 containers)
 
@@ -64,7 +95,7 @@ npm install --legacy-peer-deps
 | `npm run migrate` **fails on an empty database**: `10add-game-session-challenge-badge-indexes` runs before `14create-GameSession` creates its table. There are also unnumbered duplicate migrations (`add-*.cjs`, `*.mjs`). | `Install_Guide.md` step 4 doesn't work as written | Import `database-import-all-in-one.sql` first, then `npm run migrate` (verified: server starts, health checks pass, register + login work). Follow-up task: make migrations build a DB from zero without renaming already-applied migrations. |
 | `database-import-all-in-one.sql` contains sample rows copied from the previous team's DB (names/emails) | Personal data in the repo | Deferred (team decision 2026-10-11). Replace it with synthetic seed data in a later task |
 | `tsc --noEmit` reports **66 errors** in v5 frontend code (mostly `src/api/*`, because `http.ts`'s interceptor returns `response.data` while types still say `AxiosResponse`) | Typecheck can't be a blocking gate yet | CI runs it non-blocking. Follow-up task: fix the `http` typing, then make it blocking |
-| Backend ESLint finds **7 errors** in v5 code: `matchingController.js` (unreachable code; `id`, `userNative`, `userTarget` undefined → the legacy `/api/findMatch` route throws), `aiAssistantController.js:597` (unreachable code using undefined `result`), `userController.js:293` (`return` inside `finally`; this logout handler is rewritten by task 001a) | Real bugs in rarely used paths | Backend lint is non-blocking in CI. Follow-up task: fix these, then make it blocking |
+| Backend ESLint finds **6 errors** in v5 code: `matchingController.js` (unreachable code; `id`, `userNative`, `userTarget` undefined → the legacy `/api/findMatch` route throws), `aiAssistantController.js:597` (unreachable code using undefined `result`). (The 7th, `return` inside `finally` in the logout handler, was removed by task 001a) | Real bugs in rarely used paths | Backend lint is non-blocking in CI. Follow-up task: fix these, then make it blocking |
 | `vite build` warns that the main chunk is > 500 kB | Slower first load on mobile | Later: route-level code splitting |
 | Server startup still runs `sequelize.sync()` (`DB_SYNC_MODE`) | Tables not in migrations (PostcardModel, VideoCallInvite, TeamMatch) only exist through sync | Covered by DDD Table 6 clean-up |
 
@@ -72,7 +103,7 @@ npm install --legacy-peer-deps
 
 1. `cd GG/Frontend && npm run build`. Copy `build/*` into `GG/Backend/src/public/`.
 2. Upload/pull to Plesk. Run `npm install` and `npm run migrate` from the Plesk Node.js panel (`npm run migrate:check` diagnoses env problems).
-3. Set env vars in the Plesk Node.js panel (never upload `.env` with real secrets to git).
+3. Set env vars in the Plesk Node.js panel (never upload `.env` with real secrets to git). `SESSION_SECRET` is required in production: the server refuses to start without it, with the `.env.example` placeholder, or with fewer than 32 characters. The first deploy with sessions (task 001a) logs everyone out once.
 4. Restart the app. Check `/api/health` and `/api/db-health`.
 
 ## Repository hygiene
