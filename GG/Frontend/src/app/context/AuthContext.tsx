@@ -21,7 +21,7 @@ type AuthContextValue = {
   /** True after the server rejected an expired or deleted session. */
   sessionExpired: boolean;
   setUserId: (id: string | null) => void;
-  logout: () => void;
+  logout: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -45,22 +45,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
-    meApi()
-      .then((me) => {
-        if (!cancelled) setUserId(String(me.id));
-      })
-      .catch((err: unknown) => {
-        if (cancelled) return;
-        const httpStatus = (err as { response?: { status?: number } })?.response?.status;
-        if (httpStatus === 401) {
-          setUserId(null);
-        } else {
-          // Server unreachable: keep the stored hint so the app behaves as before.
-          setStatus(sessionStorage.getItem(STORAGE_KEY) ? 'authenticated' : 'anonymous');
-        }
-      });
+    const checkSession = () =>
+      meApi()
+        .then((me) => {
+          if (!cancelled) setUserId(String(me.id));
+        })
+        .catch((err: unknown) => {
+          if (cancelled) return;
+          const httpStatus = (err as { response?: { status?: number } })?.response?.status;
+          if (httpStatus === 401) {
+            setUserId(null);
+          } else {
+            // Server unreachable: keep the stored hint so the app behaves as before.
+            setStatus(sessionStorage.getItem(STORAGE_KEY) ? 'authenticated' : 'anonymous');
+          }
+        });
+    checkSession();
+    // The cookie is shared by all tabs: if another tab logged in as someone else or logged
+    // out, pick that up when this tab is shown again instead of failing with 403s.
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') checkSession();
+    };
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
       cancelled = true;
+      document.removeEventListener('visibilitychange', onVisible);
     };
   }, [setUserId]);
 
@@ -74,8 +83,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener(AUTH_EXPIRED_EVENT, onExpired);
   }, [setUserId]);
 
-  const logout = useCallback(() => {
-    logoutApi().catch(() => {});
+  const logout = useCallback(async () => {
+    // Wait for the server: a late logout response could otherwise clear the cookie of a new login.
+    await logoutApi().catch(() => {});
     setUserId(null);
   }, [setUserId]);
 

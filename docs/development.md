@@ -37,6 +37,8 @@ npm install --legacy-peer-deps
 
 `GG/socket` (Socket.io) is **not** needed. Chat uses HTTP polling.
 
+**Testing with two accounts:** the login cookie is shared by every tab in a browser profile, so logging in as B in a second tab makes the first tab B too (it switches when you return to it). Use a second browser profile, a private window or another browser for user B.
+
 ## Verify a change
 
 | Area | Command | What it checks |
