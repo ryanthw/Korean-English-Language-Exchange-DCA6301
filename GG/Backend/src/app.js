@@ -9,6 +9,7 @@ import path from "path";
 import fs from "fs";
 import { createSessionMiddleware } from './config/session.js';
 import { requireAuthExceptPublic } from './middleware/auth.js';
+import { requireTrustedOrigin } from './middleware/origin.js';
 
 const defaultOrigins = [
     "http://localhost:3000",
@@ -49,19 +50,21 @@ export function createApp({ sessionStore } = {}) {
         .filter(Boolean);
     const allowedOrigins = [...new Set([...defaultOrigins, ...extraOrigins])];
 
+    const isAllowedOrigin = (origin) =>
+        allowedOrigins.includes(origin) ||
+        (process.env.NODE_ENV !== "production" && isLocalhostDevOrigin(origin));
+
     app.use(
         cors({
             credentials: true,
             origin(origin, cb) {
                 if (!origin) return cb(null, true);
-                if (allowedOrigins.includes(origin)) return cb(null, true);
-                if (process.env.NODE_ENV !== "production" && isLocalhostDevOrigin(origin)) {
-                    return cb(null, true);
-                }
-                return cb(null, false);
+                return cb(null, isAllowedOrigin(origin));
             },
         })
     );
+    // CSRF: writes must come from our own pages (middleware/origin.js).
+    app.use(requireTrustedOrigin(isAllowedOrigin));
     app.set("trust proxy", 1);
 
     //Take data from users

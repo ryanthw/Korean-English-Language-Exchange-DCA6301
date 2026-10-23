@@ -36,7 +36,7 @@
 
 Cookie: name `lm.sid`, `httpOnly: true`, `sameSite: 'lax'`, `secure: NODE_ENV === 'production'`, `maxAge` 7 days with `rolling: true`, `saveUninitialized: false`, `resave: false`, `secret: process.env.SESSION_SECRET`. **The server refuses to start in production if `SESSION_SECRET` is missing.** Call `req.session.regenerate()` on login and register (prevents session fixation). Session data: `{ userId }` only.
 
-CSRF: `SameSite=Lax` blocks cross-site POST/PUT/DELETE cookies. CORS already restricts credentialed origins. Removing `GET /populateData` removes the only state-changing GET I found. No CSRF token is planned for this task.
+CSRF: `SameSite=Lax` blocks cross-site POST/PUT/DELETE cookies. CORS already restricts credentialed origins. Removing `GET /populateData` removes the only state-changing GET I found. No CSRF token is planned for this task. **Revised in review:** browsers treat every `*.gatech.edu` site as the same site, so Lax doesn't stop a form post from another GT subdomain. `middleware/origin.js` rejects non-GET requests whose `Origin` (or `Referer`) isn't our host or an allowed CORS origin.
 
 ### 2.2 Middleware stack (order in the new `src/app.js`)
 

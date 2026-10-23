@@ -6,6 +6,7 @@ import {
   self,
   devOnly,
 } from '../src/middleware/auth.js';
+import { requireTrustedOrigin } from '../src/middleware/origin.js';
 
 const fakeRes = () => {
   const res = { statusCode: 200, body: undefined };
@@ -133,5 +134,47 @@ describe('devOnly', () => {
     assert.equal(nextCalled, false);
     assert.equal(res.statusCode, 403);
     assert.equal(res.body.code, 'FORBIDDEN');
+  });
+});
+
+describe('requireTrustedOrigin', () => {
+  const OURS = 'https://languagematchmaker.modlangs.gatech.edu';
+  const guard = requireTrustedOrigin((origin) => origin === OURS);
+  const req = (method, headers = {}) => ({
+    method,
+    get: (name) => ({ host: 'api.example.test', ...headers })[name.toLowerCase()],
+  });
+
+  test('safe methods pass from any origin', () => {
+    assert.equal(run(guard, req('GET', { origin: 'https://evil.gatech.edu' })).nextCalled, true);
+  });
+
+  test('a write from an allowed origin passes', () => {
+    assert.equal(run(guard, req('POST', { origin: OURS })).nextCalled, true);
+  });
+
+  test('a write from the API\'s own host passes', () => {
+    assert.equal(run(guard, req('PUT', { origin: 'https://api.example.test' })).nextCalled, true);
+  });
+
+  test('a write from another gatech.edu site → 403 FORBIDDEN', () => {
+    const { res, nextCalled } = run(guard, req('POST', { origin: 'https://evil.gatech.edu' }));
+    assert.equal(nextCalled, false);
+    assert.equal(res.statusCode, 403);
+    assert.equal(res.body.code, 'FORBIDDEN');
+  });
+
+  test('falls back to Referer when Origin is missing', () => {
+    assert.equal(run(guard, req('DELETE', { referer: `${OURS}/settings` })).nextCalled, true);
+    assert.equal(run(guard, req('DELETE', { referer: 'https://evil.gatech.edu/x' })).nextCalled, false);
+  });
+
+  test('"null" Origin and an unparseable Referer are rejected', () => {
+    assert.equal(run(guard, req('POST', { origin: 'null' })).nextCalled, false);
+    assert.equal(run(guard, req('POST', { referer: 'not a url' })).nextCalled, false);
+  });
+
+  test('no Origin and no Referer (non-browser client) passes', () => {
+    assert.equal(run(guard, req('POST')).nextCalled, true);
   });
 });

@@ -113,6 +113,19 @@ describe('without a session', () => {
     assert.equal((await callApi('POST', '/api/logout')).status, 200);
   });
 
+  test('writes from another gatech.edu site are rejected before any handler runs (CSRF)', async () => {
+    const form = (origin) =>
+      fetch(`${baseUrl}/api/logout`, {
+        method: 'POST',
+        headers: { Origin: origin, 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: 'x=1',
+      });
+    const res = await form('https://evil.gatech.edu');
+    assert.equal(res.status, 403);
+    assert.equal((await res.json()).code, 'FORBIDDEN');
+    assert.equal((await form('http://localhost:5173')).status, 200);
+  });
+
   test('legacy non-/api routes need a session', async () => {
     assert.equal((await callApi('GET', '/Chats/1')).status, 401);
     assert.equal((await callApi('POST', '/Message', { body: { chatId: 1, senderId: 1, text: 'hi' } })).status, 401);
