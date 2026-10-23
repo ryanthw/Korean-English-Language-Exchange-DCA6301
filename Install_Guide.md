@@ -83,6 +83,7 @@ cp .env.example .env
 ```
 
 Open `.env` and set:
+* `SESSION_SECRET` — a long random string that signs the login cookie (required in production; generate one with `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`).
 * `GEMINI_API_KEY` — your Google AI Studio key (required for AI Chat + translator).
 * `AGORA_APP_ID` — your Agora project App ID (required for video calls).
 * *(Optional)* `AGORA_APP_CERTIFICATE` — required only if your Agora project enforces token-based authentication.

@@ -789,7 +789,7 @@ export function EditProfile() {
                   }
                   toast.success(t('Profile deleted', '프로필이 삭제되었습니다'));
                   setShowDeleteModal(false);
-                  logout();
+                  await logout();
                   navigate('/login');
                 }}
                 className="flex-1 py-2.5 rounded-lg bg-red-600 text-white text-sm font-medium hover:bg-red-700 disabled:opacity-60 transition-colors flex items-center justify-center gap-2"

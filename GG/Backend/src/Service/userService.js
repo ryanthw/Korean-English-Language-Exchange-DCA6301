@@ -347,7 +347,8 @@ let getUserInfoById = (userId) => {
         try{
             console.log("Third Check")
             let user = await db.UserAccount.findOne({
-                where: {id: userId}
+                where: {id: userId},
+                attributes: { exclude: ['password'] }
             })
             console.log(userId)
             if (user){

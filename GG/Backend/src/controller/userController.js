@@ -1,7 +1,6 @@
 import userService from '../Service/userService.js';
 import { validateProfileCustomizationFields } from '../Service/profileValidation.js';
-
-let currUser = null
+import { startUserSession, endUserSession } from '../config/session.js';
 
 let handleLogin = async (req, res) => {
     try {
@@ -14,7 +13,9 @@ let handleLogin = async (req, res) => {
             });
         }
         let userData = await userService.handleUserLogin(email, password);
-        currUser = userData;
+        if (userData.errCode === 0 && userData.id != null) {
+            await startUserSession(req, userData.id);
+        }
 
         return res.status(200).json({
             errorCode: userData.errCode,
@@ -64,7 +65,9 @@ let handleRegister = async (req, res) => {
             password,
             save
         );
-        currUser = userData;
+        if (userData.errCode === 0 && userData.id != null) {
+            await startUserSession(req, userData.id);
+        }
         console.log(userData.id);
 
         return res.status(200).json({
@@ -282,18 +285,38 @@ let handleTranslator = async (req, res) => {
 }
 
 let handleLogout = async (req, res) => {
+    const sessionUserId = req.session?.userId;
     try {
-        if (currUser && currUser.id) {
-            await userService.handleUserLogout(currUser.id);
+        if (sessionUserId) {
+            await userService.handleUserLogout(sessionUserId);
         }
     } catch (e) {
         console.error('Logout error (non-fatal):', e.message);
-    } finally {
-        currUser = null;
-        return res.status(200).json({
-            errorCode: 0,
-            message: 'Logged out',
-        });
+    }
+    await endUserSession(req, res);
+    return res.status(200).json({
+        errorCode: 0,
+        message: 'Logged out',
+    });
+}
+
+// GET /api/auth/me: who the session belongs to, or 401.
+let handleAuthMe = async (req, res) => {
+    const sessionUserId = req.session?.userId;
+    if (!sessionUserId) {
+        return res.status(401).json({ code: 'UNAUTHENTICATED', message: 'Not logged in' });
+    }
+    try {
+        const user = await userService.getUserInfoById(sessionUserId);
+        if (!user || !user.id) {
+            // Account was deleted after the session was created.
+            await endUserSession(req, res);
+            return res.status(401).json({ code: 'UNAUTHENTICATED', message: 'Not logged in' });
+        }
+        return res.status(200).json({ id: Number(sessionUserId), user });
+    } catch (err) {
+        console.error("handleAuthMe:", err);
+        return res.status(500).json({ message: err.message || 'Server error' });
     }
 }
 
@@ -306,6 +329,7 @@ const userController = {
     handleTranslator : handleTranslator,
     handleGetProfile : handleGetProfile,
     handleDataPopulation : handleDataPopulation,
-    handleLogout : handleLogout
+    handleLogout : handleLogout,
+    handleAuthMe : handleAuthMe
 };
 export default userController;

@@ -2,6 +2,7 @@ import express from 'express';
 import db from '../models/index.js';
 import { XP_PER_LEVEL } from '../Service/gameConfig.js';
 import { checkAndAwardBadges } from '../Service/milestoneService.js';
+import { self } from '../middleware/auth.js';
  
 const router = express.Router();
  
@@ -56,7 +57,7 @@ router.get('/user-stats/:userId', async (req, res) => {
  
 // POST /api/games/award-xp
 // Body: { userId, xpAmount }
-router.post('/award-xp', async (req, res) => {
+router.post('/award-xp', self('body.userId'), async (req, res) => {
   try {
     const UserAccount = db.UserAccount;
     const { userId, xpAmount } = req.body;
