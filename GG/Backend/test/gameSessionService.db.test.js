@@ -1,6 +1,6 @@
 // DB tests for saving Games page results as GameSession rows (task 003, step 3).
 // Run only when DB_HOST is set. The HTTP-level test of POST /api/games/submit
-// follows once task 001a's createApp() is on main.
+// is in gamesSubmit.http.test.js.
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
