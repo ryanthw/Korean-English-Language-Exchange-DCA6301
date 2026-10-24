@@ -5,6 +5,7 @@
 import express from 'express';
 import { Op } from 'sequelize';
 import db from '../models/index.js';
+import { self } from '../middleware/auth.js';
  
 const router = express.Router();
  
@@ -477,7 +478,7 @@ router.get('/invites/:userId', async (req, res) => {
 // ── POST /api/teams/invites/:inviteId/accept
 // Body: { userId }
 // Accept invite and join the team
-router.post('/invites/:inviteId/accept', async (req, res) => {
+router.post('/invites/:inviteId/accept', self('body.userId'), async (req, res) => {
   try {
     const { inviteId } = req.params;
     const { userId } = req.body;
@@ -517,7 +518,7 @@ router.post('/invites/:inviteId/accept', async (req, res) => {
 
 // ── POST /api/teams/invites/:inviteId/decline
 // Body: { userId }
-router.post('/invites/:inviteId/decline', async (req, res) => {
+router.post('/invites/:inviteId/decline', self('body.userId'), async (req, res) => {
   try {
     const { inviteId } = req.params;
     const { userId } = req.body;

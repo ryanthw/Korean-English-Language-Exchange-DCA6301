@@ -107,8 +107,8 @@ const initAPIRoute = (app) => {
     router.get('/friends/:userId', APIController.getTrueFriendsList);
     router.get('/friends-leaderboard/:userId', APIController.getFriendsLeaderboard);
     router.get('/friendRequests/:userId', APIController.getFriendRequests);
-    router.put('/friendRequests/:requestId/accept', APIController.acceptFriendRequest);
-    router.put('/friendRequests/:requestId/reject', APIController.rejectFriendRequest);
+    router.put('/friendRequests/:requestId/accept', self('body.userId'), APIController.acceptFriendRequest);
+    router.put('/friendRequests/:requestId/reject', self('body.userId'), APIController.rejectFriendRequest);
 
     router.post('/createMeeting', APIController.createMeeting);
     router.post('/zoom/create-meeting', APIController.createZoomMeetingLink);

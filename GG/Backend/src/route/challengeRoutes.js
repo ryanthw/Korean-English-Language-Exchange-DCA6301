@@ -2,6 +2,7 @@ import express from 'express';
 import db from '../models/index.js';
 import { CHALLENGE_XP_BONUS, xpForLevel } from '../Service/gameConfig.js';
 import { recordActivity } from '../Service/dailyActivityService.js';
+import { self } from '../middleware/auth.js';
 
 const router = express.Router();
 
@@ -251,7 +252,7 @@ router.get('/:id', async (req, res) => {
 });
 
 // PUT /api/challenges/:id/accept  — accept a challenge
-router.put('/:id/accept', async (req, res) => {
+router.put('/:id/accept', self('body.userId'), async (req, res) => {
   try {
     const { userId } = req.body || {};
     const challenge = await db.Challenge.findByPk(req.params.id);
@@ -273,7 +274,7 @@ router.put('/:id/accept', async (req, res) => {
 });
 
 // PUT /api/challenges/:id/decline  — decline a challenge
-router.put('/:id/decline', async (req, res) => {
+router.put('/:id/decline', self('body.userId'), async (req, res) => {
   try {
     const { userId } = req.body || {};
     const challenge = await db.Challenge.findByPk(req.params.id);
