@@ -162,6 +162,13 @@ const actingAsB = {
   'badges': [
     ['POST', `/api/badges/user/${B}/check`],
   ],
+  'uploads (multipart: guard after multer)': [
+    ['POST', '/api/upload/profile', form({ userId: B })],
+    ['DELETE', '/api/upload/profile', { userId: B }],
+    ['POST', '/api/upload/team', form({ userId: B })],
+    ['DELETE', '/api/upload/team', { userId: B }],
+    ['POST', '/api/upload/postcard', form({ userId: B })],
+  ],
 };
 
 // [method, path, body] where the acting user is A; must not be stopped by a guard.
