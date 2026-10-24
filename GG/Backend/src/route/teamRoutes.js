@@ -17,7 +17,7 @@ const generateInviteCode = () => {
 // ── POST /api/teams/create
 // Body: { userId, teamName, logo }
 // Creates a new team and makes the user the owner
-router.post('/create', async (req, res) => {
+router.post('/create', self('body.userId'), async (req, res) => {
   try {
     const { userId, teamName, logo } = req.body;
     if (!userId || !teamName) {
@@ -56,7 +56,7 @@ router.post('/create', async (req, res) => {
  
 // ── POST /api/teams/join
 // Body: { userId, inviteCode }
-router.post('/join', async (req, res) => {
+router.post('/join', self('body.userId'), async (req, res) => {
   try {
     const { userId, inviteCode } = req.body;
     if (!userId || !inviteCode) {
@@ -115,7 +115,7 @@ router.get('/my-team/:userId', async (req, res) => {
 // ── PUT /api/teams/update
 // Body: { userId, teamName, logo }
 // Owner only — edit team name and logo
-router.put('/update', async (req, res) => {
+router.put('/update', self('body.userId'), async (req, res) => {
   try {
     const { userId, teamName, logo } = req.body;
  
@@ -151,7 +151,7 @@ router.put('/update', async (req, res) => {
 // ── DELETE /api/teams/kick
 // Body: { ownerId, targetUserId }
 // Owner only — kick a member
-router.delete('/kick', async (req, res) => {
+router.delete('/kick', self('body.ownerId'), async (req, res) => {
   try {
     const { ownerId, targetUserId } = req.body;
  
@@ -177,7 +177,7 @@ router.delete('/kick', async (req, res) => {
 // ── DELETE /api/teams/leave
 // Body: { userId }
 // Any member leaves the team
-router.delete('/leave', async (req, res) => {
+router.delete('/leave', self('body.userId'), async (req, res) => {
   try {
     const { userId } = req.body;
  
@@ -224,7 +224,7 @@ router.delete('/leave', async (req, res) => {
 // ── DELETE /api/teams/disband
 // Body: { ownerId }
 // Owner only — deletes the entire team
-router.delete('/disband', async (req, res) => {
+router.delete('/disband', self('body.ownerId'), async (req, res) => {
   try {
     const { ownerId } = req.body;
  
@@ -283,7 +283,7 @@ async function loadTeamWithMembers(teamId) {
 // ── GET /api/teams/matchmake/:userId
 // If the caller's team is already in an active match, return that match.
 // Otherwise pair with another team that is currently waiting; if none, mark this team waiting.
-router.get('/matchmake/:userId', async (req, res) => {
+router.get('/matchmake/:userId', self('params.userId'), async (req, res) => {
   try {
     const { userId } = req.params;
     const membership = await db.TeamMember.findOne({ where: { userId } });
@@ -339,7 +339,7 @@ router.get('/matchmake/:userId', async (req, res) => {
 
 // ── GET /api/teams/current-match/:userId
 // Returns the active match for the caller's team, if any. Used to hydrate the UI on page load.
-router.get('/current-match/:userId', async (req, res) => {
+router.get('/current-match/:userId', self('params.userId'), async (req, res) => {
   try {
     const { userId } = req.params;
     const membership = await db.TeamMember.findOne({ where: { userId } });
@@ -377,7 +377,7 @@ router.get('/current-match/:userId', async (req, res) => {
 // ── POST /api/teams/end-match
 // Body: { userId }
 // Ends the caller team's active match (or cancels a waiting entry).
-router.post('/end-match', async (req, res) => {
+router.post('/end-match', self('body.userId'), async (req, res) => {
   try {
     const { userId } = req.body;
     const membership = await db.TeamMember.findOne({ where: { userId } });
@@ -404,7 +404,7 @@ router.post('/end-match', async (req, res) => {
 // ── POST /api/teams/invite
 // Body: { ownerId }
 // Owner fetches invite code (legacy)
-router.post('/invite', async (req, res) => {
+router.post('/invite', self('body.ownerId'), async (req, res) => {
   try {
     const { ownerId } = req.body;
     const membership = await db.TeamMember.findOne({ where: { userId: ownerId, role: 'owner' } });
@@ -421,7 +421,7 @@ router.post('/invite', async (req, res) => {
 // ── POST /api/teams/send-invite
 // Body: { inviterId, inviteeId }
 // Owner sends a direct invite to a friend — they will see a notification
-router.post('/send-invite', async (req, res) => {
+router.post('/send-invite', self('body.inviterId'), async (req, res) => {
   try {
     const { inviterId, inviteeId } = req.body;
     if (!inviterId || !inviteeId) {
@@ -457,7 +457,7 @@ router.post('/send-invite', async (req, res) => {
 
 // ── GET /api/teams/invites/:userId
 // Get pending team invites for a user
-router.get('/invites/:userId', async (req, res) => {
+router.get('/invites/:userId', self('params.userId'), async (req, res) => {
   try {
     const { userId } = req.params;
     const invites = await db.TeamInvite.findAll({

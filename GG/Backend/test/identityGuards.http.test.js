@@ -140,6 +140,20 @@ const actingAsB = {
     ['POST', `/api/challenges/${NO_ROW}/submit-score`, { userId: B, score: 1 }],
     ['DELETE', `/api/challenges/${NO_ROW}`, { userId: B }],
   ],
+  'teams': [
+    ['POST', '/api/teams/create', { userId: B, teamName: 'x' }],
+    ['POST', '/api/teams/join', { userId: B, inviteCode: 'x' }],
+    ['PUT', '/api/teams/update', { userId: B, teamName: 'x' }],
+    ['DELETE', '/api/teams/kick', { ownerId: B, targetUserId: NO_ROW }],
+    ['DELETE', '/api/teams/leave', { userId: B }],
+    ['DELETE', '/api/teams/disband', { ownerId: B }],
+    ['GET', `/api/teams/matchmake/${B}`],
+    ['GET', `/api/teams/current-match/${B}`],
+    ['POST', '/api/teams/end-match', { userId: B }],
+    ['POST', '/api/teams/invite', { ownerId: B }],
+    ['POST', '/api/teams/send-invite', { inviterId: B, inviteeId: A }],
+    ['GET', `/api/teams/invites/${B}`],
+  ],
 };
 
 // [method, path, body] where the acting user is A; must not be stopped by a guard.
@@ -159,6 +173,8 @@ const actingAsSelf = [
   ['GET', `/api/challenges/friends/${A}`],
   ['GET', `/api/challenges/user/${B}`], // OTHER: another user's game profile
   ['GET', `/api/challenges/user/${B}/stats`], // OTHER
+  ['GET', `/api/teams/invites/${A}`],
+  ['GET', `/api/teams/my-team/${B}`], // OTHER: another user's game profile
 ];
 
 describe('logged in as A, acting as B → 403', () => {
