@@ -2,7 +2,7 @@ import express from 'express';
 import db from '../models/index.js';
 import { XP_PER_LEVEL } from '../Service/gameConfig.js';
 import { checkAndAwardBadges } from '../Service/milestoneService.js';
-import { saveSoloGameSession } from '../Service/gameSessionService.js';
+import { parseSoloGameResult, soloGameXp, saveSoloGameSession } from '../Service/gameSessionService.js';
 import { recordActivity } from '../Service/dailyActivityService.js';
 import { self } from '../middleware/auth.js';
  
@@ -108,6 +108,10 @@ router.post('/submit', async (req, res) => {
     if (!userId || !gameType || score == null || !totalQuestions) {
       return res.status(400).json({ errorCode: 1, message: 'Missing required fields.' });
     }
+    const result = parseSoloGameResult({ gameType, score, totalQuestions });
+    if (!result) {
+      return res.status(400).json({ errorCode: 1, message: 'Invalid game result.' });
+    }
  
     const UserAccount = db.UserAccount;
     const user = await UserAccount.findByPk(userId);
@@ -116,8 +120,8 @@ router.post('/submit', async (req, res) => {
     }
  
     // ── 1. Calculate XP ───────────────────────────────────────────────────
-    const isPerfect = score === totalQuestions;
-    const xpAwarded = 10 + (score * 10) + (isPerfect ? 15 : 0);
+    const isPerfect = result.correct === result.total;
+    const xpAwarded = soloGameXp(result);
  
     // ── 2. Apply XP and handle level-ups ──────────────────────────────────
     let newXp = (user.xp || 0) + xpAwarded;
@@ -161,8 +165,8 @@ router.post('/submit', async (req, res) => {
     });
 
     // ── 5. Record the game for history and dashboard progress (non-fatal) ─
-    await saveSoloGameSession({ userId, gameType, score, totalQuestions, xpAwarded });
-    await recordActivity(userId, { xpEarned: xpAwarded, gamesCompleted: 1 });
+    const saved = await saveSoloGameSession({ userId, gameType, score, totalQuestions, xpAwarded });
+    if (saved) await recordActivity(userId, { xpEarned: xpAwarded, gamesCompleted: 1 });
 
     // ── 6. Check for newly earned badges (non-fatal) ──────────────────────
     let newBadges = [];

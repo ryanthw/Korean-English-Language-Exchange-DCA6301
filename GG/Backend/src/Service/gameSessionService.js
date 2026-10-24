@@ -6,17 +6,33 @@ import db from '../models/index.js';
 export const SOLO_GAME_TYPES = ['term-matching', 'grammar-quiz', 'pronunciation-drill'];
 
 /**
- * Builds the GameSession row for a finished solo game, or returns null if the
- * input can't describe one. `score` is the number of correct answers; the row
- * stores it as `correct` and as a 0-100 `score`, the same scale as gameContentService.
+ * Reads a Games page result, or returns null if it can't describe a finished game.
+ * `score` is the number of correct answers, clamped to 0..totalQuestions so the
+ * XP, the GameSession row and the daily activity row all use the same count.
  */
-export function buildSoloGameSession({ userId, gameType, score, totalQuestions, xpAwarded, at = new Date() }) {
+export function parseSoloGameResult({ gameType, score, totalQuestions }) {
   const total = Number(totalQuestions);
   const correctAnswers = Number(score);
-  if (!userId || !SOLO_GAME_TYPES.includes(gameType)) return null;
+  if (!SOLO_GAME_TYPES.includes(gameType)) return null;
   if (!Number.isInteger(total) || total <= 0 || !Number.isFinite(correctAnswers)) return null;
+  return { gameType, correct: Math.min(Math.max(Math.round(correctAnswers), 0), total), total };
+}
 
-  const correct = Math.min(Math.max(Math.round(correctAnswers), 0), total);
+/** XP for a parsed solo result: 10 to play, 10 per correct answer, 15 for a perfect round. */
+export function soloGameXp({ correct, total }) {
+  return 10 + correct * 10 + (correct === total ? 15 : 0);
+}
+
+/**
+ * Builds the GameSession row for a finished solo game, or returns null if the
+ * input can't describe one. The row stores the correct answers as `correct` and
+ * as a 0-100 `score`, the same scale as gameContentService.
+ */
+export function buildSoloGameSession({ userId, gameType, score, totalQuestions, xpAwarded, at = new Date() }) {
+  const result = parseSoloGameResult({ gameType, score, totalQuestions });
+  if (!userId || !result) return null;
+
+  const { correct, total } = result;
   return {
     userId,
     gameType,

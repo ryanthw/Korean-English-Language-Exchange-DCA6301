@@ -1,9 +1,41 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildSoloGameSession } from '../src/Service/gameSessionService.js';
+import { parseSoloGameResult, soloGameXp, buildSoloGameSession } from '../src/Service/gameSessionService.js';
 
 const at = new Date('2026-10-22T14:00:00Z');
 const base = { userId: 7, gameType: 'grammar-quiz', score: 3, totalQuestions: 4, xpAwarded: 40, at };
+
+describe('parseSoloGameResult', () => {
+  test('returns the clamped correct count and the total', () => {
+    assert.deepEqual(parseSoloGameResult({ gameType: 'term-matching', score: 3, totalQuestions: 5 }), {
+      gameType: 'term-matching',
+      correct: 3,
+      total: 5,
+    });
+    assert.equal(parseSoloGameResult({ gameType: 'term-matching', score: 1000, totalQuestions: 5 }).correct, 5);
+    assert.equal(parseSoloGameResult({ gameType: 'term-matching', score: -3, totalQuestions: 5 }).correct, 0);
+    assert.equal(parseSoloGameResult({ gameType: 'term-matching', score: '4', totalQuestions: '5' }).correct, 4);
+  });
+
+  test('returns null for an unknown game, a bad total or a non-numeric score', () => {
+    for (const input of [
+      { gameType: 'chess', score: 3, totalQuestions: 5 },
+      { gameType: 'grammar-quiz', score: 3, totalQuestions: 2.5 },
+      { gameType: 'grammar-quiz', score: 3, totalQuestions: 0 },
+      { gameType: 'grammar-quiz', score: 'lots', totalQuestions: 5 },
+    ]) {
+      assert.equal(parseSoloGameResult(input), null, JSON.stringify(input));
+    }
+  });
+});
+
+describe('soloGameXp', () => {
+  test('10 to play, 10 per correct answer, 15 for a perfect round', () => {
+    assert.equal(soloGameXp({ correct: 0, total: 5 }), 10);
+    assert.equal(soloGameXp({ correct: 3, total: 5 }), 40);
+    assert.equal(soloGameXp({ correct: 5, total: 5 }), 75);
+  });
+});
 
 describe('buildSoloGameSession', () => {
   test('stores correct answers and a 0-100 score', () => {

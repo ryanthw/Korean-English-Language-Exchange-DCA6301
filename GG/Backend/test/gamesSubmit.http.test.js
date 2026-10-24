@@ -89,4 +89,39 @@ describe('POST /api/games/submit', { skip: !hasDb && 'DB_HOST not set' }, () => 
     assert.equal(days[0].gamesCompleted, 1);
     assert.equal(days[0].xpEarned, rows[0].xpEarned);
   });
+
+  test('an invalid result returns 400 and changes nothing', async () => {
+    const cookie = await seedSession(user.id);
+    const before = await db.UserAccount.findByPk(user.id, { raw: true });
+    for (const body of [
+      { ...game(), gameType: 'chess' },
+      { ...game(), totalQuestions: 2.5 },
+      { ...game(), score: 'lots' },
+    ]) {
+      const res = await submit(body, cookie);
+      assert.equal(res.status, 400, JSON.stringify(body));
+    }
+    const after = await db.UserAccount.findByPk(user.id, { raw: true });
+    assert.equal(after.xp, before.xp);
+    assert.equal(after.level, before.level);
+    assert.equal(after.gameStats, before.gameStats);
+    assert.equal(await db.GameSession.count({ where: { userId: user.id } }), 1);
+    assert.equal(await db.UserDailyActivity.sum('gamesCompleted', { where: { userId: user.id } }), 1);
+  });
+
+  test('XP uses the score clamped to totalQuestions', async () => {
+    const res = await submit({ ...game(), score: 1000 }, await seedSession(user.id));
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.xpAwarded, 75); // 10 + 5 × 10 + 15 for a perfect round
+
+    const latest = await db.GameSession.findOne({ where: { userId: user.id }, order: [['id', 'DESC']], raw: true });
+    assert.equal(latest.correct, 5);
+    assert.equal(latest.xpEarned, 75);
+
+    const sessions = await db.GameSession.findAll({ where: { userId: user.id }, raw: true });
+    const days = await db.UserDailyActivity.findAll({ where: { userId: user.id }, raw: true });
+    assert.equal(days.reduce((sum, d) => sum + d.xpEarned, 0), sessions.reduce((sum, s) => sum + s.xpEarned, 0));
+    assert.equal(days.reduce((sum, d) => sum + d.gamesCompleted, 0), sessions.length);
+  });
 });
