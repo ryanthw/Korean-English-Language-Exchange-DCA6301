@@ -84,6 +84,8 @@ DDD gives the message contract (example in DDD p.29). The other routes were prop
 }
 ```
 
+`learning.xpIntoLevel` is the XP earned inside the current level (`useraccount.xp`). `learning.xpPerLevel` is the XP needed to finish the **current** level under the game's level rule (`xpForLevel(level)` in `gameConfig.js`, today `level × 500`), so `xpIntoLevel / xpPerLevel` is the level progress bar. The `500` in the example is only right at level 1 (task 003, D3). `avgPronunciationScore` is `null` until the user has completed a pronunciation drill. `trends.points[].activities` follows the activity definition in [features/home-dashboard.md](features/home-dashboard.md) → Rules.
+
 Recommendation text is returned as **a key + parameters** (`reasonKey`, `params`), so the frontend renders the reason and the button label in EN or KO with `t()`.
 
 Other dashboard endpoints:

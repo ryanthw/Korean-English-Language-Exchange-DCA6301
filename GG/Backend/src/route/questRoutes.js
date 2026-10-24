@@ -6,6 +6,8 @@
 
 import express from 'express';
 import db from '../models/index.js';
+import { xpForLevel } from '../Service/gameConfig.js';
+import { recordActivity } from '../Service/dailyActivityService.js';
 import { devOnly } from '../middleware/auth.js';
 
 const router = express.Router();
@@ -233,21 +235,23 @@ router.post('/user/increment', async (req, res) => {
 
       const newProgress = progress.progress + 1;
       const nowComplete = newProgress >= quest.goal;
+      const wasCompleted = progress.completed; // update() below overwrites it
 
       await progress.update({
         progress: newProgress,
         completed: nowComplete,
-        completedAt: nowComplete && !progress.completed ? new Date() : progress.completedAt,
+        completedAt: nowComplete && !wasCompleted ? new Date() : progress.completedAt,
       });
 
       // Award XP if just completed
-      if (nowComplete && !progress.completed) {
+      if (nowComplete && !wasCompleted) {
         const user = await db.UserAccount.findByPk(userId);
         if (user) {
           let newXp    = user.xp + quest.xpReward;
           let newLevel = user.level;
-          while (newXp >= newLevel * 500) { newXp -= newLevel * 500; newLevel++; }
+          while (newXp >= xpForLevel(newLevel)) { newXp -= xpForLevel(newLevel); newLevel++; }
           await user.update({ xp: newXp, level: newLevel });
+          await recordActivity(userId, { xpEarned: quest.xpReward });
         }
       }
 
@@ -458,15 +462,16 @@ router.post('/team/increment', async (req, res) => {
 
       const newProgress = progress.progress + 1;
       const nowComplete = newProgress >= quest.goal;
+      const wasCompleted = progress.completed; // update() below overwrites it
 
       await progress.update({
         progress: newProgress,
         completed: nowComplete,
-        completedAt: nowComplete && !progress.completed ? new Date() : progress.completedAt,
+        completedAt: nowComplete && !wasCompleted ? new Date() : progress.completedAt,
       });
 
       // Award XP to the whole team (add to totalXP) when completed
-      if (nowComplete && !progress.completed) {
+      if (nowComplete && !wasCompleted) {
         await db.Team.increment('totalXP', {
           by: quest.xpReward,
           where: { id: teamId },

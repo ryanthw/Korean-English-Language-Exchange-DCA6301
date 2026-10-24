@@ -1,7 +1,9 @@
 import express from 'express';
 import db from '../models/index.js';
-import { XP_PER_LEVEL } from '../Service/gameConfig.js';
+import { xpForLevel } from '../Service/gameConfig.js';
 import { checkAndAwardBadges } from '../Service/milestoneService.js';
+import { parseSoloGameResult, soloGameXp, saveSoloGameSession } from '../Service/gameSessionService.js';
+import { recordActivity } from '../Service/dailyActivityService.js';
 import { self } from '../middleware/auth.js';
  
 const router = express.Router();
@@ -19,7 +21,7 @@ router.get('/user-stats/:userId', async (req, res) => {
       return res.status(404).json({ error: 'User not found' });
     }
  
-    const xpToNext = user.level * XP_PER_LEVEL;
+    const xpToNext = xpForLevel(user.level);
  
     let gameActivity = null;
     if (user.gameStats) {
@@ -75,18 +77,19 @@ router.post('/award-xp', self('body.userId'), async (req, res) => {
     let newLevel = user.level;
     let leveledUp = false;
  
-    while (newXp >= newLevel * XP_PER_LEVEL) {
-      newXp -= newLevel * XP_PER_LEVEL;
+    while (newXp >= xpForLevel(newLevel)) {
+      newXp -= xpForLevel(newLevel);
       newLevel += 1;
       leveledUp = true;
     }
  
     await user.update({ xp: newXp, level: newLevel });
- 
+    await recordActivity(userId, { xpEarned: xpAmount });
+
     return res.json({
       xp: newXp,
       level: newLevel,
-      xpToNext: newLevel * XP_PER_LEVEL,
+      xpToNext: xpForLevel(newLevel),
       leveledUp,
     });
   } catch (err) {
@@ -105,6 +108,10 @@ router.post('/submit', async (req, res) => {
     if (!userId || !gameType || score == null || !totalQuestions) {
       return res.status(400).json({ errorCode: 1, message: 'Missing required fields.' });
     }
+    const result = parseSoloGameResult({ gameType, score, totalQuestions });
+    if (!result) {
+      return res.status(400).json({ errorCode: 1, message: 'Invalid game result.' });
+    }
  
     const UserAccount = db.UserAccount;
     const user = await UserAccount.findByPk(userId);
@@ -113,16 +120,16 @@ router.post('/submit', async (req, res) => {
     }
  
     // ── 1. Calculate XP ───────────────────────────────────────────────────
-    const isPerfect = score === totalQuestions;
-    const xpAwarded = 10 + (score * 10) + (isPerfect ? 15 : 0);
+    const isPerfect = result.correct === result.total;
+    const xpAwarded = soloGameXp(result);
  
     // ── 2. Apply XP and handle level-ups ──────────────────────────────────
     let newXp = (user.xp || 0) + xpAwarded;
     let newLevel = user.level || 1;
     let leveledUp = false;
  
-    while (newXp >= newLevel * XP_PER_LEVEL) {
-      newXp -= newLevel * XP_PER_LEVEL;
+    while (newXp >= xpForLevel(newLevel)) {
+      newXp -= xpForLevel(newLevel);
       newLevel += 1;
       leveledUp = true;
     }
@@ -156,8 +163,12 @@ router.post('/submit', async (req, res) => {
       level: newLevel,
       gameStats: JSON.stringify(stats),
     });
- 
-    // ── 5. Check for newly earned badges (non-fatal) ──────────────────────
+
+    // ── 5. Record the game for history and dashboard progress (non-fatal) ─
+    const saved = await saveSoloGameSession({ userId, gameType, score, totalQuestions, xpAwarded });
+    if (saved) await recordActivity(userId, { xpEarned: xpAwarded, gamesCompleted: 1 });
+
+    // ── 6. Check for newly earned badges (non-fatal) ──────────────────────
     let newBadges = [];
     try {
       newBadges = await checkAndAwardBadges(userId);
@@ -170,7 +181,7 @@ router.post('/submit', async (req, res) => {
       xpAwarded,
       totalXp: newXp,
       level: newLevel,
-      xpToNext: newLevel * XP_PER_LEVEL,
+      xpToNext: xpForLevel(newLevel),
       leveledUp,
       newBadges,
     });

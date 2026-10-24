@@ -89,7 +89,7 @@ Seeder: `src/seeders/seeder-TutorScenario.cjs`. Starter list (team decision 2026
 |---|---|---|
 | userId | INT PK, FK, CASCADE | Composite PK (`userId`, `activityDate`) |
 | activityDate | DATE PK | In the user's `UserProfile.default_time_zone`. UTC if unset. |
-| xpEarned, gamesCompleted, tutorMessages, chatMessages, speakingSeconds, callMinutes | INT default 0 | Incremented (upsert) when a game finishes, a tutor message is sent, a chat message is sent, or a call ends. `chatMessages` is added beyond DDD Figure 6 because the Iteration Plan counts chat toward the streak |
+| xpEarned, gamesCompleted, tutorMessages, tutorSessions, chatMessages, speakingSeconds, callMinutes, callsCompleted | INT default 0 | Incremented (upsert) when XP is earned, a game finishes, a tutor message is sent, a chat message is sent, or a call ends. Added beyond DDD Figure 6: `chatMessages` (the Iteration Plan counts chat toward the streak), and `tutorSessions` (1 per tutor session with ≥ 1 learner message) and `callsCompleted` (1 per call/meeting that connected), so the dashboard can count activities per session (task 003, D6) |
 
 ### `ActivityEvent` — dashboard feed
 | Column | Type | Notes |
