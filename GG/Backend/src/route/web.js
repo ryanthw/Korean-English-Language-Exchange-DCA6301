@@ -30,11 +30,11 @@ let initWebRoute = (app) => {
     router.put('/UpdateProfile', requireAuth, self('body.id'), userController.handleProfileUpdate)
     router.post('/Dashboard', requireAuth, dashBoardController.handleDashBoard)
     router.post('/findFriends', requireAuth, friendsController.findFriends)
-    router.post('/createFriends/:id1/:id2', requireAuth, friendsController.createFriends)
+    router.post('/createFriends/:id1/:id2', requireAuth, self('params.id1'), friendsController.createFriends)
     router.post('/api/addFriend', friendsController.addFriend);
 
 
-    router.get('/api/findMatch/:userId/:userNative/:userTarget', matchingController.handleMatchingFriends)
+    router.get('/api/findMatch/:userId/:userNative/:userTarget', self('params.userId'), matchingController.handleMatchingFriends)
     router.get('/api/getProfile/:userId', userController.handleGetProfile)
     router.get('/populateData', requireAuth, userController.handleDataPopulation)
 

@@ -176,6 +176,10 @@ const actingAsB = {
     ['POST', `/api/v1/call-invite/${NO_ROW}/decline`, { userId: B }],
     ['POST', `/api/v1/call-invite/${NO_ROW}/cancel`, { userId: B }],
   ],
+  'web.js (legacy)': [
+    ['GET', `/api/findMatch/${B}/English/Korean`],
+    ['POST', `/createFriends/${B}/${A}`],
+  ],
 };
 
 // [method, path, body] where the acting user is A; must not be stopped by a guard.
