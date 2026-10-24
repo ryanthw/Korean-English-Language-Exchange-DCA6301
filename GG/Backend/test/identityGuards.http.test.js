@@ -125,6 +125,15 @@ const actingAsB = {
     ['GET', `/api/v1/getTranscripts/${B}`],
     ['GET', `/api/v1/dashboard/${B}`],
   ],
+  'games': [
+    ['POST', '/api/games/submit', { userId: B, gameType: 'term-matching', score: 1, totalQuestions: 1 }],
+    ['POST', '/api/games/award-xp', { userId: B, xpAmount: 10 }],
+    ['GET', `/api/games/sessions/${B}`],
+    ...['term-matching', 'grammar-quiz', 'pronunciation-drill'].flatMap((game) => [
+      ['POST', `/api/games/${game}/start`, { userId: B }],
+      ['POST', `/api/games/${game}/submit`, { userId: B }],
+    ]),
+  ],
 };
 
 // [method, path, body] where the acting user is A; must not be stopped by a guard.
@@ -139,6 +148,8 @@ const actingAsSelf = [
   ['GET', `/api/v1/postcards/received/${A}`],
   ['GET', `/api/v1/users/${B}/availability`], // OTHER: reading a partner's availability stays open
   ['GET', `/api/v1/users/${B}/interests`], // OTHER
+  ['GET', `/api/games/sessions/${A}`],
+  ['GET', `/api/games/user-stats/${B}`], // OTHER: another user's game profile
 ];
 
 describe('logged in as A, acting as B → 403', () => {
