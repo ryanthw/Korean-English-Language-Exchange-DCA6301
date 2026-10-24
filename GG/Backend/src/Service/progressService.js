@@ -68,6 +68,8 @@ const dateOf = (value) => (value instanceof Date ? value.toISOString() : String(
  * Trend points ending at `today` (the user's local date). 7d/30d: one point per day.
  * all: one point per Monday-started week, from the first active week (or this week) to now.
  * Missing days/weeks are zeros, so the chart always has a continuous axis.
+ * Rows dated after `today` (written before the user moved to a zone that is behind)
+ * count toward today, so they aren't dropped from any range.
  */
 export function buildTrendPoints(rows, range, today) {
   const r = normalizeRange(range);
@@ -76,7 +78,8 @@ export function buildTrendPoints(rows, range, today) {
   let first = null;
 
   for (const row of rows) {
-    const date = dateOf(row.activityDate);
+    const rowDate = dateOf(row.activityDate);
+    const date = rowDate > today ? today : rowDate;
     const key = bucketOf(date);
     const point = totals.get(key) ?? { xpEarned: 0, activities: 0 };
     point.xpEarned += toCount(row.xpEarned);
@@ -114,6 +117,7 @@ export async function getLearningProgress(userId) {
        WHERE userId = ? AND status = 'completed'`,
       { replacements: [userId], type: QueryTypes.SELECT }
     ),
+    // TutorVocabulary arrives with the AI Tutor tasks (data-model.md); until then there are no tutor words.
     db.TutorVocabulary ? db.TutorVocabulary.count({ where: { userId } }) : Promise.resolve(0),
   ]);
   return shapeLearning(account, aggregateRows[0] ?? {}, vocabCount);
@@ -126,7 +130,8 @@ export async function getTrends(userId, range, { at = new Date() } = {}) {
   const today = localDateFor(at, profile?.default_time_zone);
   const where = { userId };
   if (r !== 'all') {
-    where.activityDate = { [db.Sequelize.Op.between]: [addDays(today, -(TREND_RANGES[r] - 1)), today] };
+    // No upper bound: buildTrendPoints counts rows dated after today toward today.
+    where.activityDate = { [db.Sequelize.Op.gte]: addDays(today, -(TREND_RANGES[r] - 1)) };
   }
   const rows = await db.UserDailyActivity.findAll({
     where,

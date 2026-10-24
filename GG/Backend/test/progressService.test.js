@@ -148,6 +148,12 @@ describe('buildTrendPoints', () => {
     assert.deepEqual(buildTrendPoints([], 'all', today).points, [{ date: '2026-10-19', xpEarned: 0, activities: 0 }]);
   });
 
+  test('rows dated after today (time-zone change) count toward today in every range', () => {
+    const rows = [{ activityDate: '2026-10-23', xpEarned: 12, gamesCompleted: 1 }];
+    assert.deepEqual(buildTrendPoints(rows, '7d', today).points.at(-1), { date: today, xpEarned: 12, activities: 1 });
+    assert.deepEqual(buildTrendPoints(rows, 'all', today).points, [{ date: '2026-10-19', xpEarned: 12, activities: 1 }]);
+  });
+
   test('accepts Date activityDate values and falls back to 30d for a bad range', () => {
     const trends = buildTrendPoints([{ activityDate: new Date('2026-10-22T00:00:00Z'), xpEarned: 7 }], 'year', today);
     assert.equal(trends.range, '30d');

@@ -110,4 +110,17 @@ describe('progressService', { skip: !hasDb && 'DB_HOST not set' }, () => {
     assert.equal(all.points[0].date, '2026-08-31'); // Monday of the Sep 1 week
     assert.equal(all.points.reduce((s, p) => s + p.xpEarned, 0), 154);
   });
+
+  test('a row dated after the user’s local today still shows up as today', async () => {
+    // 16:00 UTC is still Oct 22 in New York, but a Seoul-era row may already say Oct 23.
+    const mover = await createUser({});
+    try {
+      await db.UserDailyActivity.create({ userId: mover.id, activityDate: '2026-10-23', xpEarned: 30, gamesCompleted: 1 });
+      const week = await getTrends(mover.id, '7d', { at });
+      assert.deepEqual(week.points.at(-1), { date: '2026-10-22', xpEarned: 30, activities: 1 });
+    } finally {
+      await db.sequelize.query('DELETE FROM UserProfile WHERE id = ?', { replacements: [mover.id] });
+      await db.UserAccount.destroy({ where: { id: mover.id } });
+    }
+  });
 });
