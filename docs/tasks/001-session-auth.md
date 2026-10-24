@@ -7,7 +7,7 @@
 | Owner / reviewers | Owner: Davis Ryan. Reviewers: Brock Stoller, Ryan Walker, Daniel Lim |
 | Branch | `task/001-session-auth` |
 | Plan | [001-session-auth-plan.md](001-session-auth-plan.md) (agent-proposed; team-approved with changes 2026-10-11) |
-| Delivery | **001a** (branch `task/001a-sessions`): scope items 1–5, 7–11 → acceptance 1–3, 5–11. **001b** (branch `task/001b-identity-guards`): scope item 6 → acceptance 3, 4, 9 re-checked per router |
+| Delivery | **001a** (branch `task/001a-sessions`): scope items 1–5, 7–11 → acceptance 1–3, 5–11. **001b** (branch `task/001b-identity-guards`): scope item 6 → acceptance 3, 4, 9 re-checked per router. 001b implemented 2026-10-24 (D6KELE-52) |
 
 ## Why this is first
 
