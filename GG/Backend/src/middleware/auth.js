@@ -40,6 +40,8 @@ const readLocation = (req, location) => {
   return req[source]?.[key];
 };
 
+const isAbsent = (value) => value === undefined || value === null || value === '';
+
 /**
  * Route guard: each listed location (e.g. 'params.userId', 'body.senderId') that is present
  * must equal the session user, otherwise 403. Absent values are left to the handler.
@@ -50,10 +52,26 @@ export function self(...locations) {
     if (!req.user) return unauthenticated(res);
     for (const location of locations) {
       const value = readLocation(req, location);
-      if (value === undefined || value === null || value === '') continue;
+      if (isAbsent(value)) continue;
       if (Number(value) !== req.user.id) {
         return forbidden(res, 'You can only do this for your own account.');
       }
+    }
+    return next();
+  };
+}
+
+/**
+ * Route guard for two-party requests where the caller may be either side (e.g. a meeting's
+ * user1_id or user2_id): at least one present location must equal the session user, otherwise 403.
+ * If none are present the request is left to the handler, as with self().
+ */
+export function selfAny(...locations) {
+  return (req, res, next) => {
+    if (!req.user) return unauthenticated(res);
+    const values = locations.map((location) => readLocation(req, location)).filter((v) => !isAbsent(v));
+    if (values.length > 0 && !values.some((value) => Number(value) === req.user.id)) {
+      return forbidden(res, 'You can only do this for your own account.');
     }
     return next();
   };

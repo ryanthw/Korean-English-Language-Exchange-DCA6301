@@ -4,6 +4,7 @@ import {
   requireAuth,
   requireAuthExceptPublic,
   self,
+  selfAny,
   devOnly,
 } from '../src/middleware/auth.js';
 import { requireTrustedOrigin } from '../src/middleware/origin.js';
@@ -114,6 +115,36 @@ describe('self()', () => {
 
   test('no req.user → 401', () => {
     assert.equal(run(guard, { params: { userId: '7' } }).res.statusCode, 401);
+  });
+});
+
+describe('selfAny()', () => {
+  const guard = selfAny('body.user1_id', 'body.user2_id');
+
+  test('either side matching passes, including string vs number', () => {
+    assert.equal(run(guard, { user: { id: 7 }, body: { user1_id: '7', user2_id: 8 } }).nextCalled, true);
+    assert.equal(run(guard, { user: { id: 7 }, body: { user1_id: 8, user2_id: '7' } }).nextCalled, true);
+  });
+
+  test('neither side matching → 403 FORBIDDEN', () => {
+    const { res, nextCalled } = run(guard, { user: { id: 7 }, body: { user1_id: 8, user2_id: 9 } });
+    assert.equal(nextCalled, false);
+    assert.equal(res.statusCode, 403);
+    assert.equal(res.body.code, 'FORBIDDEN');
+  });
+
+  test('one side absent: the present side must match', () => {
+    assert.equal(run(guard, { user: { id: 7 }, body: { user1_id: 7 } }).nextCalled, true);
+    assert.equal(run(guard, { user: { id: 7 }, body: { user2_id: 8 } }).res.statusCode, 403);
+  });
+
+  test('all absent are left to the handler', () => {
+    assert.equal(run(guard, { user: { id: 7 }, body: {} }).nextCalled, true);
+    assert.equal(run(guard, { user: { id: 7 } }).nextCalled, true);
+  });
+
+  test('no req.user → 401', () => {
+    assert.equal(run(guard, { body: { user1_id: 7 } }).res.statusCode, 401);
   });
 });
 
