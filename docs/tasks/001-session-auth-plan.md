@@ -5,7 +5,7 @@
 | Task | [001-session-auth.md](001-session-auth.md) |
 | Proposed by | Claude Code (Opus 5.5), 2026-10-08 |
 | Inputs read | Task 001; docs/security.md, api.md, architecture.md, data-model.md, development.md; DDD v2 §Security Considerations; the repository (below) |
-| Status | **APPROVED WITH CHANGES (2026-10-11)**: split into 001a / 001b. See "Team review" at the bottom. **001a implemented on `task/001a-sessions` (2026-10-19), awaiting PR review.** 001b not started. |
+| Status | **APPROVED WITH CHANGES (2026-10-11)**: split into 001a / 001b. See "Team review" at the bottom. **001a implemented on `task/001a-sessions` (2026-10-19), merged in PR #2 (2026-10-23).** 001b (D6KELE-52) planned on `task/001b-identity-guards`: see "001b implementation notes", approved 2026-10-24. |
 
 ## 1. What I found in the repository
 
@@ -156,21 +156,63 @@ Legend: **PUBLIC** (no session) · **SELF(x)** (x must equal the session user) �
 |---|---|
 | web.js | PUBLIC: `POST /api/login`, `POST /api/logout`, `GET /api/auth/me` (new). OTHER: `GET /api/getUser/:userId` (no password), `GET /api/getProfile/:userId`. SELF(params.userId): `GET /api/findMatch/:userId/...`. AUTH: `POST /api/addFriend`. Legacy, AUTH (decision #2): `/Register`, `/Translator`, `/CreateProfile`, `/UpdateProfile`, `/Dashboard`, `/findFriends`, `/populateData`, `/Message/:chatId`. Legacy, SELF: `/Chats/:userId` (params.userId), `/Chat/:s/:r` (params.senderId), `POST /Chat` and `POST /Message` (body.senderId), `/createFriends/:id1/:id2` (params.id1) |
 | api.js — account/profile | PUBLIC: `POST register`. REMOVE: `GET users`, `POST create-user`, `PUT update-user`. SELF(params.id): `DELETE delete-user/:id`. SELF(body.id): `POST create-profile`, `PUT update-profile`. SELF(query.requesterId): `GET discover-users`, `GET user-names`. OTHER: `GET getUserProfile/:userId`, `GET getUserProficiencyAndRating/:userId`. AUTH: `GET user-preferences`, `GET profile-customization-options`, `POST feedback`, `POST update-rating`, `POST add-comment` (Q5: login only, redesign later) |
-| api.js — friends | SELF(params.userId): `friends/:userId`, `friends-leaderboard/:userId`, `friendRequests/:userId`. SELF(body.userId): `PUT friendRequests/:requestId/accept\|reject` *(002)*. SELF(body.requesterId): `POST addTrueFriend`, `DELETE removeTrueFriend` (verify field). SELF(body.userId / query.userId): `POST addToFriendsList`, `GET getFriendsList`. AUTH: `POST addFriend` |
+| api.js — friends | SELF(params.userId): `friends/:userId`, `friends-leaderboard/:userId`, `friendRequests/:userId`. SELF(body.userId): `PUT friendRequests/:requestId/accept\|reject` *(002)*. SELF(body.userId1): `POST addTrueFriend`. EITHER(body.userId1, body.userId2): `DELETE removeTrueFriend` *(001b: fields verified)*. SELF(body.userId): `POST addToFriendsList`. SELF(query.id): `GET getFriendsList` *(001b: the handler reads `query.id`)*. AUTH: `POST addFriend` |
 | api.js — interests/availability | GET `users/:userId/interests` and `.../availability` → OTHER. POST/PUT/DELETE on both → SELF(params.userId). `GET interests` AUTH. `POST interests` **devOnly** (Q4) |
-| api.js — meetings/calls | SELF(params.userId): `GET meetings/:userId`. SELF(body.user1_id): `POST createMeeting`, `DELETE deleteMeeting`, `PUT moveMeeting` *(002; verify which field is the actor)*. AUTH: `POST agora/token`, `POST zoom/create-meeting` |
+| api.js — meetings/calls | SELF(params.userId): `GET meetings/:userId`. SELF(body.user1_id): `POST createMeeting` (Schedule always sends the caller as `user1_id`). EITHER(body.user1_id, body.user2_id): `DELETE deleteMeeting` (Schedule sends the meeting's stored pair, so the caller may be `user2_id`). SELF(body.userId): `PUT moveMeeting` (the handler already checks that `userId` is a participant) *(001b: fields verified; 002 for the rest)*. AUTH: `POST agora/token`, `POST zoom/create-meeting` |
 | api.js — chats/messages | SELF(params.userId): `GET chats/:userId`. SELF(params.senderId): `PUT createChat/:senderId/:receiverId`, `GET conversation/:senderId/:receiverId`. SELF(body.senderId): `POST messages` + participant check. Participant check: `GET messages/:chatId`, `PUT chats/:chatId/privacy`, `POST (ai-)assistant/parse/:chatId` |
 | api.js — postcards | SELF(params.userId): `received`, `sent`, `recent-media`. SELF(params.senderId): `limit/:senderId/:receiverId`. SELF(body.senderId): `POST postcards`. SELF(body.userId): `PUT :postcardId/read`, `DELETE :postcardId` *(002)* |
 | api.js — AI/transcripts/other | SELF(body.userId): `ai-assistant/chat` (after multer), `save`, `load`, `clear`. SELF(params.userId): `ai-assistant/conversation/:userId`, `history/:userId`, `getTranscripts/:userId`, `dashboard/:userId`. AUTH: `translate`, `generateTranscript` *(002)*, `upload-recording` (after multer; filename uses `req.user.id`), `meta` |
 | games (`/api/games`) | OTHER: `GET user-stats/:userId`. SELF(params.userId): `GET sessions/:userId`. SELF(body.userId): all `*/start`, `*/submit`, `POST submit`, `POST award-xp` |
 | challenges | OTHER: `GET user/:userId`, `GET user/:userId/stats`, `GET :id`. SELF(params.userId): `GET friends/:userId`. SELF(body.challengerId): `POST /`. SELF(body.userId): `accept`, `decline`, `submit-score`, `DELETE :id` *(002)* |
-| teams | OTHER: `GET my-team/:userId`, `GET search`. SELF(params.userId): `matchmake`, `current-match`, `invites/:userId`. SELF(body.userId): `create`, `join`, `leave`, invite `accept`/`decline` *(002)*. SELF(body.ownerId): `update`, `kick`, `disband`, `end-match` *(002: verify owner)*. SELF(body.inviterId): `invite`, `send-invite` |
+| teams | OTHER: `GET my-team/:userId`, `GET search`. SELF(params.userId): `matchmake`, `current-match`, `invites/:userId`. SELF(body.userId): `create`, `join`, `leave`, `update`, `end-match`, invite `accept`/`decline` *(002)*. SELF(body.ownerId): `kick`, `disband`, `invite` *(002: verify owner)*. SELF(body.inviterId): `send-invite` *(001b: fields verified; `update`/`end-match` read `userId`, `invite` reads `ownerId`)* |
 | quests | AUTH: `GET /`, `GET team/:teamId`, `GET team-vs/...`, `POST/PUT/DELETE` catalog → **devOnly** (Q4). SELF(params.userId): `GET user/:userId`. SELF(body.userId): `POST user/increment`, `POST team/increment` |
 | badges | OTHER: `GET user/:userId`, `GET user/:userId/all`. SELF(params.userId): `POST user/:userId/check`. **devOnly**: `POST sync` (Q4) |
 | uploads | SELF(body.userId) **after multer**: `POST profile`, `POST team`, `POST postcard`. SELF(body.userId): `DELETE profile`, `DELETE team` |
 | call-invite | SELF(body.callerId): `POST /`. SELF(params.userId): `GET incoming/:userId`. SELF(body.userId): `accept`, `decline`, `cancel` *(002)* |
 
-Fields marked "verify" are confirmed by reading the handler during step 6, before adding the guard.
+Fields marked "verify" are confirmed by reading the handler during step 6, before adding the guard. **EITHER(a, b)** (added in 001b): the session user must equal one of the listed values, otherwise 403.
+
+---
+
+## 001b implementation notes
+
+*Proposed by Claude Code (Opus 5.5) 2026-10-24 for D6KELE-52. Decisions by Ryan Walker (ticket owner) 2026-10-24. **Approved by Ryan Walker 2026-10-24.***
+
+### Field corrections (Appendix A updated in place)
+
+`self()` skips a location that isn't in the request, so each guard must name the field the handler actually reads. Otherwise the guard never fires. I checked every SELF row against its handler. These rows were wrong:
+
+| Route | Appendix A said | Handler reads |
+|---|---|---|
+| `GET /api/v1/getFriendsList` | `query.userId` | `query.id` |
+| `POST addTrueFriend` / `DELETE removeTrueFriend` | `body.requesterId` | `body.userId1` / `body.userId2` |
+| `PUT /api/teams/update`, `POST /api/teams/end-match` | `body.ownerId` | `body.userId` |
+| `POST /api/teams/invite` | `body.inviterId` | `body.ownerId` |
+| `DELETE /api/v1/deleteMeeting` | `body.user1_id` | either `user1_id` or `user2_id` can be the caller (see decision 1) |
+
+The rest matched. I checked the frontend call sites too: every SELF route gets the caller's own id. The Games profile page only calls OTHER routes (`user-stats`, `getUser`, `badges/user`, `challenges/user`, `teams/my-team`).
+
+### Decisions (2026-10-24)
+
+1. **Either-party guard.** `deleteMeeting` is called with the meeting's stored `user1_id`/`user2_id` (Schedule.tsx `handleDeleteMeeting`). When the partner booked it, the caller is `user2_id`, so `self('body.user1_id')` would wrongly return 403. Add `selfAny(...locations)` to `src/middleware/auth.js`: the session user must equal at least one of the values that are present, otherwise 403 `{ code: "FORBIDDEN" }`. If none are present, the request passes through to the handler, the same as `self()` does. Used on `deleteMeeting` and `removeTrueFriend`.
+2. **One PR.** The six accept/decline/reject guards that block D6KELE-51 are the first commit, but everything ships together.
+3. **Plan location.** These notes go here, not in a separate file.
+
+### Commits (one router each, smoke checklist §6 after each)
+
+1. `selfAny` + unit tests (`auth.middleware.test.js`).
+2. Accept/decline/reject: `friendRequests/:id/accept|reject`, `challenges/:id/accept|decline`, `teams/invites/:id/accept|decline` → `self('body.userId')`.
+3. `api.js`: friends, interests/availability, meetings, postcards, AI/transcripts/dashboard. `upload-recording`: `self('body.userId')` after multer, and the multer filename uses `req.user.id` instead of `req.body.userId`.
+4. `gameRoutes.js` + `gameLogicRoutes.js` (both mounted on `/api/games`).
+5. `challengeRoutes.js`. 6. `teamRoutes.js`. 7. `questRoutes.js`. 8. `badgeRoutes.js`. 9. `uploadRoutes.js` (guards after multer). 10. `callInviteRoutes.js`. 11. `web.js` legacy (`findMatch/:userId`, `createFriends/:id1/:id2`).
+12. Docs: `docs/security.md` ("Still open until 001b"), task 001 and plan status.
+
+### Tests
+
+- **No DB needed (always run):** for each router, a table in `GG/Backend/test/identityGuards.http.test.js` (same `createApp()` + seeded MemoryStore session pattern as `auth.http.test.js`) where A acts as B on every SELF/EITHER route → 403 `FORBIDDEN`. The guard rejects before the handler runs, so no DB is needed. Multipart cases send `multipart/form-data` so the guard is tested after multer.
+- **Unit:** `selfAny` passes when either value matches, returns 403 when none match, and passes when all are absent. It also handles `"7"` vs `7`.
+- **DB (skipped without `DB_HOST`, run in CI):** A acting as A on a sample route per router is not 403, and an OTHER route (`GET /api/games/user-stats/<B>`, `GET /api/challenges/user/<B>`) returns B's data to A.
+- Manual smoke checklist §6 in English and Korean, after each router commit.
 
 ---
 
