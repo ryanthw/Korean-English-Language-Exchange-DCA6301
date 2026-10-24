@@ -73,4 +73,13 @@ describe('recordActivity without a database', () => {
     });
     assert.equal(await recordActivity(7, { gamesCompleted: 1 }), false);
   });
+
+  test('rethrows when the caller passed a transaction', async (t) => {
+    t.mock.method(db.UserProfile, 'findByPk', async () => null);
+    t.mock.method(db.sequelize, 'query', async () => {
+      throw new Error('Deadlock found');
+    });
+    const transaction = {};
+    await assert.rejects(recordActivity(7, { gamesCompleted: 1 }, { transaction }), /Deadlock found/);
+  });
 });

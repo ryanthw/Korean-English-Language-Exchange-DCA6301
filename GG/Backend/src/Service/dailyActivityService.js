@@ -43,6 +43,8 @@ export function buildUpsert(userId, activityDate, clean, now) {
  * Adds `deltas` (e.g. { xpEarned: 40, gamesCompleted: 1 }) to the user's row for the
  * local date of `at` in their UserProfile.default_time_zone (UTC if none).
  * Non-fatal: returns false instead of throwing, so it never breaks the action being recorded.
+ * With a `transaction`, errors are rethrown: a failed statement can leave the caller's
+ * transaction unusable, so the caller has to roll back rather than commit without the row.
  */
 export async function recordActivity(userId, deltas, { transaction, at = new Date() } = {}) {
   const clean = cleanDeltas(deltas);
@@ -57,6 +59,7 @@ export async function recordActivity(userId, deltas, { transaction, at = new Dat
     await db.sequelize.query(sql, { replacements, transaction });
     return true;
   } catch (err) {
+    if (transaction) throw err;
     console.error('Failed to record daily activity (non-fatal):', err.message);
     return false;
   }

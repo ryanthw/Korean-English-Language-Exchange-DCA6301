@@ -92,4 +92,18 @@ describe('recordActivity', { skip: !hasDb && 'DB_HOST not set' }, () => {
   test('a DB error (unknown user) returns false instead of throwing', async () => {
     assert.equal(await recordActivity(2147483000, { gamesCompleted: 1 }), false);
   });
+
+  test('inside a transaction, the write commits or rolls back with the caller', async () => {
+    const user = await createUser();
+    const at = new Date('2026-10-22T12:00:00Z');
+    await db.sequelize.transaction((transaction) => recordActivity(user.id, { gamesCompleted: 1 }, { at, transaction }));
+    await assert.rejects(
+      db.sequelize.transaction(async (transaction) => {
+        await recordActivity(user.id, { gamesCompleted: 1 }, { at, transaction });
+        await recordActivity(2147483000, { gamesCompleted: 1 }, { at, transaction }); // FK error
+      })
+    );
+    const [row] = await rowsFor(user.id);
+    assert.equal(row.gamesCompleted, 1);
+  });
 });
