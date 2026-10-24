@@ -154,6 +154,11 @@ const actingAsB = {
     ['POST', '/api/teams/send-invite', { inviterId: B, inviteeId: A }],
     ['GET', `/api/teams/invites/${B}`],
   ],
+  'quests': [
+    ['GET', `/api/quests/user/${B}`],
+    ['POST', '/api/quests/user/increment', { userId: B, gameType: 'term-matching' }],
+    ['POST', '/api/quests/team/increment', { userId: B, gameType: 'term-matching' }],
+  ],
 };
 
 // [method, path, body] where the acting user is A; must not be stopped by a guard.
