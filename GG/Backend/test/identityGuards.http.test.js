@@ -169,6 +169,13 @@ const actingAsB = {
     ['DELETE', '/api/upload/team', { userId: B }],
     ['POST', '/api/upload/postcard', form({ userId: B })],
   ],
+  'call invites': [
+    ['POST', '/api/v1/call-invite', { callerId: B, calleeId: A, channelId: 'x' }],
+    ['GET', `/api/v1/call-invite/incoming/${B}`],
+    ['POST', `/api/v1/call-invite/${NO_ROW}/accept`, { userId: B }],
+    ['POST', `/api/v1/call-invite/${NO_ROW}/decline`, { userId: B }],
+    ['POST', `/api/v1/call-invite/${NO_ROW}/cancel`, { userId: B }],
+  ],
 };
 
 // [method, path, body] where the acting user is A; must not be stopped by a guard.
@@ -192,6 +199,8 @@ const actingAsSelf = [
   ['GET', `/api/teams/my-team/${B}`], // OTHER: another user's game profile
   ['GET', `/api/badges/user/${B}`], // OTHER: another user's game profile
   ['GET', `/api/badges/user/${B}/all`], // OTHER
+  ['GET', `/api/v1/call-invite/incoming/${A}`],
+  ['POST', `/api/v1/call-invite/${NO_ROW}/decline`, { userId: A }],
 ];
 
 describe('logged in as A, acting as B → 403', () => {
