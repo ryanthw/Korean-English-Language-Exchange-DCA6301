@@ -7,7 +7,7 @@ import {
   gradeGrammarQuiz,
   getPronunciationDrillRound,
 } from '../Service/gameContentService.js';
-import { XP_PER_LEVEL, CHALLENGE_ACTIVE_STATUSES } from '../Service/gameConfig.js';
+import { xpForLevel, CHALLENGE_ACTIVE_STATUSES } from '../Service/gameConfig.js';
 import { incrementGameStat, checkAndAwardBadges } from '../Service/milestoneService.js';
 import { recordActivity } from '../Service/dailyActivityService.js';
 
@@ -36,15 +36,15 @@ async function awardXp(userId, xpAmount, { recordXp = true } = {}) {
   let newLevel = user.level;
   let leveledUp = false;
 
-  while (newXp >= newLevel * XP_PER_LEVEL) {
-    newXp -= newLevel * XP_PER_LEVEL;
+  while (newXp >= xpForLevel(newLevel)) {
+    newXp -= xpForLevel(newLevel);
     newLevel++;
     leveledUp = true;
   }
 
   await user.update({ xp: newXp, level: newLevel });
   if (recordXp) await recordActivity(userId, { xpEarned: xpAmount });
-  return { xp: newXp, level: newLevel, xpToNext: newLevel * XP_PER_LEVEL, leveledUp };
+  return { xp: newXp, level: newLevel, xpToNext: xpForLevel(newLevel), leveledUp };
 }
 
 async function incrementQuests(userId, gameType) {

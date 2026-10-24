@@ -1,6 +1,6 @@
 import express from 'express';
 import db from '../models/index.js';
-import { XP_PER_LEVEL } from '../Service/gameConfig.js';
+import { xpForLevel } from '../Service/gameConfig.js';
 import { checkAndAwardBadges } from '../Service/milestoneService.js';
 import { parseSoloGameResult, soloGameXp, saveSoloGameSession } from '../Service/gameSessionService.js';
 import { recordActivity } from '../Service/dailyActivityService.js';
@@ -21,7 +21,7 @@ router.get('/user-stats/:userId', async (req, res) => {
       return res.status(404).json({ error: 'User not found' });
     }
  
-    const xpToNext = user.level * XP_PER_LEVEL;
+    const xpToNext = xpForLevel(user.level);
  
     let gameActivity = null;
     if (user.gameStats) {
@@ -77,8 +77,8 @@ router.post('/award-xp', self('body.userId'), async (req, res) => {
     let newLevel = user.level;
     let leveledUp = false;
  
-    while (newXp >= newLevel * XP_PER_LEVEL) {
-      newXp -= newLevel * XP_PER_LEVEL;
+    while (newXp >= xpForLevel(newLevel)) {
+      newXp -= xpForLevel(newLevel);
       newLevel += 1;
       leveledUp = true;
     }
@@ -89,7 +89,7 @@ router.post('/award-xp', self('body.userId'), async (req, res) => {
     return res.json({
       xp: newXp,
       level: newLevel,
-      xpToNext: newLevel * XP_PER_LEVEL,
+      xpToNext: xpForLevel(newLevel),
       leveledUp,
     });
   } catch (err) {
@@ -128,8 +128,8 @@ router.post('/submit', async (req, res) => {
     let newLevel = user.level || 1;
     let leveledUp = false;
  
-    while (newXp >= newLevel * XP_PER_LEVEL) {
-      newXp -= newLevel * XP_PER_LEVEL;
+    while (newXp >= xpForLevel(newLevel)) {
+      newXp -= xpForLevel(newLevel);
       newLevel += 1;
       leveledUp = true;
     }
@@ -181,7 +181,7 @@ router.post('/submit', async (req, res) => {
       xpAwarded,
       totalXp: newXp,
       level: newLevel,
-      xpToNext: newLevel * XP_PER_LEVEL,
+      xpToNext: xpForLevel(newLevel),
       leveledUp,
       newBadges,
     });

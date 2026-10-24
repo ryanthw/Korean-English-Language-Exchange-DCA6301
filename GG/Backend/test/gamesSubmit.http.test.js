@@ -124,4 +124,20 @@ describe('POST /api/games/submit', { skip: !hasDb && 'DB_HOST not set' }, () => 
     assert.equal(days.reduce((sum, d) => sum + d.xpEarned, 0), sessions.reduce((sum, s) => sum + s.xpEarned, 0));
     assert.equal(days.reduce((sum, d) => sum + d.gamesCompleted, 0), sessions.length);
   });
+
+  test('a level-up matches what the dashboard reports', async () => {
+    await db.UserAccount.update({ xp: 490, level: 1 }, { where: { id: user.id } });
+    const res = await submit({ ...game(), score: 5 }, await seedSession(user.id));
+    const body = await res.json();
+    assert.equal(body.leveledUp, true);
+    assert.equal(body.level, 2);
+    assert.equal(body.totalXp, 65); // 490 + 75 - 500
+    assert.equal(body.xpToNext, 1000);
+
+    const { getLearningProgress } = await import('../src/Service/progressService.js');
+    const learning = await getLearningProgress(user.id);
+    assert.equal(learning.level, body.level);
+    assert.equal(learning.xpIntoLevel, body.totalXp);
+    assert.equal(learning.xpPerLevel, body.xpToNext);
+  });
 });

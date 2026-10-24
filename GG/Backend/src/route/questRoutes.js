@@ -6,6 +6,7 @@
 
 import express from 'express';
 import db from '../models/index.js';
+import { xpForLevel } from '../Service/gameConfig.js';
 import { recordActivity } from '../Service/dailyActivityService.js';
 import { devOnly } from '../middleware/auth.js';
 
@@ -247,7 +248,7 @@ router.post('/user/increment', async (req, res) => {
         if (user) {
           let newXp    = user.xp + quest.xpReward;
           let newLevel = user.level;
-          while (newXp >= newLevel * 500) { newXp -= newLevel * 500; newLevel++; }
+          while (newXp >= xpForLevel(newLevel)) { newXp -= xpForLevel(newLevel); newLevel++; }
           await user.update({ xp: newXp, level: newLevel });
           await recordActivity(userId, { xpEarned: quest.xpReward });
         }
