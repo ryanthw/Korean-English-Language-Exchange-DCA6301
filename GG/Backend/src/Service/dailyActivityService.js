@@ -25,14 +25,18 @@ export function cleanDeltas(deltas) {
   return clean;
 }
 
-/** The single atomic upsert-and-increment, safe across Passenger processes. */
+/**
+ * The single atomic upsert-and-increment, safe across Passenger processes.
+ * Increments use placeholders, not VALUES(col) (deprecated since MySQL 8.0.20).
+ */
 export function buildUpsert(userId, activityDate, clean, now) {
   const columns = Object.keys(clean);
+  const amounts = columns.map((c) => clean[c]);
   const sql =
     `INSERT INTO UserDailyActivity (userId, activityDate, ${columns.join(', ')}, createdAt, updatedAt) ` +
     `VALUES (?, ?, ${columns.map(() => '?').join(', ')}, ?, ?) ` +
-    `ON DUPLICATE KEY UPDATE ${columns.map((c) => `${c} = ${c} + VALUES(${c})`).join(', ')}, updatedAt = VALUES(updatedAt)`;
-  return { sql, replacements: [userId, activityDate, ...columns.map((c) => clean[c]), now, now] };
+    `ON DUPLICATE KEY UPDATE ${columns.map((c) => `${c} = ${c} + ?`).join(', ')}, updatedAt = ?`;
+  return { sql, replacements: [userId, activityDate, ...amounts, now, now, ...amounts, now] };
 }
 
 /**

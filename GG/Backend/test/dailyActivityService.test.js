@@ -42,9 +42,10 @@ describe('buildUpsert', () => {
     const now = new Date('2026-10-22T14:00:00Z');
     const { sql, replacements } = buildUpsert(7, '2026-10-22', { xpEarned: 40, gamesCompleted: 1 }, now);
     assert.match(sql, /^INSERT INTO UserDailyActivity \(userId, activityDate, xpEarned, gamesCompleted, createdAt, updatedAt\)/);
-    assert.match(sql, /ON DUPLICATE KEY UPDATE xpEarned = xpEarned \+ VALUES\(xpEarned\), gamesCompleted = gamesCompleted \+ VALUES\(gamesCompleted\)/);
-    assert.doesNotMatch(sql, /chatMessages/);
-    assert.deepEqual(replacements, [7, '2026-10-22', 40, 1, now, now]);
+    assert.match(sql, /ON DUPLICATE KEY UPDATE xpEarned = xpEarned \+ \?, gamesCompleted = gamesCompleted \+ \?, updatedAt = \?$/);
+    assert.doesNotMatch(sql, /chatMessages|VALUES\(/);
+    assert.deepEqual(replacements, [7, '2026-10-22', 40, 1, now, now, 40, 1, now]);
+    assert.equal(replacements.length, sql.split('?').length - 1);
   });
 });
 

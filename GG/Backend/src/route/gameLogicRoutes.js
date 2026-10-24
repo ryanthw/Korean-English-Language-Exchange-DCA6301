@@ -27,7 +27,8 @@ function clearSession(userId, gameType) {
   activeSessions.delete(`${userId}:${gameType}`);
 }
 
-async function awardXp(userId, xpAmount) {
+// Game submits pass { recordXp: false }: saveGameSession records their XP with the game.
+async function awardXp(userId, xpAmount, { recordXp = true } = {}) {
   const user = await db.UserAccount.findByPk(userId);
   if (!user) return null;
 
@@ -42,7 +43,7 @@ async function awardXp(userId, xpAmount) {
   }
 
   await user.update({ xp: newXp, level: newLevel });
-  await recordActivity(userId, { xpEarned: xpAmount });
+  if (recordXp) await recordActivity(userId, { xpEarned: xpAmount });
   return { xp: newXp, level: newLevel, xpToNext: newLevel * XP_PER_LEVEL, leveledUp };
 }
 
@@ -248,8 +249,8 @@ async function saveGameSession(userId, gameType, difficulty, result, challengeId
         challengeId: resolvedChallengeId,
         completedAt: new Date(),
       });
+      await recordActivity(userId, { xpEarned: result.xpEarned, gamesCompleted: 1 });
     }
-    await recordActivity(userId, { gamesCompleted: 1 });
 
     await updateChallengeFromGameResult(userId, resolvedChallengeId, result.score);
   } catch (err) {
@@ -312,7 +313,7 @@ router.post('/term-matching/submit', async (req, res) => {
     await incrementGameStat(userId, 'term_matching_played');
     if (result.score === 100) await incrementGameStat(userId, 'perfect_score');
 
-    const xpResult = await awardXp(userId, xpEarned);
+    const xpResult = await awardXp(userId, xpEarned, { recordXp: false });
     const [questUpdates, teamQuestUpdates] = await Promise.all([
       incrementQuests(userId, 'term-matching'),
       incrementTeamQuests(userId, 'term-matching'),
@@ -369,7 +370,7 @@ router.post('/grammar-quiz/submit', async (req, res) => {
     await incrementGameStat(userId, 'grammar_quiz_played');
     if (result.score === 100) await incrementGameStat(userId, 'perfect_score');
 
-    const xpResult = await awardXp(userId, xpEarned);
+    const xpResult = await awardXp(userId, xpEarned, { recordXp: false });
     const [questUpdates, teamQuestUpdates] = await Promise.all([
       incrementQuests(userId, 'grammar-quiz'),
       incrementTeamQuests(userId, 'grammar-quiz'),
@@ -427,7 +428,7 @@ router.post('/pronunciation-drill/submit', async (req, res) => {
     await incrementGameStat(userId, 'pronunciation_played');
     if (score === 100) await incrementGameStat(userId, 'perfect_score');
 
-    const xpResult = await awardXp(userId, xpEarned);
+    const xpResult = await awardXp(userId, xpEarned, { recordXp: false });
     const [questUpdates, teamQuestUpdates] = await Promise.all([
       incrementQuests(userId, 'pronunciation-drill'),
       incrementTeamQuests(userId, 'pronunciation-drill'),
