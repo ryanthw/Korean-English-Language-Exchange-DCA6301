@@ -33,15 +33,25 @@ after(async () => {
   await Promise.resolve(pool?.end?.()).catch(() => {});
 });
 
-const callApi = (method, path, { cookie, body } = {}) =>
-  fetch(baseUrl + path, {
+/** A plain-object body is sent as JSON; a FormData body as multipart (fetch sets the boundary). */
+const callApi = (method, path, { cookie, body } = {}) => {
+  const isForm = body instanceof FormData;
+  return fetch(baseUrl + path, {
     method,
     headers: {
-      ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      ...(body !== undefined && !isForm ? { 'Content-Type': 'application/json' } : {}),
       ...(cookie ? { Cookie: cookie } : {}),
     },
-    body: body !== undefined ? JSON.stringify(body) : undefined,
+    body: body === undefined || isForm ? body : JSON.stringify(body),
   });
+};
+
+/** Multipart body; the guard must read these fields after multer has parsed them. */
+const form = (fields) => {
+  const fd = new FormData();
+  for (const [key, value] of Object.entries(fields)) fd.append(key, String(value));
+  return fd;
+};
 
 /** Puts a session for `userId` straight into the store; returns its signed cookie. */
 const seedSession = async (userId) => {
@@ -71,6 +81,50 @@ const actingAsB = {
     ['POST', `/api/teams/invites/${NO_ROW}/accept`, { userId: B }],
     ['POST', `/api/teams/invites/${NO_ROW}/decline`, { userId: B }],
   ],
+  'api.js: account and friends': [
+    ['GET', `/api/v1/discover-users?requesterId=${B}`],
+    ['GET', `/api/v1/user-names?requesterId=${B}`],
+    ['GET', `/api/v1/friends/${B}`],
+    ['GET', `/api/v1/friends-leaderboard/${B}`],
+    ['GET', `/api/v1/friendRequests/${B}`],
+    ['POST', '/api/v1/addTrueFriend', { userId1: B, userId2: NO_ROW }],
+    ['DELETE', '/api/v1/removeTrueFriend', { userId1: B, userId2: NO_ROW }],
+    ['POST', '/api/v1/addToFriendsList', { userId: B, friendsList: [] }],
+    ['GET', `/api/v1/getFriendsList?id=${B}`],
+  ],
+  'api.js: interests and availability': [
+    ['POST', `/api/v1/users/${B}/interests`, { interest: 1 }],
+    ['PUT', `/api/v1/users/${B}/interests`, { interest_ids: [] }],
+    ['DELETE', `/api/v1/users/${B}/interests/1`],
+    ['POST', `/api/v1/users/${B}/availability`, { slots: [] }],
+    ['PUT', `/api/v1/users/${B}/availability`, { slots: [] }],
+    ['DELETE', `/api/v1/users/${B}/availability/1`],
+  ],
+  'api.js: meetings': [
+    ['GET', `/api/v1/meetings/${B}`],
+    ['POST', '/api/v1/createMeeting', { user1_id: B, user2_id: A, day_of_week: 'Monday', start_time: '10:00', end_time: '11:00' }],
+    ['DELETE', '/api/v1/deleteMeeting', { user1_id: B, user2_id: NO_ROW, day_of_week: 'Monday', start_time: '10:00' }],
+    ['PUT', '/api/v1/moveMeeting', { meetingId: NO_ROW, userId: B, day_of_week: 'Monday', start_time: '10:00', end_time: '11:00' }],
+  ],
+  'api.js: postcards': [
+    ['POST', '/api/v1/postcards', { senderId: B, receiverId: A, message: 'hi' }],
+    ['GET', `/api/v1/postcards/received/${B}`],
+    ['GET', `/api/v1/postcards/sent/${B}`],
+    ['PUT', `/api/v1/postcards/${NO_ROW}/read`, { userId: B }],
+    ['DELETE', `/api/v1/postcards/${NO_ROW}`, { userId: B }],
+    ['GET', `/api/v1/postcards/limit/${B}/${A}`],
+    ['GET', `/api/v1/postcards/recent-media/${B}`],
+  ],
+  'api.js: AI assistant, transcripts, dashboard': [
+    ['POST', '/api/v1/ai-assistant/chat', form({ userId: B, message: 'hi' })],
+    ['POST', '/api/v1/ai-assistant/save', { userId: B }],
+    ['POST', '/api/v1/ai-assistant/load', { userId: B }],
+    ['POST', '/api/v1/ai-assistant/clear', { userId: B }],
+    ['GET', `/api/v1/ai-assistant/conversation/${B}`],
+    ['GET', `/api/v1/ai-assistant/history/${B}`],
+    ['GET', `/api/v1/getTranscripts/${B}`],
+    ['GET', `/api/v1/dashboard/${B}`],
+  ],
 };
 
 // [method, path, body] where the acting user is A; must not be stopped by a guard.
@@ -78,6 +132,13 @@ const actingAsSelf = [
   ['PUT', `/api/v1/friendRequests/${NO_ROW}/accept`, { userId: A }],
   ['PUT', `/api/challenges/${NO_ROW}/decline`, { userId: A }],
   ['POST', `/api/teams/invites/${NO_ROW}/decline`, { userId: A }],
+  ['GET', `/api/v1/friends/${A}`],
+  ['GET', `/api/v1/meetings/${A}`],
+  // Either side of a meeting may delete it (selfAny).
+  ['DELETE', '/api/v1/deleteMeeting', { user1_id: NO_ROW, user2_id: A, day_of_week: 'Monday', start_time: '10:00' }],
+  ['GET', `/api/v1/postcards/received/${A}`],
+  ['GET', `/api/v1/users/${B}/availability`], // OTHER: reading a partner's availability stays open
+  ['GET', `/api/v1/users/${B}/interests`], // OTHER
 ];
 
 describe('logged in as A, acting as B → 403', () => {

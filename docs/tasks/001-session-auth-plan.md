@@ -202,7 +202,7 @@ The rest matched. I checked the frontend call sites too: every SELF route gets t
 
 1. `selfAny` + unit tests (`auth.middleware.test.js`).
 2. Accept/decline/reject: `friendRequests/:id/accept|reject`, `challenges/:id/accept|decline`, `teams/invites/:id/accept|decline` → `self('body.userId')`.
-3. `api.js`: friends, interests/availability, meetings, postcards, AI/transcripts/dashboard. `upload-recording`: `self('body.userId')` after multer, and the multer filename uses `req.user.id` instead of `req.body.userId`.
+3. `api.js`: friends, interests/availability, meetings, postcards, AI/transcripts/dashboard. `upload-recording` stays AUTH as in Appendix A, and its multer filename uses `req.user.id` instead of `req.body.userId`. (The handler never reads `body.userId`, so a guard on it would protect nothing. It reads `user1Id`/`user2Id`; checking those is task 002.)
 4. `gameRoutes.js` + `gameLogicRoutes.js` (both mounted on `/api/games`).
 5. `challengeRoutes.js`. 6. `teamRoutes.js`. 7. `questRoutes.js`. 8. `badgeRoutes.js`. 9. `uploadRoutes.js` (guards after multer). 10. `callInviteRoutes.js`. 11. `web.js` legacy (`findMatch/:userId`, `createFriends/:id1/:id2`).
 12. Docs: `docs/security.md` ("Still open until 001b"), task 001 and plan status.
