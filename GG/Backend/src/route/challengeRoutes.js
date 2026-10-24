@@ -54,7 +54,7 @@ async function getFriendOptions(userId) {
 }
 
 // GET /api/challenges/friends/:userId  — friend list formatted for opponent selector
-router.get('/friends/:userId', async (req, res) => {
+router.get('/friends/:userId', self('params.userId'), async (req, res) => {
   try {
     const userId = Number(req.params.userId);
     if (!userId) return res.status(400).json({ error: 'userId is required' });
@@ -74,7 +74,7 @@ router.get('/friends/:userId', async (req, res) => {
 });
 
 // POST /api/challenges  — send a challenge to another user
-router.post('/', async (req, res) => {
+router.post('/', self('body.challengerId'), async (req, res) => {
   try {
     const { challengerId, challengedId, gameType, difficulty } = req.body;
     if (!challengerId || !challengedId || !gameType) {
@@ -296,7 +296,7 @@ router.put('/:id/decline', self('body.userId'), async (req, res) => {
 });
 
 // POST /api/challenges/:id/submit-score  — submit a player's score for a challenge
-router.post('/:id/submit-score', async (req, res) => {
+router.post('/:id/submit-score', self('body.userId'), async (req, res) => {
   try {
     const { userId, score } = req.body;
     if (!userId || score === undefined) {
@@ -348,7 +348,7 @@ router.post('/:id/submit-score', async (req, res) => {
 
 // DELETE /api/challenges/:id — body { userId }
 // Either party can remove a challenge (hard delete).
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', self('body.userId'), async (req, res) => {
   try {
     const id = Number(req.params.id);
     const userId = Number(req.body?.userId);

@@ -134,6 +134,12 @@ const actingAsB = {
       ['POST', `/api/games/${game}/submit`, { userId: B }],
     ]),
   ],
+  'challenges': [
+    ['GET', `/api/challenges/friends/${B}`],
+    ['POST', '/api/challenges', { challengerId: B, challengedId: A, gameType: 'term-matching' }],
+    ['POST', `/api/challenges/${NO_ROW}/submit-score`, { userId: B, score: 1 }],
+    ['DELETE', `/api/challenges/${NO_ROW}`, { userId: B }],
+  ],
 };
 
 // [method, path, body] where the acting user is A; must not be stopped by a guard.
@@ -150,6 +156,9 @@ const actingAsSelf = [
   ['GET', `/api/v1/users/${B}/interests`], // OTHER
   ['GET', `/api/games/sessions/${A}`],
   ['GET', `/api/games/user-stats/${B}`], // OTHER: another user's game profile
+  ['GET', `/api/challenges/friends/${A}`],
+  ['GET', `/api/challenges/user/${B}`], // OTHER: another user's game profile
+  ['GET', `/api/challenges/user/${B}/stats`], // OTHER
 ];
 
 describe('logged in as A, acting as B → 403', () => {
