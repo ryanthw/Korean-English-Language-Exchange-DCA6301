@@ -159,6 +159,9 @@ const actingAsB = {
     ['POST', '/api/quests/user/increment', { userId: B, gameType: 'term-matching' }],
     ['POST', '/api/quests/team/increment', { userId: B, gameType: 'term-matching' }],
   ],
+  'badges': [
+    ['POST', `/api/badges/user/${B}/check`],
+  ],
 };
 
 // [method, path, body] where the acting user is A; must not be stopped by a guard.
@@ -180,6 +183,8 @@ const actingAsSelf = [
   ['GET', `/api/challenges/user/${B}/stats`], // OTHER
   ['GET', `/api/teams/invites/${A}`],
   ['GET', `/api/teams/my-team/${B}`], // OTHER: another user's game profile
+  ['GET', `/api/badges/user/${B}`], // OTHER: another user's game profile
+  ['GET', `/api/badges/user/${B}/all`], // OTHER
 ];
 
 describe('logged in as A, acting as B → 403', () => {
