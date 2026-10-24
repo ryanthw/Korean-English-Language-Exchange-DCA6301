@@ -18,6 +18,28 @@ const COUNTERS = [
 
 const BATCH_SIZE = 500;
 
+async function backfill(queryInterface, Sequelize) {
+  // The useraccount join drops sessions whose user is gone (they'd fail the FK).
+  const sessions = await queryInterface.sequelize.query(
+    `SELECT gs.userId, gs.completedAt, gs.xpEarned, up.default_time_zone AS timeZone
+       FROM GameSession gs
+       JOIN useraccount ua ON ua.id = gs.userId
+       LEFT JOIN UserProfile up ON up.id = gs.userId
+      WHERE gs.status = 'completed' AND gs.completedAt IS NOT NULL`,
+    { type: Sequelize.QueryTypes.SELECT }
+  );
+  if (sessions.length === 0) return;
+
+  const { groupSessionsByLocalDay } = await import('../Service/dailyActivityBackfill.js');
+  const now = new Date();
+  const rows = groupSessionsByLocalDay(sessions).map((row) => ({ ...row, createdAt: now, updatedAt: now }));
+  await queryInterface.sequelize.transaction(async (transaction) => {
+    for (let i = 0; i < rows.length; i += BATCH_SIZE) {
+      await queryInterface.bulkInsert('UserDailyActivity', rows.slice(i, i + BATCH_SIZE), { transaction });
+    }
+  });
+}
+
 module.exports = {
   async up(queryInterface, Sequelize) {
     const counterColumns = Object.fromEntries(
@@ -54,20 +76,13 @@ module.exports = {
       collate: 'utf8mb4_unicode_ci',
     });
 
-    const sessions = await queryInterface.sequelize.query(
-      `SELECT gs.userId, gs.completedAt, gs.xpEarned, up.default_time_zone AS timeZone
-         FROM GameSession gs
-         LEFT JOIN UserProfile up ON up.id = gs.userId
-        WHERE gs.status = 'completed' AND gs.completedAt IS NOT NULL`,
-      { type: Sequelize.QueryTypes.SELECT }
-    );
-    if (sessions.length === 0) return;
-
-    const { groupSessionsByLocalDay } = await import('../Service/dailyActivityBackfill.js');
-    const now = new Date();
-    const rows = groupSessionsByLocalDay(sessions).map((row) => ({ ...row, createdAt: now, updatedAt: now }));
-    for (let i = 0; i < rows.length; i += BATCH_SIZE) {
-      await queryInterface.bulkInsert('UserDailyActivity', rows.slice(i, i + BATCH_SIZE));
+    // CREATE TABLE commits implicitly in MySQL, so a failed backfill drops the table
+    // again: `up` then either completes or leaves nothing behind and can be re-run.
+    try {
+      await backfill(queryInterface, Sequelize);
+    } catch (err) {
+      await queryInterface.dropTable('UserDailyActivity');
+      throw err;
     }
   },
 
