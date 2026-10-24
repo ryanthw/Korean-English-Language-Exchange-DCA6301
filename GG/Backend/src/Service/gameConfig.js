@@ -12,8 +12,7 @@ export const CHALLENGE_ACTIVE_STATUSES = runtime.challengeActiveStatuses ?? ['ac
 
 /**
  * XP needed to finish `level` (useraccount.xp counts XP inside the current level).
- * Same rule as the level-up loops in the game routes. If the curve changes, change it here
- * and switch those loops to this helper (task 003, D7).
+ * Every level-up loop and the dashboard read it, so a curve change happens here (task 003, D7, R3).
  */
 export function xpForLevel(level) {
   const lvl = Math.max(1, Math.floor(Number(level)) || 1);
