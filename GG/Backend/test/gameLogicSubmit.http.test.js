@@ -64,7 +64,7 @@ describe('POST /api/games/<type>/submit', { skip: !hasDb && 'DB_HOST not set' },
       body: JSON.stringify(body),
     });
 
-  test('a finished term-matching round adds its XP and one game to today, once', async () => {
+  test('a finished term-matching round adds its XP (plus any quest XP) and one game to today, once', async () => {
     const cookie = await seedSession(user.id);
     const start = await post('term-matching/start', { userId: user.id, count: 4 }, cookie);
     assert.equal(start.status, 200);
@@ -81,9 +81,15 @@ describe('POST /api/games/<type>/submit', { skip: !hasDb && 'DB_HOST not set' },
     assert.equal(sessions.length, 1);
     assert.equal(sessions[0].xpEarned, result.xpEarned);
 
+    // Seeded quests the round completes (first time, fresh user) pay out through awardXp.
+    const completedIds = result.questUpdates.filter((u) => u.completed).map((u) => u.questId);
+    const questXp = completedIds.length ? await db.Quest.sum('xpReward', { where: { id: completedIds } }) : 0;
+
     const days = await db.UserDailyActivity.findAll({ where: { userId: user.id }, raw: true });
     assert.equal(days.length, 1);
     assert.equal(days[0].gamesCompleted, 1);
-    assert.equal(days[0].xpEarned, result.xpEarned);
+    assert.equal(days[0].xpEarned, result.xpEarned + questXp);
+    const account = await db.UserAccount.findByPk(user.id, { raw: true });
+    assert.equal(account.xp, result.xpEarned + questXp); // level 1 holds 500, so no level-up here
   });
 });

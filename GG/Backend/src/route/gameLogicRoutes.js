@@ -70,14 +70,15 @@ async function incrementQuests(userId, gameType) {
 
       const newProgress = progress.progress + 1;
       const nowComplete = newProgress >= quest.goal;
+      const wasCompleted = progress.completed; // update() below overwrites it
 
       await progress.update({
         progress: newProgress,
         completed: nowComplete,
-        completedAt: nowComplete && !progress.completed ? new Date() : progress.completedAt,
+        completedAt: nowComplete && !wasCompleted ? new Date() : progress.completedAt,
       });
 
-      if (nowComplete && !progress.completed) {
+      if (nowComplete && !wasCompleted) {
         await awardXp(userId, quest.xpReward);
       }
 
@@ -130,14 +131,15 @@ async function incrementTeamQuests(userId, gameType) {
 
       const newProgress = progress.progress + 1;
       const nowComplete = newProgress >= quest.goal;
+      const wasCompleted = progress.completed; // update() below overwrites it
 
       await progress.update({
         progress: newProgress,
         completed: nowComplete,
-        completedAt: nowComplete && !progress.completed ? new Date() : progress.completedAt,
+        completedAt: nowComplete && !wasCompleted ? new Date() : progress.completedAt,
       });
 
-      if (nowComplete && !progress.completed) {
+      if (nowComplete && !wasCompleted) {
         await db.Team.increment('totalXP', { by: quest.xpReward, where: { id: teamId } });
       }
 
