@@ -126,3 +126,26 @@ Davis's summary endpoint (D6KELE-19) calls both and places them under `learning`
 - **Writers aren't in a transaction with the game update** (v5's game routes don't use transactions). A crash between the XP update and `recordActivity` could miss one increment. Accepted, same as `saveGameSession`.
 - **Existing `GameSession` readers see new rows (D2).** The readers today are `GET /api/challenges/user/:userId/stats` (`completedGameSessions` and session XP sums, which will now include solo Games-page games: intended, but a visible change on that page), `GET /api/games/sessions/:userId` (raw history; not called by the frontend), and the `deleteUser` cascade (unaffected). No reader uses `score` today.
 - **`GameSession.score` scale**: rows from `/api/games/submit` store % correct (0–100), matching the `gameLogicRoutes` pronunciation drill. Check in step 3 that `gradeTermMatching`/`gradeGrammarQuiz` also return a 0–100 `score`. If not, record the mismatch in the report and don't change them.
+
+## PR #4 review follow-up (2026-10-24)
+
+The ticket owner, Ryan Walker, made decisions R1–R3 on 2026-10-24 in response to the PR #4 review at `613ec7e`. They amend D2 and D7.
+
+| # | Review item | Decision / change |
+|---|---|---|
+| R1 | 1–2: `/submit` recorded activity for results it didn't save; XP used the raw `score` | `POST /api/games/submit` validates the result up front (`parseSoloGameResult`). An unknown `gameType`, a non-integer or non-positive `totalQuestions`, or a non-numeric `score` returns **400** and writes nothing. XP (`soloGameXp`) uses the correct count clamped to `0..totalQuestions`. Daily activity is recorded only when the `GameSession` row was saved. The Games page always sends valid input, so it's unaffected (amends D2) |
+| R2 | 3, 9: two `recordActivity` calls per `gameLogicRoutes` game; the count could be skipped | One write per finished game: `saveGameSession` records `{ xpEarned, gamesCompleted: 1 }` right after `GameSession.create`. Game submits call `awardXp(…, { recordXp: false })`, and quest XP is still recorded by `awardXp`. The daily row then matches `GameSession`, the same way the backfill computes it |
+| R3 | 6: level-up loops hard-code the rule | All five loops and the `xpToNext` responses use `xpForLevel` (amends D7). The curve is still `level × 500`, and merging the loops is still a level-curve follow-up |
+
+Fixed without a decision:
+
+- **4:** the migration backfill runs its inserts in one transaction, and drops the table if the backfill fails (MySQL commits `CREATE TABLE` implicitly), so `up` can be re-run. The select joins `useraccount`. In practice orphans can't occur, because `GameSession.userId` has an `ON DELETE CASCADE` FK. Memory: it loads 4 columns per completed session. Before this task only the unused `gameLogicRoutes` path wrote `GameSession`, so this is small.
+- **5:** `recordActivity` rethrows when the caller passes a `transaction`, so the caller rolls back. It stays non-fatal without one.
+- **8:** trend rows dated after the user's current local today (after a time-zone change) count toward today in every range.
+- **9:** the upsert increments with placeholders (`col = col + ?`) instead of `VALUES(col)`. The `AS new` alias form would need MySQL ≥ 8.0.19 and doesn't work on MariaDB, and the production version isn't confirmed.
+
+Kept as is, with reasons:
+
+- **7 (`wordsLearned` sums `correct`):** this is the specced definition (home-dashboard.md → Learning stats: "approximate: v5 doesn't store individual game words"). Counting distinct words would need per-word storage, which belongs in a follow-up ticket if the team wants it.
+- **9 (profile `SELECT` per call):** it's one indexed PK lookup. With R2, a game costs 2 queries in total.
+- **10:** the `TutorVocabulary` guard is needed until the AI Tutor tasks add that model (now commented). The raw SQL uses the exact names the migrations create (`GameSession`, `UserDailyActivity`), which works on case-sensitive MySQL (`lower_case_table_names=0`, as in Docker). `SUM`/`AVG` strings go through `Number()` in `shapeLearning` (covered by unit tests).
