@@ -144,6 +144,10 @@ Fixed without a decision:
 - **8:** trend rows dated after the user's current local today (after a time-zone change) count toward today in every range.
 - **9:** the upsert increments with placeholders (`col = col + ?`) instead of `VALUES(col)`. The `AS new` alias form would need MySQL ≥ 8.0.19 and doesn't work on MariaDB, and the production version isn't confirmed.
 
+Found while testing (fixed at the owner's request, 2026-10-24):
+
+- **Quest rewards never paid out.** This was a v5 bug. All four quest loops (individual and team, in `gameLogicRoutes.js` and `questRoutes.js`) checked `!progress.completed` after `progress.update()` had already set it, so quest XP and team `totalXP` were never awarded. They now use the value from before the update. Visible change: completing a quest now adds its XP (and the user's daily `xpEarned`), and team quests from the Games page add to the team's `totalXP`.
+
 Kept as is, with reasons:
 
 - **7 (`wordsLearned` sums `correct`):** this is the specced definition (home-dashboard.md → Learning stats: "approximate: v5 doesn't store individual game words"). Counting distinct words would need per-word storage, which belongs in a follow-up ticket if the team wants it.
