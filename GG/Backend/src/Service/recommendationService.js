@@ -1,6 +1,9 @@
 // Dashboard "For you" recommendations (task 005; home-dashboard.md → Recommendation rules
 // and Integration contract). Rules run on every dashboard load (no AI, no caching).
 // The rules are pure (buildRecommendations); the DB layer only gathers the facts they need.
+import db from '../models/index.js';
+import { DASHBOARD } from './gameConfig.js';
+import { localDateFor } from './localDate.js';
 
 const HOUR_MS = 60 * 60 * 1000;
 export const MAX_CARDS = 5;
@@ -147,4 +150,119 @@ export function validateKey(key) {
   if (typeof key !== 'string') return null;
   const trimmed = key.trim();
   return trimmed.length > 0 && trimmed.length <= MAX_KEY_LENGTH ? trimmed : null;
+}
+
+const ONLINE_FRIENDS_LIMIT = 5; // enough that dismissing one friend's card shows the next
+
+/** Accepted friends with a live session touched in the last onlineWindowMinutes, most recent first. */
+async function findOnlineFriends(userId, at, config) {
+  // Bind parameters, not replacements: Sequelize formats Date replacements in the server's
+  // local time zone but bind values (and model writes such as Session.updatedAt) in UTC.
+  return db.sequelize.query(
+    `SELECT ua.id, ua.firstName, MAX(s.updatedAt) AS lastSeen
+       FROM FriendRequest fr
+       JOIN Session s
+         ON s.userId = CASE WHEN fr.requesterId = $userId THEN fr.recipientId ELSE fr.requesterId END
+       JOIN useraccount ua ON ua.id = s.userId
+      WHERE fr.status = 'accepted'
+        AND (fr.requesterId = $userId OR fr.recipientId = $userId)
+        AND s.userId <> $userId
+        AND s.expires > $at
+        AND s.updatedAt >= $since
+      GROUP BY ua.id, ua.firstName
+      ORDER BY lastSeen DESC, ua.id
+      LIMIT ${ONLINE_FRIENDS_LIMIT}`,
+    {
+      bind: {
+        userId,
+        at,
+        since: new Date(at.getTime() - config.onlineWindowMinutes * 60 * 1000),
+      },
+      type: db.Sequelize.QueryTypes.SELECT,
+    }
+  );
+}
+
+/**
+ * Gathers what the rules need beyond the summary sections. A fixed number of queries
+ * (6–7, run in parallel after the time zone), whatever the user's data.
+ */
+export async function loadFacts(userId, sections = {}, { at = new Date(), config = DASHBOARD } = {}) {
+  const { Op, QueryTypes } = db.Sequelize;
+  const nextBadges = sections.milestones?.next ?? [];
+  const badgeIds = nextBadges.map((b) => b.badgeId);
+
+  const profile = await db.UserProfile.findByPk(userId, { attributes: ['default_time_zone'], raw: true });
+  const today = localDateFor(at, profile?.default_time_zone);
+
+  const [todayRow, onlineFriends, drills, questRows, badges, dismissals] = await Promise.all([
+    db.UserDailyActivity.findOne({
+      where: { userId, activityDate: today },
+      attributes: ['gamesCompleted', 'tutorSessions'],
+      raw: true,
+    }),
+    findOnlineFriends(userId, at, config),
+    db.GameSession.findAll({
+      where: { userId, status: 'completed', gameType: 'pronunciation-drill', score: { [Op.ne]: null } },
+      attributes: ['score'],
+      order: [['completedAt', 'DESC'], ['id', 'DESC']],
+      limit: config.weakPronunciationWindow,
+      raw: true,
+    }),
+    db.sequelize.query(
+      `SELECT q.id AS questId, q.title, q.goal, q.resetType, p.progress, p.completed, p.lastResetAt
+         FROM Quest q
+         LEFT JOIN UserQuestProgress p ON p.questId = q.id AND p.userId = ?
+        WHERE q.isActive = 1 AND q.type = 'individual'`,
+      { replacements: [userId], type: QueryTypes.SELECT }
+    ),
+    badgeIds.length
+      ? db.Badge.findAll({ where: { id: badgeIds }, attributes: ['id', 'criteriaType'], raw: true })
+      : Promise.resolve([]),
+    db.RecommendationDismissal.findAll({
+      where: { userId, dismissedUntil: { [Op.gt]: at } },
+      attributes: ['recKey'],
+      raw: true,
+    }),
+  ]);
+
+  const criteria = new Map(badges.map((b) => [b.id, b.criteriaType]));
+  return {
+    meetings: sections.upcoming?.meetings ?? [],
+    streak: sections.streak ?? { days: 0, practicedToday: false },
+    friendsCount: sections.social?.friends ?? 0,
+    onlineFriends: onlineFriends.map(({ id, firstName }) => ({ id, firstName })),
+    today: todayRow ?? { gamesCompleted: 0, tutorSessions: 0 },
+    nextBadges: nextBadges.map((b) => ({ ...b, criteriaType: criteria.get(b.badgeId) ?? '' })),
+    recentDrillScores: drills.map((d) => d.score),
+    quests: openQuests(questRows, at),
+    dismissedKeys: dismissals.map((d) => d.recKey),
+  };
+}
+
+/**
+ * `recommendations` block of the dashboard summary. `sections` are the finished
+ * { profile, learning, streak, social, milestones, upcoming } from getSummary (D6KELE-19).
+ */
+export async function getRecommendations(userId, sections = {}, { at = new Date(), config = DASHBOARD } = {}) {
+  const facts = await loadFacts(userId, sections, { at, config });
+  return buildRecommendations(facts, config, at);
+}
+
+/**
+ * Hides `key` for this user until now + dismissHours (a repeat dismissal moves it forward).
+ * Returns the stored dismissedUntil, or null when the key is invalid.
+ */
+export async function dismissRecommendation(userId, key, { at = new Date(), config = DASHBOARD } = {}) {
+  const recKey = validateKey(key);
+  if (!recKey) return null;
+  const until = new Date(at.getTime() + config.dismissHours * HOUR_MS);
+  // One atomic INSERT … ON DUPLICATE KEY UPDATE, with dates bound in UTC (see findOnlineFriends).
+  await db.sequelize.query(
+    `INSERT INTO RecommendationDismissal (userId, recKey, dismissedUntil, createdAt, updatedAt)
+     VALUES ($userId, $recKey, $until, $at, $at)
+     ON DUPLICATE KEY UPDATE dismissedUntil = $until, updatedAt = $at`,
+    { bind: { userId, recKey, until, at } }
+  );
+  return until;
 }
