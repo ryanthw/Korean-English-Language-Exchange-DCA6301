@@ -1,6 +1,6 @@
 # Task 005 plan — Dashboard recommendations and dismissals (backend)
 
-Task: [005-recommendations.md](005-recommendations.md) (Jira D6KELE-47). Status: **decisions made by the owner (Ryan Walker, 2026-10-25)**; plan awaiting approval to implement. No code yet.
+Task: [005-recommendations.md](005-recommendations.md) (Jira D6KELE-47). Status: **approved and implemented** (Ryan Walker, 2026-10-25). See "Implementation notes" at the end.
 
 ## What the code does today (findings)
 
@@ -91,3 +91,22 @@ Run in parallel. The count stays the same however many friends, badges or quests
 - **`Session.updatedAt` doesn't move** (e.g. a future `disableTouch`). Rule 3 goes silent and nothing breaks. The DB test guards it.
 - **Quest reset semantics** use the server's `toDateString()` (v5), not the user's time zone. Rule 8 mirrors v5 so it agrees with the quests page. Fixing that is out of scope.
 - **Merge conflict with D6KELE-19** on `dashboardRoutes.js` / `api.js`. It's small; whoever merges second resolves it.
+
+## Implementation notes (2026-10-25)
+
+- **Rule 3 is on.** `recommendationService.db.test.js` confirms that the store's `touch` moves `Session.updatedAt`, and that the online query counts only accepted friends with an unexpired session touched within `onlineWindowMinutes`.
+- **Dates in raw SQL use `bind`, not `replacements`.** Sequelize 6.33 formats `Date` replacements (`?` and `:name`) in the Node process's local time zone, but `bind` values and model writes in UTC. On a New York machine the online window and `dismissedUntil` were off by 4 h until this was changed. Production probably runs in UTC, which would hide the bug. **The same skew exists in `dailyActivityService.buildUpsert`** (its `createdAt`/`updatedAt` only; `activityDate` is a string, so streaks and trends are unaffected). That's outside this task's scope, so it's reported here as a follow-up.
+- **Up to 5 online friends** are loaded (one query, `LIMIT 5`), so dismissing one friend's `say-hi` card shows the next friend online.
+- **Empty `:key`.** `/recommendations//dismiss` doesn't match the route (Express 404). A blank key (`%20%20`) or one over 100 characters is 400 `VALIDATION_ERROR`. Recorded in the contract's endpoint row.
+- **500 body** is `{ message }` with no code, since api.md lists no code for server errors.
+- **Until D6KELE-19/21/44/23 land,** `getSummary` stubs pass empty sections. With `social.friends = 0`, every user would get `find-partner`, and rules 1, 2 and 6 can't fire. That's expected and fixes itself as each section merges.
+- **Contract updated** (home-dashboard.md → Recommendation rules, Endpoints): one card per rule, the fill, rule 7/8 eligibility, the key encoding and 400 vs 404. Brock (D6KELE-48) and Davis (D6KELE-19) need to be told.
+
+### Verification run
+
+| Check | Result |
+|---|---|
+| `npm run verify` (no `DB_HOST`) | 175/175 pass |
+| All tests with `DB_*` → local Docker DB | 214/214 pass |
+| `npm run lint` | 73 findings before and after (6 errors, 67 warnings, all v5); none new |
+| Fresh DB: import `database-import-all-in-one.sql` into a new schema, `npm run migrate`, `db:migrate:undo --name 26…`, `migrate` again | up/down/up clean; the task's 52 tests pass against it |
