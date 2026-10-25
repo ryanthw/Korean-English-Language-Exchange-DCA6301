@@ -27,6 +27,7 @@ import userController from '../controller/userController.js';
 import { submitFeedback } from '../controller/feedbackController.js';
 import postcardController from '../controller/postcardController.js';
 import callInviteRoutes from './callInviteRoutes.js';
+import dashboardRoutes from './dashboardRoutes.js';
 import { devOnly, self } from '../middleware/auth.js';
 
 // ES module equivalent of __dirname
@@ -218,6 +219,7 @@ const initAPIRoute = (app) => {
     app.use('/api/badges', badgeRoutes);
     app.use('/api/challenges', challengeRoutes);
     app.use('/api/upload', uploadRoutes);
+    app.use('/api/dashboard', dashboardRoutes);
 
     app.use('/api/v1/call-invite', callInviteRoutes);
     return app.use('/api/v1/', router)
