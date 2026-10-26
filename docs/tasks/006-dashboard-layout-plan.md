@@ -69,7 +69,7 @@ Each slot is the widget's final element with the contract's props. Until the wid
 | Activity | `ActivityFeed` (D6KELE-50) | `data={summary.activity}`, `onMarkRead` | Activity / 활동 |
 | Quick links | `QuickLinks` (D6KELE-17) | none | Quick links / 바로 가기 |
 
-`HomeDashboard` already holds what the widgets need so each widget PR is a one-line swap: `const [range, setRange] = useState<DashboardRange>('30d')`, and no-op `onDismiss` / `onMarkRead` (`async () => {}`) and `onChanged`. `loading` is always `false` with the fixture. D6KELE-24 replaces the fixture with `useDashboardSummary(range)` and implements the callbacks. Changing `range` doesn't change the fixture.
+Each placeholder already receives its section (`data={summary.streak}`), so a widget PR swaps the component and adds its other props. **Changed in implementation (2026-10-25):** `HomeDashboard` doesn't declare `range` state or no-op `onDismiss` / `onMarkRead` / `onChanged` yet, because unused values would add ESLint warnings. The widget that first needs one adds it (`range` with D6KELE-45 or D6KELE-24, a no-op callback until D6KELE-24 implements it). Each slot has a comment naming its widget, ticket and props. `loading` is always `false` with the fixture.
 
 ## Fixtures (PR 1)
 
