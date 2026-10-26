@@ -31,6 +31,20 @@ test('bad values fall back instead of turning into NaN or truthy strings', () =>
   assert.equal(readDashboardConfig({ weakPronunciationScore: '65' }).weakPronunciationScore, 65);
 });
 
+test('out-of-range values fall back to the defaults', () => {
+  const config = readDashboardConfig({
+    dismissHours: -1,
+    onlineWindowMinutes: 0,
+    weakPronunciationWindow: 2.5,
+    badgeCloseRatio: 1.5,
+    weakPronunciationScore: 0,
+    meetingSoonHours: -24,
+  });
+  assert.deepEqual({ ...config }, DEFAULTS);
+  assert.equal(readDashboardConfig({ badgeCloseRatio: 1 }).badgeCloseRatio, 1);
+  assert.equal(readDashboardConfig({ weakPronunciationWindow: 3 }).weakPronunciationWindow, 3);
+});
+
 test('the result is frozen', () => {
   assert.throws(() => { DASHBOARD.dismissHours = 1; }, TypeError); // ES modules are strict
 });

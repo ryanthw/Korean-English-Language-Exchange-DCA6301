@@ -43,7 +43,7 @@ Generated on every dashboard load (no AI call, no caching), so they reflect what
 - Show the top **3–5** by priority (time-sensitive first, AC3). Drop dismissed keys.
 - **One card per rule** (rule 1: the soonest meeting; rule 3: the most recently active friend; rule 6: the badge closest to done; rule 8: the quest closest to done). If a rule's first candidate is dismissed, its next one is used.
 - **Fewer than 3 cards → fill** with the closest badge from `milestones.next` at any ratio, then `find-partner` even when the user has friends. Never re-add `play-today` (finishing a game must remove it, AC5). Fewer than 3 is still possible (task 005, owner decision 2026-10-25).
-- **Rule 7** fires only once the user has a full window (`weakPronunciationWindow`) of completed drills. **Rule 8** counts any active individual quest not completed, applying v5's daily/weekly reset read-only (task 005).
+- **Rule 7** fires only once the user has a full window (`weakPronunciationWindow`) of completed drills. Until drills store a real pronunciation score, `score` is v5's `completed / total × 100` (client-reported), so card text shouldn't claim accuracy (task 005 review, 2026-10-26). **Rule 8** counts any active individual quest not completed, applying v5's daily/weekly reset read-only (task 005).
 - **Online** = the friend has a session (task 001) active in the last 5 minutes. (v5's `useraccount.loggedIn` is never cleared, so it can't be used.) Rule 3 depends on task 001.
 - **Dismiss (AC4):** `POST /api/dashboard/recommendations/:key/dismiss` stores `(userId, key, dismissedUntil = now + 24 h)` in `RecommendationDismissal`. That card doesn't return before then.
 - Thresholds (60 %, 70, 24 h) live in `game-runtime.json` under `dashboard`, not in code.
@@ -184,7 +184,7 @@ export interface ActivityItem {
 | 4 | `tryTutor` | `tutor` | none | `/tutor` (only when `dashboard.tutorEnabled`) |
 | 5 | `findPartner` | `find-partner` | `name` (top match, optional) | `/discover` |
 | 6 | `badgeClose` | `badge:{badgeId}` | `badge`, `remaining`, `criteriaType` | `/games` |
-| 7 | `weakPronunciation` | `weak-pronunciation` | `score` | `/games` |
+| 7 | `weakPronunciation` | `weak-pronunciation` | `score` (drill **completion** %, see below) | `/games` |
 | 8 | `questActive` | `quest:{questId}` | `quest`, `progress`, `goal` | `/games` |
 | 9 | `playGameToday` | `play-today` | none | `/games` |
 
@@ -193,7 +193,7 @@ export interface ActivityItem {
 | Method & path | Ticket | Request | Response | Errors |
 |---|---|---|---|---|
 | `GET /api/dashboard/summary?range=7d\|30d\|all` | D6KELE-19 | none (identity from `req.user.id`) | 200 `DashboardSummary`. An invalid `range` falls back to `30d` | 401 |
-| `POST /api/dashboard/recommendations/:key/dismiss` | D6KELE-47 | none (`key` URL-encoded, e.g. `say-hi%3A31`) | 204 | 400 `VALIDATION_ERROR` (`key` blank after trimming or > 100 chars), 401. An empty path segment matches no route (404) |
+| `POST /api/dashboard/recommendations/:key/dismiss` | D6KELE-47 | none (`key` URL-encoded, e.g. `say-hi%3A31`) | 204 | 400 `VALIDATION_ERROR` (`key`, trimmed, isn't one of the key shapes in "Recommendation keys and params", or is > 100 chars), 401. Each dismiss also deletes the caller's expired dismissals. An empty path segment matches no route (404) |
 | `POST /api/dashboard/activity/read` | D6KELE-49 | `{ ids: number[] }` (1–50 ints) | 204. Ids that aren't the caller's are ignored | 400, 401 |
 
 All three live in `GG/Backend/src/route/dashboardRoutes.js`, mounted in `route/api.js` → `initAPIRoute` next to the other feature routers (`app.use('/api/dashboard', dashboardRoutes)`). Whichever ticket merges first creates the file. `app.js` already applies `requireAuth` to all of `/api` and the origin (CSRF) check to every POST (task 001a), so the router doesn't add them. Controller: `src/controller/homeDashboardController.js`. (`dashBoardController.js` already exists for v5, and a name differing only in case breaks on macOS.)
@@ -222,7 +222,7 @@ Every function takes the user id from the controller (`req.user.id`), never from
 - **Stubs.** `dashboardService.js` exports `EMPTY_SECTIONS` (the empty shapes below). Until a section's ticket merges, `getSummary` returns that section's empty shape. Each section ticket replaces its stub with the real call in its own PR.
 - **Shared helpers** from task 003 (PR #4): `localDate.js` (`localDateFor`, `addDays`, `weekStart`, `dateRange`, `normalizeTimeZone`) and `dailyActivityService.recordActivity`. Use them for all local-date logic. Don't add a date library.
 - **Migrations:** numbers reserved to avoid collisions: `26create-RecommendationDismissal.cjs` (D6KELE-47), `27create-ActivityEvent.cjs` (D6KELE-49). 24 = Session (merged), 25 = UserDailyActivity (PR #4).
-- **Config:** `config/game-runtime.json` → `dashboard`: `meetingSoonHours` (24), `onlineWindowMinutes` (5), `badgeCloseRatio` (0.6), `weakPronunciationScore` (70), `weakPronunciationWindow` (5), `dismissHours` (24), `tutorEnabled` (false). D6KELE-47 adds the block.
+- **Config:** `config/game-runtime.json` → `dashboard`: `meetingSoonHours` (24), `onlineWindowMinutes` (5), `badgeCloseRatio` (0.6), `weakPronunciationScore` (70), `weakPronunciationWindow` (5), `dismissHours` (24), `tutorEnabled` (false). D6KELE-47 adds the block. Missing, non-numeric or out-of-range values (not positive; ratio > 1; score > 100; window not an integer) fall back to the default.
 
 **Empty shapes** (what a brand-new user gets):
 

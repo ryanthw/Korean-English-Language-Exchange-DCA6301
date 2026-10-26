@@ -271,13 +271,14 @@ describe('openQuests', () => {
 });
 
 describe('validateKey', () => {
-  test('accepts 1–100 characters, trimmed', () => {
-    assert.equal(validateKey('say-hi:31'), 'say-hi:31');
+  test('accepts every key shape the rules produce, trimmed', () => {
+    for (const key of ['meeting:5', 'say-hi:31', 'badge:7', 'quest:12', 'streak', 'tutor',
+      'find-partner', 'weak-pronunciation', 'play-today']) assert.equal(validateKey(key), key);
     assert.equal(validateKey('  streak '), 'streak');
-    assert.equal(validateKey('k'.repeat(100)).length, 100);
   });
 
-  test('rejects empty, blank, too long and non-strings', () => {
-    for (const bad of ['', '   ', 'k'.repeat(101), undefined, null, 31]) assert.equal(validateKey(bad), null);
+  test('rejects unknown shapes, empty, blank, too long and non-strings', () => {
+    for (const bad of ['', '   ', 'junk', 'say-hi:', 'say-hi:abc', 'badge:7:extra', 'Streak', 'friend:3',
+      `quest:${'1'.repeat(95)}`, undefined, null, 31]) assert.equal(validateKey(bad), null, String(bad));
   });
 });

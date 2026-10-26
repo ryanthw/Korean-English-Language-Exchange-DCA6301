@@ -20,7 +20,18 @@ const DASHBOARD_DEFAULTS = {
   tutorEnabled: false,
 };
 
-/** The `dashboard` block (home-dashboard.md → Config); missing or non-numeric keys fall back to the defaults. */
+// Allowed range per numeric key, so a typo (e.g. dismissHours: -1) can't quietly disable a rule.
+const positive = (v) => v > 0;
+const DASHBOARD_VALID = {
+  meetingSoonHours: positive,
+  onlineWindowMinutes: positive,
+  badgeCloseRatio: (v) => v > 0 && v <= 1,
+  weakPronunciationScore: (v) => v > 0 && v <= 100,
+  weakPronunciationWindow: (v) => Number.isInteger(v) && v > 0,
+  dismissHours: positive,
+};
+
+/** The `dashboard` block (home-dashboard.md → Config); missing, non-numeric or out-of-range keys fall back to the defaults. */
 export function readDashboardConfig(block = {}) {
   const config = {};
   for (const [key, fallback] of Object.entries(DASHBOARD_DEFAULTS)) {
@@ -28,7 +39,7 @@ export function readDashboardConfig(block = {}) {
       config[key] = typeof block?.[key] === 'boolean' ? block[key] : fallback;
     } else {
       const value = Number(block?.[key]);
-      config[key] = block?.[key] != null && Number.isFinite(value) ? value : fallback;
+      config[key] = block?.[key] != null && Number.isFinite(value) && DASHBOARD_VALID[key](value) ? value : fallback;
     }
   }
   return Object.freeze(config);

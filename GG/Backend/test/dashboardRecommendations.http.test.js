@@ -57,9 +57,9 @@ describe('POST /api/dashboard/recommendations/:key/dismiss', () => {
     assert.equal((await res.json()).code, 'UNAUTHENTICATED');
   });
 
-  test('400 for a blank or > 100-character key', async () => {
+  test('400 for a blank, unknown or > 100-character key', async () => {
     const cookie = await seedSession(999999999);
-    for (const key of ['%20%20', 'k'.repeat(101)]) {
+    for (const key of ['%20%20', 'k'.repeat(101), 'junk', 'say-hi%3Aabc']) {
       const res = await dismiss(key, { cookie });
       assert.equal(res.status, 400, key);
       assert.equal((await res.json()).code, 'VALIDATION_ERROR');

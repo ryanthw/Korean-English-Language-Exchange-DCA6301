@@ -9,6 +9,8 @@ const HOUR_MS = 60 * 60 * 1000;
 export const MAX_CARDS = 5;
 export const MIN_CARDS = 3;
 export const MAX_KEY_LENGTH = 100;
+// Every key buildRecommendations can produce (home-dashboard.md → Recommendation keys).
+const KEY_PATTERN = /^(?:(?:meeting|say-hi|badge|quest):\d+|streak|tutor|find-partner|weak-pronunciation|play-today)$/;
 
 const card = (key, priority, reasonKey, params, route) => ({ key, priority, reasonKey, params, action: { route } });
 
@@ -127,6 +129,8 @@ export function questNeedsReset(resetType, lastResetAt, now = new Date()) {
 /**
  * Active quests the user hasn't completed, closest to done first. `rows` join each active
  * individual quest with the user's progress (null columns when they have no row yet).
+ * The daily reset uses the server's local date, like v5's quests page, while rule 9 uses
+ * the user's time zone. Keep this in step with questRoutes.js; don't change one alone.
  */
 export function openQuests(rows, now = new Date()) {
   return (rows ?? [])
@@ -145,11 +149,11 @@ export function openQuests(rows, now = new Date()) {
     .map(({ questId, title, goal, progress }) => ({ questId, title, goal, progress }));
 }
 
-/** The dismiss key from the URL: trimmed, 1–100 characters. Returns null when invalid. */
+/** The dismiss key from the URL: trimmed, ≤ 100 characters and one of the card key shapes. Returns null when invalid. */
 export function validateKey(key) {
   if (typeof key !== 'string') return null;
   const trimmed = key.trim();
-  return trimmed.length > 0 && trimmed.length <= MAX_KEY_LENGTH ? trimmed : null;
+  return trimmed.length <= MAX_KEY_LENGTH && KEY_PATTERN.test(trimmed) ? trimmed : null;
 }
 
 const ONLINE_FRIENDS_LIMIT = 5; // enough that dismissing one friend's card shows the next
@@ -250,7 +254,8 @@ export async function getRecommendations(userId, sections = {}, { at = new Date(
 }
 
 /**
- * Hides `key` for this user until now + dismissHours (a repeat dismissal moves it forward).
+ * Hides `key` for this user until now + dismissHours (a repeat dismissal moves it forward),
+ * and deletes this user's expired dismissals so the table doesn't grow.
  * Returns the stored dismissedUntil, or null when the key is invalid.
  */
 export async function dismissRecommendation(userId, key, { at = new Date(), config = DASHBOARD } = {}) {
@@ -263,6 +268,10 @@ export async function dismissRecommendation(userId, key, { at = new Date(), conf
      VALUES ($userId, $recKey, $until, $at, $at)
      ON DUPLICATE KEY UPDATE dismissedUntil = $until, updatedAt = $at`,
     { bind: { userId, recKey, until, at } }
+  );
+  await db.sequelize.query(
+    'DELETE FROM RecommendationDismissal WHERE userId = $userId AND dismissedUntil <= $at',
+    { bind: { userId, at } }
   );
   return until;
 }

@@ -207,7 +207,23 @@ describe('recommendationService', { skip: !hasDb && 'DB_HOST not set' }, () => {
 
     assert.equal(await svc.dismissRecommendation(user.id, '   ', { at }), null);
     assert.equal(await svc.dismissRecommendation(user.id, 'k'.repeat(101), { at }), null);
+    assert.equal(await svc.dismissRecommendation(user.id, 'junk', { at }), null);
     assert.equal(await db.RecommendationDismissal.count({ where: { userId: user.id } }), 1);
+  });
+
+  test('a dismissal deletes only this user\'s expired rows', async () => {
+    const at = new Date('2026-11-01T12:00:00Z');
+    const past = new Date(at.getTime() - HOUR);
+    await db.RecommendationDismissal.bulkCreate([
+      { userId: users.other.id, recKey: 'badge:1', dismissedUntil: past },
+      { userId: users.other.id, recKey: 'badge:2', dismissedUntil: new Date(at.getTime() + HOUR) },
+      { userId: users.stranger.id, recKey: 'badge:1', dismissedUntil: past },
+    ]);
+    await svc.dismissRecommendation(users.other.id, 'streak', { at });
+    const keys = async (user) => (await db.RecommendationDismissal.findAll({ where: { userId: user.id }, raw: true }))
+      .map((r) => r.recKey).sort();
+    assert.deepEqual(await keys(users.other), ['badge:2', 'streak']);
+    assert.ok((await keys(users.stranger)).includes('badge:1'));
   });
 
   test('a brand-new user with no sections gets cards, never an error', async () => {

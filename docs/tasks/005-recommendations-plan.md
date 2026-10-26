@@ -102,6 +102,16 @@ Run in parallel. The count stays the same however many friends, badges or quests
 - **Until D6KELE-19/21/44/23 land,** `getSummary` stubs pass empty sections. With `social.friends = 0`, every user would get `find-partner`, and rules 1, 2 and 6 can't fire. That's expected and fixes itself as each section merges.
 - **Contract updated** (home-dashboard.md → Recommendation rules, Endpoints): one card per rule, the fill, rule 7/8 eligibility, the key encoding and 400 vs 404. Brock (D6KELE-48) and Davis (D6KELE-19) need to be told.
 
+## Review follow-up (Davis, 2026-10-26; owner decisions by Ryan Walker)
+
+- **Rule 3 source:** Davis withdrew the `FriendsModel` "should fix". The contract makes `FriendRequest` the source of truth. Legacy readers of `FriendsModel` are a separate clean-up ticket.
+- **Dismiss key:** now validated against the 9 key shapes (400 otherwise), and each dismiss deletes the caller's expired rows. Contract endpoint row updated. Brock (D6KELE-48) only sends keys from the summary, so nothing changes for him.
+- **Config:** out-of-range `dashboard` values fall back to the default (`gameConfig.readDashboardConfig`).
+- **Two "today"s:** comment added in `openQuests` (the quest reset uses server-local dates like v5; rule 9 uses the user's zone).
+- **Rule 7 score:** deferred. Contract notes it's completion %, not accuracy; card copy (D6KELE-48) shouldn't claim accuracy.
+- **find-partner for everyone:** no code change. D6KELE-19 should merge after D6KELE-44, so `social.friends` is real once the summary is wired.
+- **Checks after the follow-up:** `npm run verify` 176/176 (no DB), 216/216 with the local DB, lint still 73 findings (none new).
+
 ### Verification run
 
 | Check | Result |
