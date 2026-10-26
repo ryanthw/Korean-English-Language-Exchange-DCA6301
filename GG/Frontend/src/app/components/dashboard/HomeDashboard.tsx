@@ -44,11 +44,14 @@ export function HomeDashboard() {
   // and production gets undefined, so real users never see sample data (PR #9 review).
   const [showEmpty, setShowEmpty] = useState(false);
   const [fixtures, setFixtures] = useState<{ full: DashboardSummary; empty: DashboardSummary } | null>(null);
+  // Widgets show their skeleton (not their empty state) until the dev fixture arrives.
+  const [fixturesLoading, setFixturesLoading] = useState<boolean>(import.meta.env.DEV);
   useEffect(() => {
     if (import.meta.env.DEV) {
-      void import('./dashboardFixture').then((m) =>
-        setFixtures({ full: m.dashboardFixture, empty: m.emptyDashboardFixture }),
-      );
+      void import('./dashboardFixture')
+        .then((m) => setFixtures({ full: m.dashboardFixture, empty: m.emptyDashboardFixture }))
+        .catch((err) => console.error('Dashboard fixture failed to load', err))
+        .finally(() => setFixturesLoading(false));
     }
   }, []);
   const summary = fixtures ? (showEmpty ? fixtures.empty : fixtures.full) : undefined;
@@ -76,8 +79,10 @@ export function HomeDashboard() {
         <WidgetPlaceholder title={t('Your profile', '내 프로필')} data={summary?.profile} className="md:col-span-2 lg:col-span-1" />
         {/* StreakCard (D6KELE-11): data, loading */}
         <WidgetPlaceholder title={t('Streak', '연속 학습')} data={summary?.streak} />
-        {/* D6KELE-13 */}
-        <LearningStatsCard data={summary?.learning} />
+        {/* D6KELE-13. Widgets take no className, so the wrapper gives the grid item min-w-0 (no overflow). */}
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)]">
+          <LearningStatsCard data={summary?.learning} loading={fixturesLoading} />
+        </div>
 
         {/* TrendsChart (D6KELE-45): data, loading, range, onRangeChange */}
         <WidgetPlaceholder title={t('Trends', '학습 추이')} data={summary?.trends} className={FULL_ROW} />
