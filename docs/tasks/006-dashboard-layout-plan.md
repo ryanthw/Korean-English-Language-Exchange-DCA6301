@@ -69,7 +69,9 @@ Each slot is the widget's final element with the contract's props. Until the wid
 | Activity | `ActivityFeed` (D6KELE-50) | `data={summary.activity}`, `onMarkRead` | Activity / 활동 |
 | Quick links | `QuickLinks` (D6KELE-17) | none | Quick links / 바로 가기 |
 
-Each placeholder already receives its section (`data={summary.streak}`), so a widget PR swaps the component and adds its other props. **Changed in implementation (2026-10-25):** `HomeDashboard` doesn't declare `range` state or no-op `onDismiss` / `onMarkRead` / `onChanged` yet, because unused values would add ESLint warnings. The widget that first needs one adds it (`range` with D6KELE-45 or D6KELE-24, a no-op callback until D6KELE-24 implements it). Each slot has a comment naming its widget, ticket and props. `loading` is always `false` with the fixture.
+**Fixture in dev builds only (PR #9 review, owner decision 2026-10-26).** `HomeDashboard` loads `dashboardFixture.ts` with a dynamic `import()` inside `if (import.meta.env.DEV)`, and passes `undefined` otherwise. Production builds don't contain the fixture, and until D6KELE-24 every widget there gets no data and shows its empty state, so real users never see sample stats. (A plain static import isn't enough: Rollup dropped the fixture objects but kept the sample users and the date code.) Checked with `npm run build`: no fixture strings or chunk in `build/assets`.
+
+Each placeholder already receives its section (`data={summary?.streak}`), so a widget PR swaps the component and adds its other props. **Changed in implementation (2026-10-25):** `HomeDashboard` doesn't declare `range` state or no-op `onDismiss` / `onMarkRead` / `onChanged` yet, because unused values would add ESLint warnings. The widget that first needs one adds it (`range` with D6KELE-45 or D6KELE-24, a no-op callback until D6KELE-24 implements it). Each slot has a comment naming its widget, ticket and props. `loading` is always `false` with the fixture.
 
 ## Fixtures (PR 1)
 
