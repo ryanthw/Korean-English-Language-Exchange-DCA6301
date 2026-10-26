@@ -63,7 +63,7 @@ cors → express.json/urlencoded → session(store) → /uploads static → /api
 | `GET /api/auth/me` (new, in `web.js` next to login) | 200 `{ id, user }` with `password` excluded, or 401 |
 | `GET /api/getUser/:userId` | `attributes: { exclude: ['password'] }` in `userService.getUserInfoById` |
 | `GET /api/v1/users`, `POST /api/v1/create-user`, `PUT /api/v1/update-user` | Delete routes and the controller functions → 404 |
-| Legacy `web.js` non-`/api` routes | Keep, behind `requireAuth` (team decision #2). `SELF(...)` where they take an id: `/Chats/:userId` (params.userId), `/Chat/:senderId/:receiverId` (params.senderId), `POST /Chat` and `POST /Message` (body.senderId), `/createFriends/:id1/:id2` (params.id1). Keep `GET /` (EJS home) public |
+| Legacy `web.js` non-`/api` routes | Keep, behind `requireAuth` (team decision #2). `SELF(...)` where they take an id: `/Chats/:userId` (params.userId), `/Chat/:senderId/:receiverId` (params.senderId), `POST /Chat` and `POST /Message` (body.senderId). Keep `GET /` (EJS home) public. *001b review:* `/Dashboard`, `/findFriends`, `/createFriends/:id1/:id2`, `/api/addFriend` removed |
 | Catalog endpoints (quests CRUD, `badges/sync`, `POST interests`) | New `devOnly` guard: 403 `{ code: 'FORBIDDEN' }` when `NODE_ENV=production` (team decision #4) |
 | `DELETE /api/v1/delete-user/:id` | `self('params.id')`. Also delete that user's rows in `Session` inside the existing transaction, then destroy the current session |
 | `POST /api/v1/create-profile`, `PUT /api/v1/update-profile` | `self('body.id')` |
@@ -154,8 +154,8 @@ Legend: **PUBLIC** (no session) · **SELF(x)** (x must equal the session user) �
 
 | Router | Classification |
 |---|---|
-| web.js | PUBLIC: `POST /api/login`, `POST /api/logout`, `GET /api/auth/me` (new). OTHER: `GET /api/getUser/:userId` (no password), `GET /api/getProfile/:userId`. SELF(params.userId): `GET /api/findMatch/:userId/...`. AUTH: `POST /api/addFriend`. Legacy, AUTH (decision #2): `/Register`, `/Translator`, `/CreateProfile`, `/UpdateProfile`, `/Dashboard`, `/findFriends`, `/populateData`, `/Message/:chatId`. Legacy, SELF: `/Chats/:userId` (params.userId), `/Chat/:s/:r` (params.senderId), `POST /Chat` and `POST /Message` (body.senderId), `/createFriends/:id1/:id2` (params.id1) |
-| api.js — account/profile | PUBLIC: `POST register`. REMOVE: `GET users`, `POST create-user`, `PUT update-user`. SELF(params.id): `DELETE delete-user/:id`. SELF(body.id): `POST create-profile`, `PUT update-profile`. SELF(query.requesterId): `GET discover-users`, `GET user-names`. OTHER: `GET getUserProfile/:userId`, `GET getUserProficiencyAndRating/:userId`. AUTH: `GET user-preferences`, `GET profile-customization-options`, `POST feedback`, `POST update-rating`, `POST add-comment` (Q5: login only, redesign later) |
+| web.js | PUBLIC: `POST /api/login`, `POST /api/logout`, `GET /api/auth/me` (new). OTHER: `GET /api/getUser/:userId` (no password), `GET /api/getProfile/:userId`. SELF(params.userId): `GET /api/findMatch/:userId/...`. Legacy, AUTH (decision #2): `/Register`, `/Translator`, `/CreateProfile`, `/UpdateProfile`, `/populateData`, `/Message/:chatId`. Legacy, SELF: `/Chats/:userId` (params.userId), `/Chat/:s/:r` (params.senderId), `POST /Chat` and `POST /Message` (body.senderId). REMOVE *(001b review)*: `POST /api/addFriend`, `/Dashboard`, `/findFriends`, `/createFriends/:id1/:id2` |
+| api.js — account/profile | PUBLIC: `POST register`. REMOVE: `GET users`, `POST create-user`, `PUT update-user`. SELF(params.id): `DELETE delete-user/:id`. SELF(body.id): `POST create-profile`, `PUT update-profile`. SELF(query.requesterId): `GET discover-users`. REMOVE *(001b review)*: `GET user-names`. OTHER: `GET getUserProfile/:userId`, `GET getUserProficiencyAndRating/:userId`. AUTH: `GET user-preferences`, `GET profile-customization-options`, `POST feedback`, `POST update-rating`, `POST add-comment` (Q5: login only, redesign later) |
 | api.js — friends | SELF(params.userId): `friends/:userId`, `friends-leaderboard/:userId`, `friendRequests/:userId`. SELF(body.userId): `PUT friendRequests/:requestId/accept\|reject` *(002)*. SELF(body.userId1): `POST addTrueFriend`. EITHER(body.userId1, body.userId2): `DELETE removeTrueFriend` *(001b: fields verified)*. SELF(body.userId): `POST addToFriendsList`. SELF(query.id): `GET getFriendsList` *(001b: the handler reads `query.id`)*. AUTH: `POST addFriend` |
 | api.js — interests/availability | GET `users/:userId/interests` and `.../availability` → OTHER. POST/PUT/DELETE on both → SELF(params.userId). `GET interests` AUTH. `POST interests` **devOnly** (Q4) |
 | api.js — meetings/calls | SELF(params.userId): `GET meetings/:userId`. SELF(body.user1_id): `POST createMeeting` (Schedule always sends the caller as `user1_id`). EITHER(body.user1_id, body.user2_id): `DELETE deleteMeeting` (Schedule sends the meeting's stored pair, so the caller may be `user2_id`). SELF(body.userId): `PUT moveMeeting` (the handler already checks that `userId` is a participant) *(001b: fields verified; 002 for the rest)*. AUTH: `POST agora/token`, `POST zoom/create-meeting` |
@@ -204,7 +204,7 @@ The rest matched. I checked the frontend call sites too: every SELF route gets t
 2. Accept/decline/reject: `friendRequests/:id/accept|reject`, `challenges/:id/accept|decline`, `teams/invites/:id/accept|decline` → `self('body.userId')`.
 3. `api.js`: friends, interests/availability, meetings, postcards, AI/transcripts/dashboard. `upload-recording` stays AUTH as in Appendix A, and its multer filename uses `req.user.id` instead of `req.body.userId`. (The handler never reads `body.userId`, so a guard on it would protect nothing. It reads `user1Id`/`user2Id`; checking those is task 002.)
 4. `gameRoutes.js` + `gameLogicRoutes.js` (both mounted on `/api/games`).
-5. `challengeRoutes.js`. 6. `teamRoutes.js`. 7. `questRoutes.js`. 8. `badgeRoutes.js`. 9. `uploadRoutes.js` (guards after multer). 10. `callInviteRoutes.js`. 11. `web.js` legacy (`findMatch/:userId`, `createFriends/:id1/:id2`).
+5. `challengeRoutes.js`. 6. `teamRoutes.js`. 7. `questRoutes.js`. 8. `badgeRoutes.js`. 9. `uploadRoutes.js` (guards after multer). 10. `callInviteRoutes.js`. 11. `web.js` legacy (`findMatch/:userId`, `createFriends/:id1/:id2`; the latter removed in the review fixes below).
 12. Docs: `docs/security.md` ("Still open until 001b"), task 001 and plan status.
 
 ### Tests
@@ -213,6 +213,16 @@ The rest matched. I checked the frontend call sites too: every SELF route gets t
 - **Unit:** `selfAny` passes when either value matches, returns 403 when none match, and passes when all are absent. It also handles `"7"` vs `7`.
 - **DB (skipped without `DB_HOST`, run in CI):** A acting as A on a sample route per router is not 403, and an OTHER route (`GET /api/games/user-stats/<B>`, `GET /api/challenges/user/<B>`) returns B's data to A.
 - Manual smoke checklist §6 in English and Korean, after each router commit.
+
+### Review fixes (2026-10-26)
+
+PR #6 review by Davis Ryan (Jira D6KELE-52) and Daniel Lim (GitHub). Decisions by Ryan Walker (ticket owner) 2026-10-26.
+
+1. **Removed instead of guarded:** `POST /createFriends/:id1/:id2` (guarded `params.id1`, but the handler inserts `body.user1_ID`/`user2_ID`, and a failed insert crashed the process), `POST /Dashboard` and `POST /findFriends` (returned another user's data, including email, for any `body.id`), `POST /api/addFriend` (always 500: it called a service function that doesn't exist) and `GET /api/v1/user-names` (`SELECT *` returned every email and password hash, and without `requesterId` the guard was skipped). The frontend calls none of them. Their now-unused controllers (`friendsController.js`, `dashBoardController.js`) and `friendsService.js` are deleted too. Tests assert 404.
+2. **Missing-field tests:** `self()` skips an absent field, so the test file now has a table of requests that leave the guarded field out or send the attack in another field. Each must not succeed.
+3. **`removeTrueFriend`** records the session user as `requesterId`/`lastActionBy`, not `body.userId1`.
+4. **Upload cleanup:** on `/api/upload/profile|team|postcard`, multer writes the file before the guard runs. When the guard answers 403, the stored file is now deleted.
+5. `selfAny` comment on why "none present → pass" is safe; TODO in the tests for the postcard/call-invite migrations.
 
 ---
 
