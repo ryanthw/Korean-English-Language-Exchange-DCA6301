@@ -9,7 +9,7 @@ import { Games } from './components/Games';
 import { Chat } from './components/Chat';
 import { Schedule } from './components/Schedule';
 import { PostcardHub } from './components/PostcardHub';
-import { DashboardHome } from './components/DashboardHome';
+import { HomeDashboard } from './components/dashboard/HomeDashboard';
 import { ViewProfile } from './components/ViewProfile';
 import { EditProfile } from './components/EditProfile';
 import { GamesProfile } from './components/GamesProfile';
@@ -32,7 +32,7 @@ export const router = createBrowserRouter([
           {
             Component: Layout,
             children: [
-              { path: 'home', Component: DashboardHome },
+              { path: 'home', Component: HomeDashboard },
               { path: 'create-profile', Component: CreateProfile },
               { path: 'view-profile', Component: ViewProfile },
               { path: 'edit-profile', Component: EditProfile },
