@@ -15,14 +15,27 @@ export function localDateString(daysFromToday: number, now: Date = new Date()): 
   return `${d.getFullYear()}-${mm}-${dd}`;
 }
 
-/** ISO timestamp `offsetMs` from `now`. */
-function isoFromNow(offsetMs: number, now: Date): string {
-  return new Date(now.getTime() + offsetMs).toISOString();
+/** ISO-8601 in the browser's time zone with its offset, e.g. `2026-10-23T19:00:00-04:00`, like the backend. */
+export function toLocalIso(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const offsetMin = -d.getTimezoneOffset();
+  const sign = offsetMin >= 0 ? '+' : '-';
+  const abs = Math.abs(offsetMin);
+  return (
+    `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` +
+    `T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}` +
+    `${sign}${pad(Math.floor(abs / 60))}:${pad(abs % 60)}`
+  );
 }
 
-/** ISO timestamp at local `hour`:00, `daysFromToday` days after `now`. */
+/** Local ISO timestamp `offsetMs` from `now`. */
+function isoFromNow(offsetMs: number, now: Date): string {
+  return toLocalIso(new Date(now.getTime() + offsetMs));
+}
+
+/** Local ISO timestamp at local `hour`:00, `daysFromToday` days after `now`. */
 function isoAtLocalHour(daysFromToday: number, hour: number, now: Date): string {
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate() + daysFromToday, hour).toISOString();
+  return toLocalIso(new Date(now.getFullYear(), now.getMonth(), now.getDate() + daysFromToday, hour));
 }
 
 /** `count` daily points ending today, oldest first. `values(i)` gives point i's numbers. */
@@ -65,7 +78,7 @@ export const dashboardFixture: DashboardSummary = {
   learning: {
     wordsLearned: 86,
     gamesPlayed: 42,
-    xp: 1240,
+    xp: 240, // useraccount.xp is the XP inside the current level, so it equals xpIntoLevel
     level: 3,
     xpIntoLevel: 240,
     xpPerLevel: 1500, // level × 500 (api.md)
@@ -89,10 +102,10 @@ export const dashboardFixture: DashboardSummary = {
   milestones: {
     recent: [
       { badgeId: 3, name: 'Game Enthusiast', icon: '🕹️', tier: 'silver', earnedAt: isoFromNow(-2 * DAY_MS, now) },
-      { badgeId: 31, name: 'Social Butterfly', icon: '🦋', tier: 'bronze', earnedAt: isoFromNow(-9 * DAY_MS, now) },
+      { badgeId: 19, name: 'Social Butterfly', icon: '🦋', tier: 'bronze', earnedAt: isoFromNow(-9 * DAY_MS, now) },
     ],
     next: [
-      { badgeId: 13, name: 'Vocab Builder', icon: '📚', tier: 'silver', progress: 8, goal: 10 },
+      { badgeId: 7, name: 'Vocab Builder', icon: '📚', tier: 'silver', progress: 8, goal: 10 },
       { badgeId: 4, name: 'Game Master', icon: '🏆', tier: 'gold', progress: 42, goal: 100 },
     ],
   },
@@ -101,8 +114,8 @@ export const dashboardFixture: DashboardSummary = {
       {
         id: 501,
         partner: minji,
-        startsAt: meetingSoonStart.toISOString(),
-        endsAt: new Date(meetingSoonStart.getTime() + HOUR_MS).toISOString(),
+        startsAt: toLocalIso(meetingSoonStart),
+        endsAt: toLocalIso(new Date(meetingSoonStart.getTime() + HOUR_MS)),
         topic: 'Ordering food at a café',
       },
       {
@@ -130,7 +143,7 @@ export const dashboardFixture: DashboardSummary = {
     { key: 'meeting:501', priority: 1, reasonKey: 'meetingSoon', params: { name: 'Minji', hours: meetingSoonHours }, action: { route: '/schedule' } },
     { key: 'say-hi:32', priority: 3, reasonKey: 'sayHi', params: { name: 'Jaehyun' }, action: { route: '/chat/32' } },
     {
-      key: 'badge:13',
+      key: 'badge:7',
       priority: 6,
       reasonKey: 'badgeClose',
       params: { badge: 'Vocab Builder', remaining: 2, criteriaType: 'term_matching_played' },
