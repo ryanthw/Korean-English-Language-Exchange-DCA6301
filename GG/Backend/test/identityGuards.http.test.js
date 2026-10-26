@@ -5,6 +5,7 @@
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import session from 'express-session';
 
 const SECRET = 'test-only-session-secret';
@@ -253,6 +254,25 @@ describe('logged in as A, guarded field missing → rejected', () => {
     test(`${method} ${path} ${body instanceof FormData ? '(multipart, no userId)' : JSON.stringify(body)}`, async () => {
       const res = await callApi(method, path, { cookie, body });
       assert.equal(res.status, expected);
+    });
+  }
+});
+
+// multer stores the file before the guard runs; a rejected upload must not leave it on disk.
+describe('logged in as A, upload as B → 403 and no file left', () => {
+  const uploadsDir = new URL('../src/uploads/', import.meta.url);
+  const listUploads = () => (fs.existsSync(uploadsDir) ? fs.readdirSync(uploadsDir).sort() : []);
+  let cookie;
+  before(async () => {
+    cookie = await seedSession(A);
+  });
+
+  for (const route of ['profile', 'team', 'postcard']) {
+    test(`POST /api/upload/${route}`, async () => {
+      const filesBefore = listUploads();
+      const res = await callApi('POST', `/api/upload/${route}`, { cookie, body: form({ userId: B }, { image: true }) });
+      assert.equal(res.status, 403);
+      assert.deepEqual(listUploads(), filesBefore);
     });
   }
 });

@@ -68,9 +68,21 @@ const deleteOldImage = (imagePath) => {
   }
 };
 
+// Identity guard for multipart routes: multer has already stored the file, and when self()
+// answers 403 the handler's cleanup never runs, so remove the file here. self() is synchronous.
+const selfAfterUpload = (location) => {
+  const guard = self(location);
+  return (req, res, next) => {
+    let passed = false;
+    guard(req, res, () => { passed = true; });
+    if (passed) return next();
+    if (req.file) fs.rmSync(req.file.path, { force: true });
+  };
+};
+
 // ── POST /api/upload/profile
 // Multipart form: field name = 'image', also needs userId in body
-router.post('/profile', upload.single('image'), self('body.userId'), async (req, res) => {
+router.post('/profile', upload.single('image'), selfAfterUpload('body.userId'), async (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({ error: 'No image file provided.' });
@@ -125,7 +137,7 @@ router.delete('/profile', self('body.userId'), async (req, res) => {
 // ── POST /api/upload/team
 // Multipart form: field name = 'image', also needs userId in body
 // Only the team owner can upload
-router.post('/team', upload.single('image'), self('body.userId'), async (req, res) => {
+router.post('/team', upload.single('image'), selfAfterUpload('body.userId'), async (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({ error: 'No image file provided.' });
@@ -192,7 +204,7 @@ router.delete('/team', self('body.userId'), async (req, res) => {
 // Multipart form: field name = 'image', body 'userId'
 // Stores the file and returns its URL — the path is saved later when the postcard is sent.
 // Max 4 images per postcard enforced at the controller level, not here.
-router.post('/postcard', upload.single('image'), self('body.userId'), async (req, res) => {
+router.post('/postcard', upload.single('image'), selfAfterUpload('body.userId'), async (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({ error: 'No image file provided.' });
