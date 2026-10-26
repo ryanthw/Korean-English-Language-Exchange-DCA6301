@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Label } from '../ui/label';
 import { Switch } from '../ui/switch';
 import { cn } from '../ui/utils';
+import { LearningStatsCard } from './LearningStatsCard';
 import type { DashboardSummary } from './types';
 
 // Home Dashboard layout (features/home-dashboard.md → Frontend structure, task 006).
@@ -75,8 +76,8 @@ export function HomeDashboard() {
         <WidgetPlaceholder title={t('Your profile', '내 프로필')} data={summary?.profile} className="md:col-span-2 lg:col-span-1" />
         {/* StreakCard (D6KELE-11): data, loading */}
         <WidgetPlaceholder title={t('Streak', '연속 학습')} data={summary?.streak} />
-        {/* LearningStatsCard (D6KELE-13): data, loading */}
-        <WidgetPlaceholder title={t('Learning stats', '학습 통계')} data={summary?.learning} />
+        {/* D6KELE-13 */}
+        <LearningStatsCard data={summary?.learning} />
 
         {/* TrendsChart (D6KELE-45): data, loading, range, onRangeChange */}
         <WidgetPlaceholder title={t('Trends', '학습 추이')} data={summary?.trends} className={FULL_ROW} />
