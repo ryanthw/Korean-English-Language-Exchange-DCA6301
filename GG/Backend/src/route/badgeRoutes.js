@@ -1,5 +1,5 @@
 import express from 'express';
-import { devOnly } from '../middleware/auth.js';
+import { devOnly, self } from '../middleware/auth.js';
 import {
   syncBadgeDefinitions,
   checkAndAwardBadges,
@@ -40,7 +40,7 @@ router.get('/user/:userId/all', async (req, res) => {
   }
 });
 
-router.post('/user/:userId/check', async (req, res) => {
+router.post('/user/:userId/check', self('params.userId'), async (req, res) => {
   try {
     const newBadges = await checkAndAwardBadges(req.params.userId);
     return res.status(200).json({ newBadges });

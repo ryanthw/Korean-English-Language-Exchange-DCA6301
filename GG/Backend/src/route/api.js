@@ -28,7 +28,7 @@ import { submitFeedback } from '../controller/feedbackController.js';
 import postcardController from '../controller/postcardController.js';
 import callInviteRoutes from './callInviteRoutes.js';
 import dashboardRoutes from './dashboardRoutes.js';
-import { devOnly, self } from '../middleware/auth.js';
+import { devOnly, self, selfAny } from '../middleware/auth.js';
 
 // ES module equivalent of __dirname
 const __filename = fileURLToPath(import.meta.url);
@@ -48,7 +48,8 @@ const storage = multer.diskStorage({
   },
   filename: (req, file, cb) => {
     const timestamp = Date.now();
-    const userId = req.body.userId || 'unknown';
+    // The session user, not a client-supplied id (task 001b).
+    const userId = req.user?.id || 'unknown';
     const uniqueName = `recording-${userId}-${timestamp}.webm`;
     cb(null, uniqueName);
   }
@@ -82,7 +83,7 @@ const memoryUpload = multer({
 });
 
 const initAPIRoute = (app) => { 
-    router.get("/meetings/:userId", getMeetingsForUser);
+    router.get("/meetings/:userId", self('params.userId'), getMeetingsForUser);
     /** Same behavior as POST /Register (web.js); use this path when the host only proxies /api (e.g. Plesk). */
     router.post('/feedback', submitFeedback);
     router.post('/register', userController.handleRegister);
@@ -90,8 +91,7 @@ const initAPIRoute = (app) => {
     router.post('/create-profile', self('body.id'), userController.handleProfileCreation);
     router.put('/update-profile', self('body.id'), userController.handleProfileUpdate);
     router.delete('/delete-user/:id', self('params.id'), APIController.deleteUser);
-    router.get('/user-names', APIController.getUserNames);
-    router.get('/discover-users', APIController.getDiscoverUsers);
+    router.get('/discover-users', self('query.requesterId'), APIController.getDiscoverUsers);
     router.get('/user-preferences', APIController.getUserPreferences);
     router.post('/addFriend', APIController.addFriend);
     router.get('/getUserProfile/:userId', APIController.getUserProfile);
@@ -100,38 +100,38 @@ const initAPIRoute = (app) => {
     //router.post('/update-proficiency', APIController.updateProficiency);
     router.post('/add-comment', APIController.addComment);
     router.get('/getUserProficiencyAndRating/:userId', APIController.getUserProficiencyAndRating);
-    router.post('/addToFriendsList', APIController.addToFriendsList);
-    router.get('/getFriendsList', APIController.getFriendsList);
+    router.post('/addToFriendsList', self('body.userId'), APIController.addToFriendsList);
+    router.get('/getFriendsList', self('query.id'), APIController.getFriendsList);
 
-    router.post('/addTrueFriend', APIController.addTrueFriend);
-    router.delete('/removeTrueFriend', APIController.removeTrueFriend);
-    router.get('/friends/:userId', APIController.getTrueFriendsList);
-    router.get('/friends-leaderboard/:userId', APIController.getFriendsLeaderboard);
-    router.get('/friendRequests/:userId', APIController.getFriendRequests);
-    router.put('/friendRequests/:requestId/accept', APIController.acceptFriendRequest);
-    router.put('/friendRequests/:requestId/reject', APIController.rejectFriendRequest);
+    router.post('/addTrueFriend', self('body.userId1'), APIController.addTrueFriend);
+    router.delete('/removeTrueFriend', selfAny('body.userId1', 'body.userId2'), APIController.removeTrueFriend);
+    router.get('/friends/:userId', self('params.userId'), APIController.getTrueFriendsList);
+    router.get('/friends-leaderboard/:userId', self('params.userId'), APIController.getFriendsLeaderboard);
+    router.get('/friendRequests/:userId', self('params.userId'), APIController.getFriendRequests);
+    router.put('/friendRequests/:requestId/accept', self('body.userId'), APIController.acceptFriendRequest);
+    router.put('/friendRequests/:requestId/reject', self('body.userId'), APIController.rejectFriendRequest);
 
-    router.post('/createMeeting', APIController.createMeeting);
+    router.post('/createMeeting', self('body.user1_id'), APIController.createMeeting);
     router.post('/zoom/create-meeting', APIController.createZoomMeetingLink);
     router.post('/agora/token', APIController.createAgoraRtcToken);
-    router.delete('/deleteMeeting', APIController.deleteMeeting);
-    router.put('/moveMeeting', APIController.moveMeeting);
+    router.delete('/deleteMeeting', selfAny('body.user1_id', 'body.user2_id'), APIController.deleteMeeting);
+    router.put('/moveMeeting', self('body.userId'), APIController.moveMeeting);
 
     router.get('/interests', interestController.listInterests);
     router.post('/interests', devOnly, interestController.createInterest);
 
     router.get('/users/:userId/interests', userInterestController.getUserInterests);
-    router.post('/users/:userId/interests', userInterestController.addUserInterest);
-    router.delete('/users/:userId/interests/:interestId', userInterestController.removeUserInterest);
-    router.put('/users/:userId/interests', userInterestController.replaceUserInterests);
+    router.post('/users/:userId/interests', self('params.userId'), userInterestController.addUserInterest);
+    router.delete('/users/:userId/interests/:interestId', self('params.userId'), userInterestController.removeUserInterest);
+    router.put('/users/:userId/interests', self('params.userId'), userInterestController.replaceUserInterests);
 
     router.get('/users/:userId/availability', availabilityController.getAvailability);
-    router.post('/users/:userId/availability', availabilityController.addAvailability);
-    router.delete('/users/:userId/availability/:id', availabilityController.removeAvailability);
-    router.put('/users/:userId/availability', availabilityController.replaceAvailability);
+    router.post('/users/:userId/availability', self('params.userId'), availabilityController.addAvailability);
+    router.delete('/users/:userId/availability/:id', self('params.userId'), availabilityController.removeAvailability);
+    router.put('/users/:userId/availability', self('params.userId'), availabilityController.replaceAvailability);
     
     router.post('/generateTranscript', transcriptController.generateTranscript);
-    router.get('/getTranscripts/:userId', transcriptController.getTranscripts);
+    router.get('/getTranscripts/:userId', self('params.userId'), transcriptController.getTranscripts);
   
     router.put('/chats/:chatId/privacy', self('body.userId'), chatController.updatePrivacy);
     router.put('/createChat/:senderId/:receiverId', self('params.senderId'), chatController.createChat);
@@ -146,16 +146,16 @@ const initAPIRoute = (app) => {
     router.get('/messages/:chatId', messageController.findMessages);
 
     // Postcards
-    router.post('/postcards', postcardController.sendPostcard);
-    router.get('/postcards/received/:userId', postcardController.getReceived);
-    router.get('/postcards/sent/:userId', postcardController.getSent);
-    router.put('/postcards/:postcardId/read', postcardController.markRead);
-    router.delete('/postcards/:postcardId', postcardController.deletePostcard);
-    router.get('/postcards/limit/:senderId/:receiverId', postcardController.getLimitStatus);
-    router.get('/postcards/recent-media/:userId', postcardController.getRecentMedia);
+    router.post('/postcards', self('body.senderId'), postcardController.sendPostcard);
+    router.get('/postcards/received/:userId', self('params.userId'), postcardController.getReceived);
+    router.get('/postcards/sent/:userId', self('params.userId'), postcardController.getSent);
+    router.put('/postcards/:postcardId/read', self('body.userId'), postcardController.markRead);
+    router.delete('/postcards/:postcardId', self('body.userId'), postcardController.deletePostcard);
+    router.get('/postcards/limit/:senderId/:receiverId', self('params.senderId'), postcardController.getLimitStatus);
+    router.get('/postcards/recent-media/:userId', self('params.userId'), postcardController.getRecentMedia);
 
-    /** Dashboard summary — mirrors POST /Dashboard body `{ id }` from web.js */
-    router.get('/dashboard/:userId', async (req, res) => {
+    /** Dashboard summary (v5; replaces the removed legacy POST /Dashboard). */
+    router.get('/dashboard/:userId', self('params.userId'), async (req, res) => {
       try {
         const id = Number(req.params.userId);
         if (!Number.isFinite(id) || id <= 0) {
@@ -202,12 +202,12 @@ const initAPIRoute = (app) => {
 
     // AI routes (chat, history, parse — unified under /ai-assistant)
     router.post('/translate', translate);
-    router.post('/ai-assistant/chat', memoryUpload.single('audioFile'), aiAssistantController.chatWithAssistant);
-    router.post('/ai-assistant/save', aiAssistantController.saveConversation);
-    router.post('/ai-assistant/load', aiAssistantController.loadConversationFromDB);
-    router.post('/ai-assistant/clear', aiAssistantController.clearConversation);
-    router.get('/ai-assistant/conversation/:userId', aiAssistantController.getConversation);
-    router.get('/ai-assistant/history/:userId', aiAssistantController.getAllAIChats);
+    router.post('/ai-assistant/chat', memoryUpload.single('audioFile'), self('body.userId'), aiAssistantController.chatWithAssistant);
+    router.post('/ai-assistant/save', self('body.userId'), aiAssistantController.saveConversation);
+    router.post('/ai-assistant/load', self('body.userId'), aiAssistantController.loadConversationFromDB);
+    router.post('/ai-assistant/clear', self('body.userId'), aiAssistantController.clearConversation);
+    router.get('/ai-assistant/conversation/:userId', self('params.userId'), aiAssistantController.getConversation);
+    router.get('/ai-assistant/history/:userId', self('params.userId'), aiAssistantController.getAllAIChats);
 
     // Recording route - ADD THIS
     router.post('/upload-recording', upload.single('audio'), recordingController.uploadRecording);
