@@ -47,9 +47,11 @@ const callApi = (method, path, { cookie, body } = {}) => {
 };
 
 /** Multipart body; the guard must read these fields after multer has parsed them. */
-const form = (fields) => {
+const form = (fields, { image = false } = {}) => {
   const fd = new FormData();
   for (const [key, value] of Object.entries(fields)) fd.append(key, String(value));
+  // multer's fileFilter only checks the extension, so a few bytes named .png are stored.
+  if (image) fd.append('image', new Blob([Uint8Array.of(0x89, 0x50, 0x4e, 0x47)], { type: 'image/png' }), 'guard-test.png');
   return fd;
 };
 
@@ -220,6 +222,36 @@ describe('logged in as A, acting as B → 403', () => {
           assert.equal((await res.json()).code, 'FORBIDDEN');
         });
       }
+    });
+  }
+});
+
+// self()/selfAny() skip a field that isn't in the request, so these leave the guarded field out
+// (or put B only in the other field) and check the request still fails without changing anything.
+// [method, path, body, expected status]; all are answered before any DB access.
+const guardedFieldMissing = [
+  ['PUT', `/api/v1/friendRequests/${NO_ROW}/accept`, {}, 400],
+  ['POST', `/api/teams/invites/${NO_ROW}/accept`, {}, 400],
+  ['DELETE', '/api/v1/removeTrueFriend', {}, 400],
+  ['DELETE', '/api/v1/removeTrueFriend', { userId1: B }, 403],
+  ['DELETE', '/api/v1/removeTrueFriend', { userId2: B }, 403],
+  ['DELETE', '/api/v1/deleteMeeting', { day_of_week: 'Monday', start_time: '10:00' }, 400],
+  ['DELETE', '/api/v1/deleteMeeting', { user2_id: B, day_of_week: 'Monday', start_time: '10:00' }, 403],
+  ['POST', '/api/upload/profile', form({}, { image: true }), 400],
+  ['POST', '/api/upload/team', form({}, { image: true }), 400],
+  ['POST', '/api/upload/postcard', form({}, { image: true }), 400],
+];
+
+describe('logged in as A, guarded field missing → rejected', () => {
+  let cookie;
+  before(async () => {
+    cookie = await seedSession(A);
+  });
+
+  for (const [method, path, body, expected] of guardedFieldMissing) {
+    test(`${method} ${path} ${body instanceof FormData ? '(multipart, no userId)' : JSON.stringify(body)}`, async () => {
+      const res = await callApi(method, path, { cookie, body });
+      assert.equal(res.status, expected);
     });
   }
 });
