@@ -20,7 +20,7 @@ Source: DDD "Data Exchange" (Table 8, API conventions, the Tutor and Dashboard e
 | Prefix | Defined in | Contents |
 |---|---|---|
 | `/api/login`, `/api/logout`, `/api/getUser/:userId`, `/api/getProfile/:userId`, `/api/findMatch/...` + legacy non-`/api` routes (`/Register`, `/Chat`, …) | `src/route/web.js` | Auth and legacy routes |
-| `/api/v1/*` | `src/route/api.js` | Most features: users, profile, friends, discover, meetings, chats/messages, postcards, AI assistant, translate, agora token, dashboard |
+| `/api/v1/*` | `src/route/api.js` | Most features: users, profile, friends, discover, meetings, chats/messages, postcards, AI assistant, translate, agora token |
 | `/api/games`, `/api/teams`, `/api/quests`, `/api/badges`, `/api/challenges`, `/api/upload` | `src/route/*Routes.js` | Feature routers |
 | `/api/health`, `/api/db-health` | `server.js` | Ops checks (public) |
 
@@ -94,7 +94,7 @@ Other dashboard endpoints:
 
 Any other user who appears in the response (partner suggestions, most active partner, online friend) is shown with **only** `id, firstName, photo` (plus `nativeLanguage, targetLanguage, score, reasons` for match suggestions). Never email, age, or other private fields.
 
-The existing `GET /api/v1/dashboard/:userId` (v5) stays until the new Home page replaces `DashboardHome.tsx`. Then delete it.
+The v5 `GET /api/v1/dashboard/:userId` was removed in task 009 (D6KELE-19): nothing in the frontend called it, and it returned any user's email without an identity check. `GET /api/dashboard/summary` replaces it. The legacy `POST /Dashboard` (web.js) is unchanged.
 
 ## AI rate limiting
 

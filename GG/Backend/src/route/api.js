@@ -9,7 +9,6 @@ import availabilityController from "../controller/availabilityController.js";
 import transcriptController from "../controller/transcriptController.js";
 import chatController from "../controller/chatController.js";
 import messageController from "../controller/messageController.js";
-import dashboardService from "../Service/dashboardService.js";
 import * as assistantController from "../controller/assistantController.js";
 import * as aiAssistantController from "../controller/aiAssistantController.js";
 import { translate } from "../controller/translateController.js";
@@ -154,27 +153,6 @@ const initAPIRoute = (app) => {
     router.get('/postcards/limit/:senderId/:receiverId', postcardController.getLimitStatus);
     router.get('/postcards/recent-media/:userId', postcardController.getRecentMedia);
 
-    /** Dashboard summary — mirrors POST /Dashboard body `{ id }` from web.js */
-    router.get('/dashboard/:userId', async (req, res) => {
-      try {
-        const id = Number(req.params.userId);
-        if (!Number.isFinite(id) || id <= 0) {
-          return res.status(400).json({ errorCode: 1, message: 'Invalid user id' });
-        }
-        const userData = await dashboardService.handleUserDashBoard(id);
-        return res.status(200).json({
-          errorCode: userData.errCode,
-          message: userData.errMessage,
-          user: userData.user ? userData.user : {},
-        });
-      } catch (e) {
-        return res.status(500).json({
-          errorCode: 1,
-          message: e?.message || 'Server error',
-        });
-      }
-    });
-
     /** Quick map of API surfaces for deployment checks (home / ops). */
     router.get('/meta', (_req, res) => {
       res.json({
@@ -184,7 +162,7 @@ const initAPIRoute = (app) => {
           health: '/api/health',
           dbHealth: '/api/db-health',
           discoverUsers: 'GET /api/v1/discover-users?requesterId=',
-          dashboard: 'GET /api/v1/dashboard/:userId',
+          dashboard: 'GET /api/dashboard/summary?range=7d|30d|all',
           chats: 'GET /api/v1/chats/:userId',
           conversation: 'GET /api/v1/conversation/:senderId/:receiverId',
           messages: 'GET /api/v1/messages/:chatId',

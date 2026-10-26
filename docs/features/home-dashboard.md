@@ -240,6 +240,8 @@ Every function takes the user id from the controller (`req.user.id`), never from
 }
 ```
 
+`recommendations: []` above is the fallback when the section fails. A brand-new user still gets the rule cards that apply to them: `find-partner` (no friends), `play-today` (no game today) and a quest card while an active individual quest exists (task 009, D2).
+
 ### Definitions the tickets share
 
 - **Meeting times.** `MeetingModel` stores a weekly slot (`day_of_week`, `start_time`, `end_time`), not a date. `startsAt` is the **next occurrence** of that slot at or after now, read as wall-clock time in the viewer's `UserProfile.default_time_zone` (UTC if unset), with that zone's offset. This matches what the Schedule page shows (it uses the browser's local time). Known v5 limitation, out of scope this sprint: partners in different time zones see the same wall-clock time.
