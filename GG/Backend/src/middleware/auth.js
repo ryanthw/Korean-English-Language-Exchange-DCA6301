@@ -64,7 +64,9 @@ export function self(...locations) {
 /**
  * Route guard for two-party requests where the caller may be either side (e.g. a meeting's
  * user1_id or user2_id): at least one present location must equal the session user, otherwise 403.
- * If none are present the request is left to the handler, as with self().
+ * If none are present the request is left to the handler, as with self(). That is only safe on
+ * routes whose handler rejects a request missing those fields (deleteMeeting and removeTrueFriend
+ * answer 400); check that before using selfAny on another route.
  */
 export function selfAny(...locations) {
   return (req, res, next) => {

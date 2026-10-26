@@ -854,6 +854,9 @@ let removeTrueFriend = async (req, res) => {
     const didDelete = isPostgres ? result.length > 0 : result.affectedRows > 0;
     if (didDelete) {
       const { a, b } = sortedPair(userId1, userId2);
+      // selfAny lets the caller be either id; record the session user as the one who removed.
+      const actorId = req.user.id;
+      const otherId = actorId === userId1 ? userId2 : userId1;
       await pool.execute(
         isPostgres
           ? `
@@ -882,7 +885,7 @@ let removeTrueFriend = async (req, res) => {
             blockedUntil = DATE_ADD(NOW(), INTERVAL ${READD_COOLDOWN_HOURS} HOUR),
             updatedAt = NOW()
           `,
-        [userId1, userId2, a, b, userId1]
+        [actorId, otherId, a, b, actorId]
       );
 
       res.status(200).json({

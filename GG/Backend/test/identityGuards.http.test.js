@@ -186,6 +186,7 @@ const actingAsB = {
 // Postcard and call-invite routes are left out: PostcardModel and VideoCallInvite have no migration
 // yet (docs/development.md, known gaps), so on a migrated DB they 500 after the guard passes.
 // Their guards are still covered by actingAsB above.
+// TODO: add the postcard and call-invite cases back once PostcardModel and VideoCallInvite have migrations.
 const actingAsSelf = [
   ['PUT', `/api/v1/friendRequests/${NO_ROW}/accept`, { userId: A }],
   ['PUT', `/api/challenges/${NO_ROW}/decline`, { userId: A }],
@@ -296,4 +297,38 @@ describe('logged in as A, acting as A is not blocked', { skip: hasDb ? false : '
       assert.ok(res.status < 500, `${res.status} ${JSON.stringify(json)}`);
     });
   }
+});
+
+describe('removeTrueFriend records the session user', { skip: hasDb ? false : 'DB_HOST not set; runs in CI' }, () => {
+  // FriendsModel references UserProfile, so use two existing profiles with no friendship or request
+  // rows between them; the test only deletes rows for that pair, which it created.
+  let pair;
+  const clear = async () => {
+    if (!pair) return;
+    await pool.execute('DELETE FROM FriendsModel WHERE user1_ID = ? AND user2_ID = ?', pair);
+    await pool.execute('DELETE FROM FriendRequest WHERE pairUser1Id = ? AND pairUser2Id = ?', pair);
+  };
+  before(async () => {
+    const [rows] = await pool.execute(`
+      SELECT p1.id AS a, p2.id AS b FROM UserProfile p1 JOIN UserProfile p2 ON p1.id < p2.id
+      WHERE NOT EXISTS (SELECT 1 FROM FriendsModel f WHERE f.user1_ID = p1.id AND f.user2_ID = p2.id)
+        AND NOT EXISTS (SELECT 1 FROM FriendRequest r WHERE r.pairUser1Id = p1.id AND r.pairUser2Id = p2.id)
+      LIMIT 1`);
+    if (rows.length) pair = [rows[0].a, rows[0].b];
+  });
+  after(clear);
+
+  test('the caller sends the partner as userId1: the row says the caller removed it', async (t) => {
+    if (!pair) return t.skip('no two profiles without a friendship row');
+    const [caller, partner] = pair;
+    await pool.execute('INSERT INTO FriendsModel (user1_ID, user2_ID) VALUES (?, ?)', pair);
+    const cookie = await seedSession(caller);
+    const res = await callApi('DELETE', '/api/v1/removeTrueFriend', { cookie, body: { userId1: partner, userId2: caller } });
+    assert.equal(res.status, 200);
+    const [rows] = await pool.execute(
+      'SELECT requesterId, recipientId, lastActionBy FROM FriendRequest WHERE pairUser1Id = ? AND pairUser2Id = ?',
+      pair,
+    );
+    assert.deepEqual({ ...rows[0] }, { requesterId: caller, recipientId: partner, lastActionBy: caller });
+  });
 });
