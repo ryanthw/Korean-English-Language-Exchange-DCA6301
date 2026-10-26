@@ -55,11 +55,13 @@ export function LearningStatsCard({ data, loading }: LearningStatsCardProps) {
       />
     );
   } else {
+    // `!= null` also covers a field left out by the API mapping, which would otherwise render "NaN / 100".
     const score = data.avgPronunciationScore;
+    const hasScore = score != null && Number.isFinite(score);
     body = (
       <div className="space-y-4">
         <LevelProgressBar level={data.level} xpIntoLevel={data.xpIntoLevel} xpPerLevel={data.xpPerLevel} />
-        <div className="grid grid-cols-3 gap-2">
+        <dl className="grid grid-cols-3 gap-2">
           <StatTile icon={BookOpen} label={t('Words learned', '배운 단어')}>
             {formatNumber(data.wordsLearned, language)}
           </StatTile>
@@ -69,18 +71,18 @@ export function LearningStatsCard({ data, loading }: LearningStatsCardProps) {
           <StatTile
             icon={Mic}
             label={t('Avg. pronunciation', '평균 발음 점수')}
-            note={score === null ? t('No drills yet', '아직 기록 없음') : undefined}
+            note={hasScore ? undefined : t('No drills yet', '아직 기록 없음')}
           >
-            {score === null ? (
-              '—'
-            ) : (
+            {hasScore ? (
               <>
                 {Math.round(score)}
                 <span className="text-xs font-normal text-muted-foreground"> / 100</span>
               </>
+            ) : (
+              '—'
             )}
           </StatTile>
-        </div>
+        </dl>
       </div>
     );
   }
@@ -102,13 +104,15 @@ interface StatTileProps {
   children: ReactNode;
 }
 
+// The label comes first in the DOM so screen readers pair it with its value;
+// `order-*` keeps the value visually above the label.
 function StatTile({ icon: Icon, label, note, children }: StatTileProps) {
   return (
     <div className="flex min-h-[88px] min-w-0 flex-col gap-1 rounded-lg bg-muted p-2.5">
-      <Icon className="h-4 w-4 text-muted-foreground" aria-hidden />
-      <span className="text-lg font-semibold leading-tight text-foreground">{children}</span>
-      <span className="text-xs leading-tight text-muted-foreground break-keep">{label}</span>
-      {note ? <span className="text-[11px] leading-tight text-muted-foreground break-keep">{note}</span> : null}
+      <Icon className="order-1 h-4 w-4 text-muted-foreground" aria-hidden />
+      <dt className="order-3 text-xs leading-tight text-muted-foreground break-keep">{label}</dt>
+      <dd className="order-2 text-lg font-semibold leading-tight text-foreground">{children}</dd>
+      {note ? <dd className="order-4 text-[11px] leading-tight text-muted-foreground break-keep">{note}</dd> : null}
     </div>
   );
 }

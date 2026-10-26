@@ -15,7 +15,7 @@ export function DashboardEmptyState({ icon: Icon, message, actionLabel, actionTo
   return (
     <div className="flex flex-col items-center gap-3 py-4 text-center">
       <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
-        <Icon className="h-5 w-5" />
+        <Icon className="h-5 w-5" aria-hidden />
       </span>
       <p className="text-sm text-muted-foreground">{message}</p>
       <Button asChild size="sm">
