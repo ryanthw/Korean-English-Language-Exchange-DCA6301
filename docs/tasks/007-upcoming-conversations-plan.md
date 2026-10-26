@@ -150,7 +150,7 @@ Decisions from the earlier drafts (extra `inProgress`/`joinUrl` fields, no pendi
 
 | | |
 |---|---|
-| Owner decision on Q1 (and who was told) | A: keep the contract as written. No other ticket is affected |
+| Owner decision on Q1 (and who was told) | A: keep the contract as written. **D6KELE-14 (Up next UI) is affected:** while a call is in progress the meeting has started, so the list shows next week's date for it. The UI must not assume in-progress meetings appear (no "Now" state from this data). The D6KELE-14 owner needs to be told (PR #10 review; tick when done: ☐) |
 | Reviewed by / date | Brock Stoller (ticket owner), 2026-10-25 |
 | Approved to implement? | ☒ Yes ☐ Yes with changes ☐ No |
 
@@ -158,7 +158,8 @@ Decisions from the earlier drafts (extra `inProgress`/`joinUrl` fields, no pendi
 
 - Steps 1–3 are done; step 4 is skipped because D6KELE-19 hasn't merged. When it does, `getSummary` replaces its `upcoming` stub with `getUpcoming(userId, { at })`.
 - `emptyUpcoming()` is exported as a function, so callers never share one mutable empty object.
-- Unparseable meeting rows are skipped **without logging** (the shaper stays pure). If the team wants them logged, add it in `getUpcoming`.
+- Unparseable meeting rows are skipped by the shaper (it stays pure); `getUpcoming` logs a `console.warn` with the meeting id for each (added after PR #10 review).
+- PR #10 review: dropped the 7-day elapsed-time filter in `shapeMeetings` (it hid a just-started meeting in the week the clocks go back; `nextOccurrence` already limits to 7 local days; test added); `parseDay` matches the first 3 letters like Schedule; comment reworded.
 - `MeetingModel`'s foreign keys point at `UserProfile`, not `useraccount`, so every meeting participant has a profile row. The DB test tests the UTC fallback with an invalid zone (`Not/AZone`). The unit test covers a missing profile.
 - The query count is checked against real SQL in the DB test: 10 with data, 9 for a user with no meetings or pending senders.
 - Checks: `npm run verify` 206/206 with `DB_HOST=127.0.0.1` and 171/171 without (the DB suites skip themselves); `npm run lint` at the baseline, 6 errors / 67 warnings. Tests run on Node 26 and Node 22. Manual check against the dev DB for `test@test.com` (§5): both meetings land on the right day in UTC (empty zone), 17 ms, no emails.

@@ -26,6 +26,7 @@ describe('parsing', () => {
     assert.equal(parseDay(' Thursday '), 4);
     assert.equal(parseDay('thu'), 4);
     assert.equal(parseDay('Sunday'), 0);
+    assert.equal(parseDay('Mon.'), 1); // Schedule matches on the first 3 letters
   });
 
   test('junk day names are rejected', () => {

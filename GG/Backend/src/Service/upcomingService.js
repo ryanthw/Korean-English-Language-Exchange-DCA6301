@@ -3,11 +3,10 @@
 // with the session user's id. The shaping helpers are pure and exported for tests.
 import db from '../models/index.js';
 import { normalizeTimeZone } from './localDate.js';
-import { nextOccurrence, formatInZone } from './meetingSchedule.js';
+import { nextOccurrence, formatInZone, parseSlot } from './meetingSchedule.js';
 
 export const MEETING_LIMIT = 5;
 export const PENDING_ITEM_LIMIT = 10;
-const MEETING_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 // v5 marks stale challenges `expired` and stale rings `missed` only when their own routes
 // run, so rows past these ages can still say pending/ringing. Same values as v5:
@@ -30,7 +29,9 @@ const cleanText = (value) => (typeof value === 'string' && value.trim() !== '' ?
 
 /**
  * `upcoming.meetings`: each slot's next start at or after `at`, in the viewer's zone,
- * soonest first, at most MEETING_LIMIT. Rows with an unparseable slot or a missing
+ * soonest first, at most MEETING_LIMIT. nextOccurrence looks at most 7 local days ahead, so
+ * there is no elapsed-time window (it would drop a meeting in the week the clocks go back,
+ * when next week's slot is 7 days + 1 h away). Rows with an unparseable slot or a missing
  * partner account are skipped.
  *
  * @param meetings   MeetingModel rows ({ id, user1_id, user2_id, day_of_week, start_time, end_time, topic? })
@@ -49,7 +50,7 @@ export function shapeMeetings({ viewerId, timeZone, meetings, usersById }, at = 
       now,
       zone
     );
-    if (!occurrence || occurrence.start - now > MEETING_WINDOW_MS) continue;
+    if (!occurrence) continue;
     upcoming.push({ row, partner, occurrence });
   }
   upcoming.sort((a, b) => a.occurrence.start - b.occurrence.start || Number(a.row.id) - Number(b.row.id));
@@ -211,6 +212,11 @@ export async function fetchUpcomingRows(userId, at = new Date()) {
 export async function getUpcoming(userId, { at = new Date() } = {}) {
   const rows = await fetchUpcomingRows(userId, at);
   const usersById = toUsersById(rows.users);
+  for (const row of rows.meetings) {
+    if (!parseSlot({ dayOfWeek: row.day_of_week, startTime: row.start_time, endTime: row.end_time })) {
+      console.warn(`[upcoming] skipping meeting ${row.id}: unparseable slot (${row.day_of_week} ${row.start_time}-${row.end_time})`);
+    }
+  }
   return {
     meetings: shapeMeetings({ viewerId: userId, timeZone: rows.timeZone, meetings: rows.meetings, usersById }, at),
     pending: shapePending({ timeZone: rows.timeZone, ...rows.pending, usersById }),

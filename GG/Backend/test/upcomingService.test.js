@@ -56,6 +56,20 @@ describe('shapeMeetings', () => {
     assert.ok(!JSON.stringify(result).includes('email'));
   });
 
+  test('DST: a meeting that has just started shows next week even when the clocks go back in between', () => {
+    // Monday 2026-10-26, 19:30 in New York. DST ends Sunday 11-01, so next Monday 19:00 (EST)
+    // is 7 days + 30 min away in real time, which an elapsed-time filter would have dropped.
+    const monday = [meeting(40, ME, 31, 'Monday', '19:00:00', '20:00:00')];
+    const result = shapeMeetings({ viewerId: ME, timeZone: NY, meetings: monday, usersById: users(minji) },
+      new Date('2026-10-26T23:30:00Z'));
+    assert.equal(result.length, 1);
+    assert.equal(result[0].startsAt, '2026-11-02T19:00:00-05:00');
+    // A week earlier (no clock change in between) it was there too.
+    const before = shapeMeetings({ viewerId: ME, timeZone: NY, meetings: monday, usersById: users(minji) },
+      new Date('2026-10-19T23:30:00Z'));
+    assert.equal(before[0].startsAt, '2026-10-26T19:00:00-04:00');
+  });
+
   test(`soonest first, at most ${MEETING_LIMIT}`, () => {
     const days = ['Tuesday', 'Monday', 'Sunday', 'Saturday', 'Friday', 'Thursday', 'Wednesday'];
     const meetings = days.map((day, i) => meeting(20 + i, ME, 31, day, '18:00', '19:00'));

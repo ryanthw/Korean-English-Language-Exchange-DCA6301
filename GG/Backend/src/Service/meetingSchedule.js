@@ -1,7 +1,8 @@
 // Next occurrence of a weekly MeetingModel slot (task 007, D6KELE-23; home-dashboard.md →
 // Integration contract → "Meeting times"). A slot is a day name plus wall-clock start/end
-// times with no date or zone. It is read in the viewer's IANA zone, so the result matches
-// what the Schedule page shows. Pure functions, no DB.
+// times with no date or zone. It is read in the viewer's IANA zone, so the wall-clock time is
+// the same one the Schedule page shows. (Unlike Schedule, which shows today's slot all day,
+// a meeting that has started gives next week's occurrence.) Pure functions, no DB.
 import { normalizeTimeZone, localDateFor, addDays } from './localDate.js';
 
 const DAY_NAMES = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
@@ -65,7 +66,9 @@ export function parseDay(value) {
   if (typeof value !== 'string') return null;
   const name = value.trim().toLowerCase();
   if (name.length < 3) return null;
-  const index = DAY_NAMES.findIndex((day) => day.startsWith(name));
+  // First three letters, like Schedule's normalizeMeetingDayName ('Mon.' works there too).
+  const prefix = name.slice(0, 3);
+  const index = DAY_NAMES.findIndex((day) => day.startsWith(prefix));
   return index === -1 ? null : index;
 }
 
