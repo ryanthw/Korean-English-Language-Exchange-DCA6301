@@ -37,7 +37,7 @@ export function LearningStatsCard({ data, loading }: LearningStatsCardProps) {
         </div>
         <div className="grid grid-cols-3 gap-2">
           {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-[88px]" />
+            <Skeleton key={i} className="h-[100px]" />
           ))}
         </div>
       </div>
@@ -106,9 +106,10 @@ interface StatTileProps {
 
 // The label comes first in the DOM so screen readers pair it with its value;
 // `order-*` keeps the value visually above the label.
+// min-h fits a two-line label (narrow screens, Korean); keep it equal to the skeleton tile height.
 function StatTile({ icon: Icon, label, note, children }: StatTileProps) {
   return (
-    <div className="flex min-h-[88px] min-w-0 flex-col gap-1 rounded-lg bg-muted p-2.5">
+    <div className="flex min-h-[100px] min-w-0 flex-col gap-1 rounded-lg bg-muted p-2.5">
       <Icon className="order-1 h-4 w-4 text-muted-foreground" aria-hidden />
       <dt className="order-3 text-xs leading-tight text-muted-foreground break-keep">{label}</dt>
       <dd className="order-2 text-lg font-semibold leading-tight text-foreground">{children}</dd>
