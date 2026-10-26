@@ -7,7 +7,7 @@
 | Proposed by | Claude Code (Opus 5.5), 2026-10-19. Rewritten 2026-10-25 for the Integration contract |
 | Inputs read | AGENTS.md; docs/README.md, api.md, security.md, data-model.md, development.md ("Writing tests", "Known issues"); features/home-dashboard.md (Integration contract, Team decisions 2026-10-23); tasks/001 and 003 plans; `origin/task/005-recommendations` plan (rule 1, the `bind` finding); the repository |
 | Branch | `task/007-upcoming-conversations` |
-| Status | **Approved by the ticket owner, Brock Stoller, 2026-10-25 (Q1 → A). Implementing.** |
+| Status | **Approved by the ticket owner, Brock Stoller, 2026-10-25 (Q1 → A). Steps 1–3 implemented 2026-10-25 (§9). Step 4 waits for D6KELE-19.** |
 
 **History.** Drafted as "003", then renumbered to "004". Both numbers were taken by other tickets before this plan was pushed. The first two drafts made their own decisions on fields, pending counts and the slot time zone. The team's Integration contract (D6KELE-43, 2026-10-23) replaced them, and this plan follows the contract.
 
@@ -153,3 +153,13 @@ Decisions from the earlier drafts (extra `inProgress`/`joinUrl` fields, no pendi
 | Owner decision on Q1 (and who was told) | A: keep the contract as written. No other ticket is affected |
 | Reviewed by / date | Brock Stoller (ticket owner), 2026-10-25 |
 | Approved to implement? | ☒ Yes ☐ Yes with changes ☐ No |
+
+## 9. Implementation notes (2026-10-25)
+
+- Steps 1–3 are done; step 4 is skipped because D6KELE-19 hasn't merged. When it does, `getSummary` replaces its `upcoming` stub with `getUpcoming(userId, { at })`.
+- `emptyUpcoming()` is exported as a function, so callers never share one mutable empty object.
+- Unparseable meeting rows are skipped **without logging** (the shaper stays pure). If the team wants them logged, add it in `getUpcoming`.
+- `MeetingModel`'s foreign keys point at `UserProfile`, not `useraccount`, so every meeting participant has a profile row. The DB test tests the UTC fallback with an invalid zone (`Not/AZone`). The unit test covers a missing profile.
+- The query count is checked against real SQL in the DB test: 10 with data, 9 for a user with no meetings or pending senders.
+- Checks: `npm run verify` 206/206 with `DB_HOST=127.0.0.1` and 171/171 without (the DB suites skip themselves); `npm run lint` at the baseline, 6 errors / 67 warnings. Tests run on Node 26 and Node 22. Manual check against the dev DB for `test@test.com` (§5): both meetings land on the right day in UTC (empty zone), 17 ms, no emails.
+
