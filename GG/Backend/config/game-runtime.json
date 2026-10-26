@@ -1,5 +1,14 @@
 {
   "xpPerLevel": 500,
   "challengeXpBonus": 25,
-  "challengeActiveStatuses": ["accepted", "in_progress"]
+  "challengeActiveStatuses": ["accepted", "in_progress"],
+  "dashboard": {
+    "meetingSoonHours": 24,
+    "onlineWindowMinutes": 5,
+    "badgeCloseRatio": 0.6,
+    "weakPronunciationScore": 70,
+    "weakPronunciationWindow": 5,
+    "dismissHours": 24,
+    "tutorEnabled": false
+  }
 }
