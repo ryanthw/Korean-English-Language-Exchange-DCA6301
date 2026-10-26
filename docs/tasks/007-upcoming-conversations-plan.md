@@ -7,7 +7,7 @@
 | Proposed by | Claude Code (Opus 5.5), 2026-10-19. Rewritten 2026-10-25 for the Integration contract |
 | Inputs read | AGENTS.md; docs/README.md, api.md, security.md, data-model.md, development.md ("Writing tests", "Known issues"); features/home-dashboard.md (Integration contract, Team decisions 2026-10-23); tasks/001 and 003 plans; `origin/task/005-recommendations` plan (rule 1, the `bind` finding); the repository |
 | Branch | `task/007-upcoming-conversations` |
-| Status | **Awaiting review.** One open question (Q1). Not implemented. |
+| Status | **Approved by the ticket owner, Brock Stoller, 2026-10-25 (Q1 → A). Implementing.** |
 
 **History.** Drafted as "003", then renumbered to "004". Both numbers were taken by other tickets before this plan was pushed. The first two drafts made their own decisions on fields, pending counts and the slot time zone. The team's Integration contract (D6KELE-43, 2026-10-23) replaced them, and this plan follows the contract.
 
@@ -81,7 +81,7 @@ No route, controller, migration, schema change, config change, new dependency or
 
 1. `parseSlot`: day name (`Monday`/`mon`/`MONDAY`) and `HH:MM[:SS]` times. Unparseable → `null`, and that row is skipped (logged, not a 500).
 2. Take `at` as wall-clock fields in the viewer's zone (`Intl.DateTimeFormat#formatToParts`).
-3. Pick today's or a later day's occurrence: the first one whose **start** is ≥ `at` (contract wording; see Q1 for in-progress). `end_time ≤ start_time` means the slot runs past midnight, so `endsAt` falls on the next day.
+3. Pick today's or a later day's occurrence: the first one whose **start** is ≥ `at` (contract wording; Q1 → A, so a meeting that has started shows next week's occurrence). `end_time ≤ start_time` means the slot runs past midnight, so `endsAt` falls on the next day.
 4. Local wall-clock → instant using the zone's offset, re-checked once so occurrences across a DST change get the right offset. A wall-clock time that doesn't exist (spring-forward gap) moves forward by the gap.
 5. `formatInZone` → `YYYY-MM-DDTHH:MM:SS±HH:MM`.
 
@@ -140,7 +140,7 @@ Against the Docker DB, a scratch script (not committed) calls `getUpcoming` for 
 
 | # | Question | Options | Recommendation |
 |---|---|---|---|
-| Q1 | **A meeting in progress.** The contract says `startsAt` is the next occurrence "at or after now". Read literally, a call that started 10 minutes ago disappears from "Up next" and shows up as next week's. | **A.** Follow the contract literally. **B.** Keep the current occurrence until `endsAt`, with `startsAt` in the past. Contract text changes, no type change. D6KELE-47 rule 1 then sees Δ < 0 and shows "in 1 hour" unless it treats Δ ≤ 0 as "now" (Ryan). D6KELE-14 can show "Now" when `startsAt ≤ now < endsAt`. | **B**. A user who opens the dashboard during their call should see it. Needs Ryan (D6KELE-43 contract, D6KELE-47) and the D6KELE-14 owner informed, per the contract's change rule |
+| Q1 | **A meeting in progress.** The contract says `startsAt` is the next occurrence "at or after now". Read literally, a call that started 10 minutes ago disappears from "Up next" and shows up as next week's. | **A.** Follow the contract literally. **B.** Keep the current occurrence until `endsAt`, with `startsAt` in the past. Contract text changes, no type change. D6KELE-47 rule 1 then sees Δ < 0 and shows "in 1 hour" unless it treats Δ ≤ 0 as "now" (Ryan). D6KELE-14 can show "Now" when `startsAt ≤ now < endsAt`. | **Decided: A** (Brock Stoller, 2026-10-25). Follow the contract as written, as D6KELE-47 rule 1 assumes: once a meeting has started, the list shows its next week's occurrence. No contract change |
 
 Decisions from the earlier drafts (extra `inProgress`/`joinUrl` fields, no pending counts, the creator's time zone) are **withdrawn**. The contract decided them.
 
@@ -150,6 +150,6 @@ Decisions from the earlier drafts (extra `inProgress`/`joinUrl` fields, no pendi
 
 | | |
 |---|---|
-| Owner decision on Q1 (and who was told) | |
-| Reviewed by / date | |
-| Approved to implement? | ☐ Yes ☐ Yes with changes ☐ No |
+| Owner decision on Q1 (and who was told) | A: keep the contract as written. No other ticket is affected |
+| Reviewed by / date | Brock Stoller (ticket owner), 2026-10-25 |
+| Approved to implement? | ☒ Yes ☐ Yes with changes ☐ No |
