@@ -525,4 +525,17 @@ CREATE TABLE `UserDailyActivity` (
     FOREIGN KEY (`userId`) REFERENCES `useraccount` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Dashboard recommendation dismissals (migration 26create-RecommendationDismissal)
+DROP TABLE IF EXISTS `RecommendationDismissal`;
+CREATE TABLE `RecommendationDismissal` (
+  `userId` INT NOT NULL,
+  `recKey` VARCHAR(100) NOT NULL,
+  `dismissedUntil` DATETIME NOT NULL,
+  `createdAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updatedAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`userId`, `recKey`),
+  CONSTRAINT `RecommendationDismissal_userId_useraccount_fk`
+    FOREIGN KEY (`userId`) REFERENCES `useraccount` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 SET FOREIGN_KEY_CHECKS = 1;
