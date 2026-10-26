@@ -40,14 +40,12 @@ export function HomeDashboard() {
   // Temporary, dev builds only: switch to the empty fixture to check widget empty states.
   const [showEmpty, setShowEmpty] = useState(false);
   const summary = import.meta.env.DEV && showEmpty ? emptyDashboardFixture : dashboardFixture;
-  const { firstName } = summary.profile;
 
   return (
     <div className="mx-auto w-full max-w-6xl p-4 sm:p-6">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="min-w-0 break-words text-2xl font-bold">
-          {t(`Welcome back, ${firstName}`, `${firstName}님, 다시 오신 것을 환영합니다`)}
-        </h1>
+        {/* D6KELE-24 adds the user's first name from summary.profile; the fixture's name isn't the user's. */}
+        <h1 className="min-w-0 break-words text-2xl font-bold">{t('Welcome back', '다시 오신 것을 환영합니다')}</h1>
         {import.meta.env.DEV ? (
           <div className="flex items-center gap-2">
             <Switch id="dashboard-empty-fixture" checked={showEmpty} onCheckedChange={setShowEmpty} />

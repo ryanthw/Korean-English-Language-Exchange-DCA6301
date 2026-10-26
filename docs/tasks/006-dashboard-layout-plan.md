@@ -33,7 +33,7 @@ Task: [006-dashboard-layout.md](006-dashboard-layout.md) · Jira D6KELE-10
 
 ## Layout (D3)
 
-Page: `mx-auto w-full max-w-6xl p-4 sm:p-6`, page heading "Welcome back, {firstName}" / "{firstName}님, 다시 오신 것을 환영합니다". CSS grid with `gap-4`, `min-w-0` on every slot (no horizontal overflow from long names).
+Page: `mx-auto w-full max-w-6xl p-4 sm:p-6`, page heading "Welcome back" / "다시 오신 것을 환영합니다" (the v5 page's strings). **Changed in implementation (2026-10-26):** the plan had "Welcome back, {firstName}", but with fixture data every real user would see the fixture's name. D6KELE-24 adds the name from `summary.profile` once the data is real. CSS grid with `gap-4`, `min-w-0` on every slot (no horizontal overflow from long names).
 
 | Row (order from the ticket) | < 768 px | 768–1023 px (`md`, 2 cols) | ≥ 1024 px (`lg`, 3 cols) |
 |---|---|---|---|
