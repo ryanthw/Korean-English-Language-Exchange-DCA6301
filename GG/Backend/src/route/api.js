@@ -90,7 +90,6 @@ const initAPIRoute = (app) => {
     router.post('/create-profile', self('body.id'), userController.handleProfileCreation);
     router.put('/update-profile', self('body.id'), userController.handleProfileUpdate);
     router.delete('/delete-user/:id', self('params.id'), APIController.deleteUser);
-    router.get('/user-names', self('query.requesterId'), APIController.getUserNames);
     router.get('/discover-users', self('query.requesterId'), APIController.getDiscoverUsers);
     router.get('/user-preferences', APIController.getUserPreferences);
     router.post('/addFriend', APIController.addFriend);
@@ -154,7 +153,7 @@ const initAPIRoute = (app) => {
     router.get('/postcards/limit/:senderId/:receiverId', self('params.senderId'), postcardController.getLimitStatus);
     router.get('/postcards/recent-media/:userId', self('params.userId'), postcardController.getRecentMedia);
 
-    /** Dashboard summary — mirrors POST /Dashboard body `{ id }` from web.js */
+    /** Dashboard summary (v5; replaces the removed legacy POST /Dashboard). */
     router.get('/dashboard/:userId', self('params.userId'), async (req, res) => {
       try {
         const id = Number(req.params.userId);

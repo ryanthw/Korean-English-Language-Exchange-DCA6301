@@ -83,7 +83,6 @@ const actingAsB = {
   ],
   'api.js: account and friends': [
     ['GET', `/api/v1/discover-users?requesterId=${B}`],
-    ['GET', `/api/v1/user-names?requesterId=${B}`],
     ['GET', `/api/v1/friends/${B}`],
     ['GET', `/api/v1/friends-leaderboard/${B}`],
     ['GET', `/api/v1/friendRequests/${B}`],
@@ -178,7 +177,6 @@ const actingAsB = {
   ],
   'web.js (legacy)': [
     ['GET', `/api/findMatch/${B}/English/Korean`],
-    ['POST', `/createFriends/${B}/${A}`],
   ],
 };
 
@@ -222,6 +220,31 @@ describe('logged in as A, acting as B → 403', () => {
           assert.equal((await res.json()).code, 'FORBIDDEN');
         });
       }
+    });
+  }
+});
+
+// Removed in 001b: unused by the SPA, and each exposed or changed another user's data
+// (createFriends guarded a field its handler never read; user-names returned password hashes).
+const removedRoutes = [
+  ['POST', `/createFriends/${A}/${A}`, { user1_ID: B, user2_ID: NO_ROW }],
+  ['POST', '/findFriends', { id: B }],
+  ['POST', '/Dashboard', { id: B }],
+  ['POST', '/api/addFriend', {}],
+  ['GET', '/api/v1/user-names'],
+  ['GET', `/api/v1/user-names?requesterId=${A}`],
+];
+
+describe('logged in as A, removed legacy routes → 404', () => {
+  let cookie;
+  before(async () => {
+    cookie = await seedSession(A);
+  });
+
+  for (const [method, path, body] of removedRoutes) {
+    test(`${method} ${path}`, async () => {
+      const res = await callApi(method, path, { cookie, body });
+      assert.equal(res.status, 404);
     });
   }
 });

@@ -3,10 +3,8 @@ import homeController from '../controller/homeController.js';
 import multer from 'multer';
 import path from 'path';
 import userController from '../controller/userController.js';
-import dashBoardController from '../controller/dashBoardController.js';
 import messageController from '../controller/messageController.js';
 import chatController from '../controller/chatController.js';
-import friendsController from '../controller/friendsController.js';
 import matchingController from '../controller/matchingController.js';
 import appRoot from 'app-root-path';
 import { requireAuth, self } from '../middleware/auth.js';
@@ -28,10 +26,8 @@ let initWebRoute = (app) => {
     router.post('/Translator', requireAuth, userController.handleTranslator)
     router.post('/CreateProfile', requireAuth, self('body.id'), userController.handleProfileCreation)
     router.put('/UpdateProfile', requireAuth, self('body.id'), userController.handleProfileUpdate)
-    router.post('/Dashboard', requireAuth, dashBoardController.handleDashBoard)
-    router.post('/findFriends', requireAuth, friendsController.findFriends)
-    router.post('/createFriends/:id1/:id2', requireAuth, self('params.id1'), friendsController.createFriends)
-    router.post('/api/addFriend', friendsController.addFriend);
+    // /Dashboard, /findFriends, /createFriends/:id1/:id2 and /api/addFriend were removed in task 001b:
+    // unused by the SPA, and each let a logged-in user read or change another user's data.
 
 
     router.get('/api/findMatch/:userId/:userNative/:userTarget', self('params.userId'), matchingController.handleMatchingFriends)
