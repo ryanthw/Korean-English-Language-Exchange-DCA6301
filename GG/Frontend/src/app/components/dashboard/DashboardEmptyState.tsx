@@ -4,8 +4,9 @@ import { Button } from '../ui/button';
 
 // Shared empty state for dashboard widgets (features/home-dashboard.md → Empty states, D6KELE-18).
 // Take the text from useEmptyStateCopy() (emptyStates.ts) instead of retyping it.
-// It fills and centers in the card body; a widget that needs to match its data height sets a
-// min-h on its CardContent.
+// It's at least min-h-40 tall and centers its content in that space. h-full only fills the card
+// body if the widget's CardContent has a height (e.g. flex-1); a widget that needs to match its
+// data height sets a min-h on its CardContent.
 interface DashboardEmptyStateProps {
   icon: LucideIcon;
   message: string;

@@ -280,7 +280,7 @@ Rules for every widget:
 
 Korean copy is a draft; Dr. Kim reviews it before release (ui-spec.md).
 
-The copy lives in `components/dashboard/emptyStates.ts`. Widgets render `<DashboardEmptyState icon={…} {...useEmptyStateCopy().<section>} />` instead of retyping it, and pick their own icon. Change the copy there and in this table together.
+The copy lives in `components/dashboard/emptyStates.ts`. Widgets call `const copy = useEmptyStateCopy();` at the top of the component (not inside the empty-state branch; it's a hook) and render `<DashboardEmptyState icon={…} {...copy.<section>} />` instead of retyping the text. Each widget picks its own icon. Change the copy there and in this table together.
 
 | Widget | Empty when | Message (EN / KO draft) | Action → route |
 |---|---|---|---|

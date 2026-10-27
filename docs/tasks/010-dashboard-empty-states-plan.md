@@ -1,6 +1,6 @@
 # Task 010 plan — Dashboard empty states and error banner (frontend)
 
-Status: **agent-proposed; D1–D4 decided by the ticket owner, Ryan Walker, 2026-10-27 (D1, D2, D4 as recommended; D3 = c). Awaiting plan approval before implementation.**
+Status: **agent-proposed; D1–D4 decided by the ticket owner, Ryan Walker, 2026-10-27 (D1, D2, D4 as recommended; D3 = c). Plan approved and implemented in PR #14; the `ProfileSummaryCard` switch (D3) and the per-widget fixture checks (D4) are still open.**
 
 Task: [010-dashboard-empty-states.md](010-dashboard-empty-states.md) · Jira D6KELE-18
 
@@ -25,7 +25,7 @@ Task: [010-dashboard-empty-states.md](010-dashboard-empty-states.md) · Jira D6K
 
 Small implementation details (my call, listed for the report):
 
-- **Height:** the component gets `h-full min-h-40 justify-center` so it fills the card body and centers. Widgets that want an exact match set a `min-h` on their `CardContent`, like `LearningStatsCard`'s tiles do. No new prop.
+- **Height:** the component gets `h-full min-h-40 justify-center`: it's at least 160 px tall and centers its content in that space. `h-full` only fills the card body if the widget's `CardContent` has a height (e.g. `flex-1`), which no widget sets today. Widgets that want an exact match set a `min-h` on their `CardContent`, like `LearningStatsCard`'s tiles do. No new prop.
 - **Banner:** `DashboardErrorBanner.tsx` `{ onRetry: () => void; retrying?: boolean }` built from `components/ui/alert` (`variant="destructive"`) + `components/ui/button` (`variant="outline"`, `size="sm"`), `AlertCircle` icon. Button disabled while `retrying`. It wraps at 360 px (message above the button).
 - **Widget keys:** `profile`, `learning`, `streak`, `trends`, `social`, `milestones`, `upcoming`, `recommendations`, `activity` (the `DashboardSummary` section names, so `copy[section]` reads naturally).
 
