@@ -9,6 +9,7 @@ import { Button } from '../ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Skeleton } from '../ui/skeleton';
 import { DashboardEmptyState } from './DashboardEmptyState';
+import { useEmptyStateCopy } from './emptyStates';
 import { greetingParts, languageLabel, proficiencyLabel } from './profileSummary';
 import type { ProfileSummary } from './types';
 
@@ -20,6 +21,7 @@ interface ProfileSummaryCardProps {
 export function ProfileSummaryCard({ data, loading }: ProfileSummaryCardProps) {
   const { t, language } = useLanguage();
   const { userId } = useAuth();
+  const emptyCopy = useEmptyStateCopy();
 
   let body: ReactNode;
   if (loading) {
@@ -36,17 +38,7 @@ export function ProfileSummaryCard({ data, loading }: ProfileSummaryCardProps) {
       </div>
     );
   } else if (!data || !data.profileComplete) {
-    body = (
-      <DashboardEmptyState
-        icon={UserRound}
-        message={t(
-          'Complete your profile to get better matches',
-          '프로필을 완성하고 더 잘 맞는 파트너를 만나 보세요',
-        )}
-        actionLabel={t('Complete profile', '프로필 완성하기')}
-        actionTo="/create-profile"
-      />
-    );
+    body = <DashboardEmptyState icon={UserRound} {...emptyCopy.profile} />;
   } else {
     const hello = greetingParts(data.firstName, t);
     const greetingText = `${hello.before}${hello.name}${hello.after}`;
