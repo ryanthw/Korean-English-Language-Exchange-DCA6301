@@ -4,6 +4,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Skeleton } from '../ui/skeleton';
 import { DashboardEmptyState } from './DashboardEmptyState';
+import { useEmptyStateCopy } from './emptyStates';
 import { LevelProgressBar } from './LevelProgressBar';
 import { formatNumber, isLearningStatsEmpty } from './learningStats';
 
@@ -26,6 +27,7 @@ interface LearningStatsCardProps {
 
 export function LearningStatsCard({ data, loading }: LearningStatsCardProps) {
   const { t, language } = useLanguage();
+  const emptyCopy = useEmptyStateCopy();
 
   let body: ReactNode;
   if (loading) {
@@ -43,17 +45,7 @@ export function LearningStatsCard({ data, loading }: LearningStatsCardProps) {
       </div>
     );
   } else if (!data || isLearningStatsEmpty(data)) {
-    body = (
-      <DashboardEmptyState
-        icon={BarChart3}
-        message={t(
-          'Complete your first game to start tracking progress',
-          '첫 게임을 완료하고 학습 기록을 시작해 보세요',
-        )}
-        actionLabel={t('Play a game', '게임하기')}
-        actionTo="/games"
-      />
-    );
+    body = <DashboardEmptyState icon={BarChart3} {...emptyCopy.learning} />;
   } else {
     // `!= null` also covers a field left out by the API mapping, which would otherwise render "NaN / 100".
     const score = data.avgPronunciationScore;
