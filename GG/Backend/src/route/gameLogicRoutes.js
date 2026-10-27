@@ -10,6 +10,7 @@ import {
 import { xpForLevel, CHALLENGE_ACTIVE_STATUSES } from '../Service/gameConfig.js';
 import { incrementGameStat, checkAndAwardBadges } from '../Service/milestoneService.js';
 import { recordActivity } from '../Service/dailyActivityService.js';
+import { self } from '../middleware/auth.js';
 
 const router = express.Router();
 
@@ -261,7 +262,7 @@ async function saveGameSession(userId, gameType, difficulty, result, challengeId
 }
 
 // GET /api/games/sessions/:userId — game history
-router.get('/sessions/:userId', async (req, res) => {
+router.get('/sessions/:userId', self('params.userId'), async (req, res) => {
   try {
     if (!db.GameSession) return res.status(200).json({ sessions: [] });
 
@@ -279,7 +280,7 @@ router.get('/sessions/:userId', async (req, res) => {
 
 // ─── Term Matching ───
 
-router.post('/term-matching/start', async (req, res) => {
+router.post('/term-matching/start', self('body.userId'), async (req, res) => {
   try {
     const { userId, difficulty = 'Beginner', count = 6, challengeId } = req.body;
     if (!userId) return res.status(400).json({ error: 'userId is required' });
@@ -299,7 +300,7 @@ router.post('/term-matching/start', async (req, res) => {
   }
 });
 
-router.post('/term-matching/submit', async (req, res) => {
+router.post('/term-matching/submit', self('body.userId'), async (req, res) => {
   try {
     const { userId, answers } = req.body;
     if (!userId || !answers) return res.status(400).json({ error: 'userId and answers are required' });
@@ -340,7 +341,7 @@ router.post('/term-matching/submit', async (req, res) => {
 
 // ─── Grammar Quiz ───
 
-router.post('/grammar-quiz/start', async (req, res) => {
+router.post('/grammar-quiz/start', self('body.userId'), async (req, res) => {
   try {
     const { userId, difficulty = 'Beginner', count = 5, challengeId } = req.body;
     if (!userId) return res.status(400).json({ error: 'userId is required' });
@@ -356,7 +357,7 @@ router.post('/grammar-quiz/start', async (req, res) => {
   }
 });
 
-router.post('/grammar-quiz/submit', async (req, res) => {
+router.post('/grammar-quiz/submit', self('body.userId'), async (req, res) => {
   try {
     const { userId, answers } = req.body;
     if (!userId || !answers) return res.status(400).json({ error: 'userId and answers are required' });
@@ -396,7 +397,7 @@ router.post('/grammar-quiz/submit', async (req, res) => {
 
 // ─── Pronunciation Drill ───
 
-router.post('/pronunciation-drill/start', async (req, res) => {
+router.post('/pronunciation-drill/start', self('body.userId'), async (req, res) => {
   try {
     const { userId, difficulty = 'Beginner', count = 5, challengeId } = req.body;
     if (!userId) return res.status(400).json({ error: 'userId is required' });
@@ -412,7 +413,7 @@ router.post('/pronunciation-drill/start', async (req, res) => {
   }
 });
 
-router.post('/pronunciation-drill/submit', async (req, res) => {
+router.post('/pronunciation-drill/submit', self('body.userId'), async (req, res) => {
   try {
     const { userId, completedCount } = req.body;
     if (!userId) return res.status(400).json({ error: 'userId is required' });

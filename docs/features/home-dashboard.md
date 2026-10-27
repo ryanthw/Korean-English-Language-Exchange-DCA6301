@@ -196,7 +196,7 @@ export interface ActivityItem {
 | `POST /api/dashboard/recommendations/:key/dismiss` | D6KELE-47 | none (`key` URL-encoded, e.g. `say-hi%3A31`) | 204 | 400 `VALIDATION_ERROR` (`key`, trimmed, isn't one of the key shapes in "Recommendation keys and params", or is > 100 chars), 401. Each dismiss also deletes the caller's expired dismissals. An empty path segment matches no route (404) |
 | `POST /api/dashboard/activity/read` | D6KELE-49 | `{ ids: number[] }` (1–50 ints) | 204. Ids that aren't the caller's are ignored | 400, 401 |
 
-All three live in `GG/Backend/src/route/dashboardRoutes.js`, mounted in `route/api.js` → `initAPIRoute` next to the other feature routers (`app.use('/api/dashboard', dashboardRoutes)`). Whichever ticket merges first creates the file. `app.js` already applies `requireAuth` to all of `/api` and the origin (CSRF) check to every POST (task 001a), so the router doesn't add them. Controller: `src/controller/homeDashboardController.js`. (`dashBoardController.js` already exists for v5, and a name differing only in case breaks on macOS.)
+All three live in `GG/Backend/src/route/dashboardRoutes.js`, mounted in `route/api.js` → `initAPIRoute` next to the other feature routers (`app.use('/api/dashboard', dashboardRoutes)`). Whichever ticket merges first creates the file. `app.js` already applies `requireAuth` to all of `/api` and the origin (CSRF) check to every POST (task 001a), so the router doesn't add them. Controller: `src/controller/homeDashboardController.js`. (Named before v5's `dashBoardController.js` was removed in task 001b: a name differing only in case breaks on macOS.)
 
 Inline Accept/Decline (D6KELE-51) reuses the **existing** endpoints through the existing API modules: `friendsApi.acceptFriendRequest/rejectFriendRequest`, `challengesApi.acceptChallengeApi/declineChallengeApi`, `teamsApi.acceptTeamInvite/declineTeamInvite`. No new backend endpoint. Call invites stay with `IncomingCallNotifier` (they ring live) and appear on the dashboard only as a count. **Security dependency:** those six routes check the recipient against `body.userId`, which task 001a doesn't yet bind to the session (the per-route `self()` guards are task 001b). They need `self('body.userId')` before D6KELE-51 ships.
 
@@ -280,6 +280,8 @@ Rules for every widget:
 
 Korean copy is a draft; Dr. Kim reviews it before release (ui-spec.md).
 
+The copy lives in `components/dashboard/emptyStates.ts`. Widgets call `const copy = useEmptyStateCopy();` at the top of the component (not inside the empty-state branch; it's a hook) and render `<DashboardEmptyState icon={…} {...copy.<section>} />` instead of retyping the text. Each widget picks its own icon. Change the copy there and in this table together.
+
 | Widget | Empty when | Message (EN / KO draft) | Action → route |
 |---|---|---|---|
 | Profile summary | `!profileComplete` | Complete your profile to get better matches / 프로필을 완성하고 더 잘 맞는 파트너를 만나 보세요 | Complete profile / 프로필 완성하기 → `/create-profile` |
@@ -291,6 +293,8 @@ Korean copy is a draft; Dr. Kim reviews it before release (ui-spec.md).
 | Up next | no meetings and every pending count is 0 | No upcoming calls. Schedule one with a partner / 예정된 통화가 없어요. 파트너와 일정을 잡아 보세요 | Open schedule / 일정 열기 → `/schedule` |
 | Recommendations | `[]` | You're all caught up. Try a quick game / 모두 확인했어요. 가볍게 게임 한 판 어때요? | Play a game / 게임하기 → `/games` |
 | Activity feed | `[]` | Nothing new yet. Say hi to a partner / 아직 새 소식이 없어요. 파트너에게 인사해 보세요 | My partners / 내 파트너 → `/partners` |
+
+**Error banner** (`DashboardErrorBanner { onRetry, retrying? }`, placed by D6KELE-24 when the summary request fails): "We couldn't load your dashboard." / "대시보드를 불러오지 못했어요." with a "Try again" / "다시 시도" button that calls `refetch`.
 
 ### Quick links (D6KELE-17)
 

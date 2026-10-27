@@ -1,0 +1,106 @@
+import { useEffect, useState } from 'react';
+import { useLanguage } from '../../context/LanguageContext';
+import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
+import { Label } from '../ui/label';
+import { Switch } from '../ui/switch';
+import { cn } from '../ui/utils';
+import { LearningStatsCard } from './LearningStatsCard';
+import type { DashboardSummary } from './types';
+
+// Home Dashboard layout (features/home-dashboard.md → Frontend structure, task 006).
+// Each slot renders a placeholder until its widget's ticket merges; that ticket swaps in the
+// widget with the props listed in the contract. Sample data is used in dev builds only: in
+// production the widgets get no data (their empty state) until D6KELE-24 replaces it with
+// useDashboardSummary(range).
+
+// Rows that take the full width at every breakpoint.
+const FULL_ROW = 'md:col-span-2 lg:col-span-3';
+
+interface WidgetPlaceholderProps {
+  title: string;
+  /** The section the widget will receive. Unused by the placeholder. */
+  data?: unknown;
+  className?: string;
+}
+
+function WidgetPlaceholder({ title, className }: WidgetPlaceholderProps) {
+  const { t } = useLanguage();
+  return (
+    <Card className={cn('min-h-40 min-w-0', className)}>
+      <CardHeader>
+        <CardTitle className="font-semibold">{title}</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <p className="text-sm text-muted-foreground">{t('Coming soon', '준비 중')}</p>
+      </CardContent>
+    </Card>
+  );
+}
+
+export function HomeDashboard() {
+  const { t } = useLanguage();
+  // Temporary, dev builds only: the fixture, with a switch to the empty one for checking empty states.
+  // It's loaded with a dynamic import inside the DEV check so production builds don't contain it,
+  // and production gets undefined, so real users never see sample data (PR #9 review).
+  const [showEmpty, setShowEmpty] = useState(false);
+  const [fixtures, setFixtures] = useState<{ full: DashboardSummary; empty: DashboardSummary } | null>(null);
+  // Widgets show their skeleton (not their empty state) until the dev fixture arrives.
+  const [fixturesLoading, setFixturesLoading] = useState<boolean>(import.meta.env.DEV);
+  useEffect(() => {
+    if (import.meta.env.DEV) {
+      void import('./dashboardFixture')
+        .then((m) => setFixtures({ full: m.dashboardFixture, empty: m.emptyDashboardFixture }))
+        .catch((err) => console.error('Dashboard fixture failed to load', err))
+        .finally(() => setFixturesLoading(false));
+    }
+  }, []);
+  const summary = fixtures ? (showEmpty ? fixtures.empty : fixtures.full) : undefined;
+
+  return (
+    <div className="mx-auto w-full max-w-6xl p-4 sm:p-6">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        {/* D6KELE-24 adds the user's first name from summary.profile; the fixture's name isn't the user's. */}
+        <h1 className="min-w-0 break-words text-2xl font-bold">{t('Welcome back', '다시 오신 것을 환영합니다')}</h1>
+        {import.meta.env.DEV ? (
+          <div className="flex items-center gap-2">
+            <Switch id="dashboard-empty-fixture" checked={showEmpty} onCheckedChange={setShowEmpty} />
+            <Label htmlFor="dashboard-empty-fixture" className="text-sm text-muted-foreground">
+              {t('Empty data', '빈 데이터')}
+            </Label>
+          </div>
+        ) : null}
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+        {/* RecommendationsSection (D6KELE-48): data, loading, onDismiss */}
+        <WidgetPlaceholder title={t('For you', '추천')} data={summary?.recommendations} className={FULL_ROW} />
+
+        {/* ProfileSummaryCard (D6KELE-16): data, loading */}
+        <WidgetPlaceholder title={t('Your profile', '내 프로필')} data={summary?.profile} className="md:col-span-2 lg:col-span-1" />
+        {/* StreakCard (D6KELE-11): data, loading */}
+        <WidgetPlaceholder title={t('Streak', '연속 학습')} data={summary?.streak} />
+        {/* D6KELE-13. Widgets take no className, so the wrapper gives the grid item min-w-0 (no overflow). */}
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)]">
+          <LearningStatsCard data={summary?.learning} loading={fixturesLoading} />
+        </div>
+
+        {/* TrendsChart (D6KELE-45): data, loading, range, onRangeChange */}
+        <WidgetPlaceholder title={t('Trends', '학습 추이')} data={summary?.trends} className={FULL_ROW} />
+
+        {/* SocialStatsCard (D6KELE-46): data, loading */}
+        <WidgetPlaceholder title={t('Social stats', '소셜 통계')} data={summary?.social} />
+        {/* MilestonesCard (D6KELE-46): data, loading */}
+        <WidgetPlaceholder title={t('Milestones', '마일스톤')} data={summary?.milestones} className="lg:col-span-2" />
+
+        {/* UpNextCard (D6KELE-14): data, loading, onChanged */}
+        <WidgetPlaceholder title={t('Up next', '다음 일정')} data={summary?.upcoming} className={FULL_ROW} />
+
+        {/* ActivityFeed (D6KELE-50): data, loading, onMarkRead */}
+        <WidgetPlaceholder title={t('Activity', '활동')} data={summary?.activity} className={FULL_ROW} />
+
+        {/* QuickLinks (D6KELE-17): no props */}
+        <WidgetPlaceholder title={t('Quick links', '바로 가기')} className={FULL_ROW} />
+      </div>
+    </div>
+  );
+}

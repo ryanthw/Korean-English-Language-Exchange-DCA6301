@@ -1,6 +1,7 @@
 import express from 'express';
 import { Op } from 'sequelize';
 import db from '../models/index.js';
+import { self } from '../middleware/auth.js';
 
 const router = express.Router();
 
@@ -16,7 +17,7 @@ async function expireStaleInvites() {
 }
 
 // POST /api/v1/call-invite — body { callerId, calleeId, channelId }
-router.post('/', async (req, res) => {
+router.post('/', self('body.callerId'), async (req, res) => {
   try {
     const callerId = Number(req.body.callerId);
     const calleeId = Number(req.body.calleeId);
@@ -41,7 +42,7 @@ router.post('/', async (req, res) => {
 });
 
 // GET /api/v1/call-invite/incoming/:userId
-router.get('/incoming/:userId', async (req, res) => {
+router.get('/incoming/:userId', self('params.userId'), async (req, res) => {
   try {
     const userId = Number(req.params.userId);
     if (!userId) return res.status(400).json({ error: 'userId required' });
@@ -59,7 +60,7 @@ router.get('/incoming/:userId', async (req, res) => {
 });
 
 // POST /api/v1/call-invite/:id/accept — body { userId }
-router.post('/:id/accept', async (req, res) => {
+router.post('/:id/accept', self('body.userId'), async (req, res) => {
   try {
     const id = Number(req.params.id);
     const userId = Number(req.body.userId);
@@ -78,7 +79,7 @@ router.post('/:id/accept', async (req, res) => {
 });
 
 // POST /api/v1/call-invite/:id/decline — body { userId }
-router.post('/:id/decline', async (req, res) => {
+router.post('/:id/decline', self('body.userId'), async (req, res) => {
   try {
     const id = Number(req.params.id);
     const userId = Number(req.body.userId);
@@ -97,7 +98,7 @@ router.post('/:id/decline', async (req, res) => {
 });
 
 // POST /api/v1/call-invite/:id/cancel — body { userId }
-router.post('/:id/cancel', async (req, res) => {
+router.post('/:id/cancel', self('body.userId'), async (req, res) => {
   try {
     const id = Number(req.params.id);
     const userId = Number(req.body.userId);

@@ -1,6 +1,5 @@
 // Home Dashboard endpoints (home-dashboard.md → Integration contract → Endpoints).
-// Identity comes from req.user.id (set by requireAuth for all of /api). Named so it
-// doesn't differ from v5's dashBoardController.js only by case.
+// Identity comes from req.user.id (set by requireAuth for all of /api).
 import { dismissRecommendation as dismiss } from '../Service/recommendationService.js';
 
 /** POST /api/dashboard/recommendations/:key/dismiss → 204; 400 for a key that isn't a recommendation key. */

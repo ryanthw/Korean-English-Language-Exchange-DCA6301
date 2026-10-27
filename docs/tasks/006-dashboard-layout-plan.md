@@ -33,7 +33,7 @@ Task: [006-dashboard-layout.md](006-dashboard-layout.md) · Jira D6KELE-10
 
 ## Layout (D3)
 
-Page: `mx-auto w-full max-w-6xl p-4 sm:p-6`, page heading "Welcome back, {firstName}" / "{firstName}님, 다시 오신 것을 환영합니다". CSS grid with `gap-4`, `min-w-0` on every slot (no horizontal overflow from long names).
+Page: `mx-auto w-full max-w-6xl p-4 sm:p-6`, page heading "Welcome back" / "다시 오신 것을 환영합니다" (the v5 page's strings). **Changed in implementation (2026-10-26):** the plan had "Welcome back, {firstName}", but with fixture data every real user would see the fixture's name. D6KELE-24 adds the name from `summary.profile` once the data is real. CSS grid with `gap-4`, `min-w-0` on every slot (no horizontal overflow from long names).
 
 | Row (order from the ticket) | < 768 px | 768–1023 px (`md`, 2 cols) | ≥ 1024 px (`lg`, 3 cols) |
 |---|---|---|---|
@@ -69,7 +69,9 @@ Each slot is the widget's final element with the contract's props. Until the wid
 | Activity | `ActivityFeed` (D6KELE-50) | `data={summary.activity}`, `onMarkRead` | Activity / 활동 |
 | Quick links | `QuickLinks` (D6KELE-17) | none | Quick links / 바로 가기 |
 
-`HomeDashboard` already holds what the widgets need so each widget PR is a one-line swap: `const [range, setRange] = useState<DashboardRange>('30d')`, and no-op `onDismiss` / `onMarkRead` (`async () => {}`) and `onChanged`. `loading` is always `false` with the fixture. D6KELE-24 replaces the fixture with `useDashboardSummary(range)` and implements the callbacks. Changing `range` doesn't change the fixture.
+**Fixture in dev builds only (PR #9 review, owner decision 2026-10-26).** `HomeDashboard` loads `dashboardFixture.ts` with a dynamic `import()` inside `if (import.meta.env.DEV)`, and passes `undefined` otherwise. Production builds don't contain the fixture, and until D6KELE-24 every widget there gets no data and shows its empty state, so real users never see sample stats. (A plain static import isn't enough: Rollup dropped the fixture objects but kept the sample users and the date code.) Checked with `npm run build`: no fixture strings or chunk in `build/assets`.
+
+Each placeholder already receives its section (`data={summary?.streak}`), so a widget PR swaps the component and adds its other props. **Changed in implementation (2026-10-25):** `HomeDashboard` doesn't declare `range` state or no-op `onDismiss` / `onMarkRead` / `onChanged` yet, because unused values would add ESLint warnings. The widget that first needs one adds it (`range` with D6KELE-45 or D6KELE-24, a no-op callback until D6KELE-24 implements it). Each slot has a comment naming its widget, ticket and props. `loading` is always `false` with the fixture.
 
 ## Fixtures (PR 1)
 
