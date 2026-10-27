@@ -280,6 +280,8 @@ Rules for every widget:
 
 Korean copy is a draft; Dr. Kim reviews it before release (ui-spec.md).
 
+The copy lives in `components/dashboard/emptyStates.ts`. Widgets render `<DashboardEmptyState icon={…} {...useEmptyStateCopy().<section>} />` instead of retyping it, and pick their own icon. Change the copy there and in this table together.
+
 | Widget | Empty when | Message (EN / KO draft) | Action → route |
 |---|---|---|---|
 | Profile summary | `!profileComplete` | Complete your profile to get better matches / 프로필을 완성하고 더 잘 맞는 파트너를 만나 보세요 | Complete profile / 프로필 완성하기 → `/create-profile` |
@@ -291,6 +293,8 @@ Korean copy is a draft; Dr. Kim reviews it before release (ui-spec.md).
 | Up next | no meetings and every pending count is 0 | No upcoming calls. Schedule one with a partner / 예정된 통화가 없어요. 파트너와 일정을 잡아 보세요 | Open schedule / 일정 열기 → `/schedule` |
 | Recommendations | `[]` | You're all caught up. Try a quick game / 모두 확인했어요. 가볍게 게임 한 판 어때요? | Play a game / 게임하기 → `/games` |
 | Activity feed | `[]` | Nothing new yet. Say hi to a partner / 아직 새 소식이 없어요. 파트너에게 인사해 보세요 | My partners / 내 파트너 → `/partners` |
+
+**Error banner** (`DashboardErrorBanner { onRetry, retrying? }`, placed by D6KELE-24 when the summary request fails): "We couldn't load your dashboard." / "대시보드를 불러오지 못했어요." with a "Try again" / "다시 시도" button that calls `refetch`.
 
 ### Quick links (D6KELE-17)
 
