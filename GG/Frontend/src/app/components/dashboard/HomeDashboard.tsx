@@ -5,6 +5,7 @@ import { Label } from '../ui/label';
 import { Switch } from '../ui/switch';
 import { cn } from '../ui/utils';
 import { LearningStatsCard } from './LearningStatsCard';
+import { StreakCard } from './StreakCard';
 import type { DashboardSummary } from './types';
 
 // Home Dashboard layout (features/home-dashboard.md → Frontend structure, task 006).
@@ -77,8 +78,10 @@ export function HomeDashboard() {
 
         {/* ProfileSummaryCard (D6KELE-16): data, loading */}
         <WidgetPlaceholder title={t('Your profile', '내 프로필')} data={summary?.profile} className="md:col-span-2 lg:col-span-1" />
-        {/* StreakCard (D6KELE-11): data, loading */}
-        <WidgetPlaceholder title={t('Streak', '연속 학습')} data={summary?.streak} />
+        {/* StreakCard (D6KELE-11) */}
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)]">
+          <StreakCard data={summary?.streak} loading={fixturesLoading} />
+        </div>
         {/* D6KELE-13. Widgets take no className, so the wrapper gives the grid item min-w-0 (no overflow). */}
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)]">
           <LearningStatsCard data={summary?.learning} loading={fixturesLoading} />
