@@ -5,6 +5,8 @@ import { Label } from '../ui/label';
 import { Switch } from '../ui/switch';
 import { cn } from '../ui/utils';
 import { LearningStatsCard } from './LearningStatsCard';
+import { MilestonesCard } from './MilestonesCard';
+import { SocialStatsCard } from './SocialStatsCard';
 import { TrendsChart } from './TrendsChart';
 import type { DashboardRange, DashboardSummary, Trends } from './types';
 
@@ -116,10 +118,13 @@ export function HomeDashboard() {
           />
         </div>
 
-        {/* SocialStatsCard (D6KELE-46): data, loading */}
-        <WidgetPlaceholder title={t('Social stats', '소셜 통계')} data={summary?.social} />
-        {/* MilestonesCard (D6KELE-46): data, loading */}
-        <WidgetPlaceholder title={t('Milestones', '마일스톤')} data={summary?.milestones} className="lg:col-span-2" />
+        {/* D6KELE-46 */}
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)]">
+          <SocialStatsCard data={summary?.social} loading={fixturesLoading} />
+        </div>
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] lg:col-span-2">
+          <MilestonesCard data={summary?.milestones} loading={fixturesLoading} />
+        </div>
 
         {/* UpNextCard (D6KELE-14): data, loading, onChanged */}
         <WidgetPlaceholder title={t('Up next', '다음 일정')} data={summary?.upcoming} className={FULL_ROW} />
