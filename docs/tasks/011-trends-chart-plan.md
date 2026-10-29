@@ -25,6 +25,14 @@ Task: [011-trends-chart.md](011-trends-chart.md) · Jira D6KELE-45
 | D4 | Fixtures for AC1 and dev range switching (fixture file is D6KELE-10's; data wiring is D6KELE-24's) | **(a)** Add `trendsFixtures: Record<DashboardRange, Trends>` to `dashboardFixture.ts` (7 daily, 30 daily, ~20 weekly), and in `HomeDashboard.tsx` add `range` state that picks the fixture by range in dev builds; D6KELE-24 replaces it with `useDashboardSummary(range)`. **(b)** Check 7d / N-week only in an uncommitted local harness | **(a)**, decided 2026-10-27. It's how `LearningStatsCard` was wired (dev fixture behind `import.meta.env.DEV`), it lets reviewers click the toggle, and `range` state is something D6KELE-24 needs anyway. I'll tell the D6KELE-24 owner. A short simulated delay on range change in dev makes the loading state visible |
 | D5 | New copy (client-visible; Korean is a draft for Dr. Kim) | Title "Trends / 학습 추이" (existing placeholder). Ranges "7 days / 7일", "30 days / 30일", "All time / 전체" (ticket). Legend "Activities / 활동", "XP / XP". Summary "12 activities, 340 XP in the last 30 days" / "최근 30일 동안 활동 12회, 340 XP"; 7 days analog; all-time "… since you started" / "시작한 이후 활동 12회, 340 XP". Week label "Week of Oct 20" / "10월 20일 주" | Proposed wording; change in review if needed |
 
+### Review follow-ups (PR #15 review on D6KELE-45, 2026-10-28)
+
+Decided by the ticket owner, Ryan Walker, 2026-10-29.
+
+| # | Review item | Decision |
+|---|---|---|
+| D6 | The two Y axes have no labels or colors, so it's unclear which is which. The reviewer suggested coloring the tick text with the series colors | Each Y **axis line** is drawn in its series color (3 px stroke); the tick text stays `muted-foreground`. Colored tick text would fail WCAG AA for 12 px text: `--chart-1`/`--chart-2` are 3.6:1 on the light card and `--chart-1` is 2.9:1 on the dark card, while the muted ticks are 4.8:1 and 7.6:1 |
+
 Small implementation details (my call, listed for the report):
 
 - **Helpers** in `dashboard/trends.ts`: `parseLocalDate(ymd)`, `isTrendsEmpty(trends)`, `trendTotals(points)`, `formatTick(date, bucket, language)` (`Intl.DateTimeFormat` `en-US` / `ko-KR`, `month: 'numeric', day: 'numeric'` for days, `month: 'short', day: 'numeric'` for weeks), `formatTooltipLabel(…)` ("Week of …" for weeks).

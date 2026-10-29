@@ -29,8 +29,10 @@ interface TrendsChartProps {
 const RANGES: DashboardRange[] = ['7d', '30d', 'all'];
 
 // Activities and XP as grouped bars on two Y axes (task 011, plan D1): activities on the left,
-// XP on the right. Loading replaces only the plot and summary, so the header and range toggle
-// don't move while a new range loads (plan D2). The toggle stays usable in the empty state (D3).
+// XP on the right. Each Y axis line is drawn in its series' color so the axes read without the
+// legend; tick text stays muted because the series colors are under 4.5:1 as small text (D6).
+// Loading replaces only the plot and summary, so the header and range toggle don't move while a
+// new range loads (plan D2). The toggle stays usable in the empty state (D3).
 export function TrendsChart({ data, loading, range, onRangeChange }: TrendsChartProps) {
   const { t, language } = useLanguage();
   const emptyCopy = useEmptyStateCopy();
@@ -92,7 +94,7 @@ export function TrendsChart({ data, loading, range, onRangeChange }: TrendsChart
                 width={28}
                 allowDecimals={false}
                 tickLine={false}
-                axisLine={false}
+                axisLine={{ stroke: 'var(--color-activities)', strokeWidth: 3 }}
                 tickCount={4}
                 tickFormatter={(n: number) => formatAxisNumber(n, language)}
               />
@@ -102,7 +104,7 @@ export function TrendsChart({ data, loading, range, onRangeChange }: TrendsChart
                 width={36}
                 allowDecimals={false}
                 tickLine={false}
-                axisLine={false}
+                axisLine={{ stroke: 'var(--color-xpEarned)', strokeWidth: 3 }}
                 tickCount={4}
                 tickFormatter={(n: number) => formatAxisNumber(n, language)}
               />
