@@ -1,4 +1,4 @@
-import type { DashboardSummary, PublicUser } from './types';
+import type { DashboardRange, DashboardSummary, PublicUser, Trends } from './types';
 
 // Sample dashboard data for building widgets before the real summary is wired (D6KELE-24).
 // The data is synthetic. Dates are relative to when the module loads, in the browser's time zone,
@@ -50,6 +50,19 @@ export function dailyPoints(
   }));
 }
 
+/** `count` weekly points ending this week, oldest first. `date` is each week's Monday, like the backend. */
+export function weeklyPoints(
+  count: number,
+  values: (index: number) => { xpEarned: number; activities: number },
+  now: Date = new Date(),
+): DashboardSummary['trends']['points'] {
+  const thisMonday = -((now.getDay() + 6) % 7);
+  return Array.from({ length: count }, (_, i) => ({
+    date: localDateString(thisMonday - 7 * (count - 1 - i), now),
+    ...values(i),
+  }));
+}
+
 const now = new Date();
 // The first meeting starts on the next whole hour at least 5 h away (inside the 24 h "meeting soon" window).
 const meetingSoonStart = new Date(Math.ceil((now.getTime() + 5 * HOUR_MS) / HOUR_MS) * HOUR_MS);
@@ -64,6 +77,31 @@ const haneul: PublicUser = { id: 35, firstName: 'Haneul', photo: null };
 // Some quiet days and some busy ones, then the last 5 days (the 5-day streak) all practiced.
 const XP_PATTERN = [0, 60, 120, 0, 40, 180, 90, 0, 0, 150];
 const STREAK_XP = [40, 120, 60, 90, 80];
+
+function dailyFixtureValues(count: number): (i: number) => { xpEarned: number; activities: number } {
+  // The last 5 days are the streak, whatever the series length.
+  return (i) => {
+    const xpEarned = i >= count - 5 ? STREAK_XP[i - (count - 5)] : XP_PATTERN[i % XP_PATTERN.length];
+    return { xpEarned, activities: xpEarned === 0 ? 0 : Math.ceil(xpEarned / 60) };
+  };
+}
+
+// Weekly totals for "all time": a slow start, a two-week break, then steadier practice.
+const WEEKLY_XP = [60, 0, 120, 180, 240, 0, 0, 300, 220, 360, 420, 280, 510, 390, 460, 600, 330, 540, 480, 390];
+
+/** Trends for each range (task 011, plan D4), so the dev range toggle has data to switch between. */
+export const trendsFixtures: Record<DashboardRange, Trends> = {
+  '7d': { range: '7d', bucket: 'day', points: dailyPoints(7, dailyFixtureValues(7), now) },
+  '30d': { range: '30d', bucket: 'day', points: dailyPoints(30, dailyFixtureValues(30), now) },
+  all: {
+    range: 'all',
+    bucket: 'week',
+    points: weeklyPoints(WEEKLY_XP.length, (i) => ({
+      xpEarned: WEEKLY_XP[i],
+      activities: Math.ceil(WEEKLY_XP[i] / 60),
+    }), now),
+  },
+};
 
 /** A level 3 learner with every section filled. */
 export const dashboardFixture: DashboardSummary = {
@@ -91,14 +129,7 @@ export const dashboardFixture: DashboardSummary = {
     mostActivePartner: minji,
   },
   streak: { days: 5, practicedToday: true },
-  trends: {
-    range: '30d',
-    bucket: 'day',
-    points: dailyPoints(30, (i) => {
-      const xpEarned = i >= 25 ? STREAK_XP[i - 25] : XP_PATTERN[i % XP_PATTERN.length];
-      return { xpEarned, activities: xpEarned === 0 ? 0 : Math.ceil(xpEarned / 60) };
-    }, now),
-  },
+  trends: trendsFixtures['30d'],
   milestones: {
     recent: [
       { badgeId: 3, name: 'Game Enthusiast', icon: '🕹️', tier: 'silver', earnedAt: isoFromNow(-2 * DAY_MS, now) },

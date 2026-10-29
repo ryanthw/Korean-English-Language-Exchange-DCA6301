@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Label } from '../ui/label';
 import { Switch } from '../ui/switch';
 import { cn } from '../ui/utils';
 import { LearningStatsCard } from './LearningStatsCard';
-import type { DashboardSummary } from './types';
+import { TrendsChart } from './TrendsChart';
+import type { DashboardRange, DashboardSummary, Trends } from './types';
 
 // Home Dashboard layout (features/home-dashboard.md → Frontend structure, task 006).
 // Each slot renders a placeholder until its widget's ticket merges; that ticket swaps in the
@@ -43,18 +44,39 @@ export function HomeDashboard() {
   // It's loaded with a dynamic import inside the DEV check so production builds don't contain it,
   // and production gets undefined, so real users never see sample data (PR #9 review).
   const [showEmpty, setShowEmpty] = useState(false);
-  const [fixtures, setFixtures] = useState<{ full: DashboardSummary; empty: DashboardSummary } | null>(null);
+  const [fixtures, setFixtures] = useState<{
+    full: DashboardSummary;
+    empty: DashboardSummary;
+    trends: Record<DashboardRange, Trends>;
+  } | null>(null);
   // Widgets show their skeleton (not their empty state) until the dev fixture arrives.
   const [fixturesLoading, setFixturesLoading] = useState<boolean>(import.meta.env.DEV);
   useEffect(() => {
     if (import.meta.env.DEV) {
       void import('./dashboardFixture')
-        .then((m) => setFixtures({ full: m.dashboardFixture, empty: m.emptyDashboardFixture }))
+        .then((m) => setFixtures({ full: m.dashboardFixture, empty: m.emptyDashboardFixture, trends: m.trendsFixtures }))
         .catch((err) => console.error('Dashboard fixture failed to load', err))
         .finally(() => setFixturesLoading(false));
     }
   }, []);
   const summary = fixtures ? (showEmpty ? fixtures.empty : fixtures.full) : undefined;
+
+  // Trend range (task 011, plan D4). D6KELE-24 replaces this with useDashboardSummary(range).
+  // In dev the fixture for the range is shown after a short delay, so the chart's loading state is visible.
+  const [range, setRange] = useState<DashboardRange>('30d');
+  const [rangeLoading, setRangeLoading] = useState(false);
+  const rangeTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(rangeTimer.current), []);
+  const handleRangeChange = (r: DashboardRange) => {
+    setRange(r);
+    if (import.meta.env.DEV) {
+      setRangeLoading(true);
+      window.clearTimeout(rangeTimer.current);
+      rangeTimer.current = window.setTimeout(() => setRangeLoading(false), 600);
+    }
+  };
+  // The empty fixture only has a 30-day series; relabel it so it isn't treated as another range's stale data.
+  const trends = fixtures ? (showEmpty ? { ...fixtures.empty.trends, range } : fixtures.trends[range]) : undefined;
 
   return (
     <div className="mx-auto w-full max-w-6xl p-4 sm:p-6">
@@ -84,8 +106,15 @@ export function HomeDashboard() {
           <LearningStatsCard data={summary?.learning} loading={fixturesLoading} />
         </div>
 
-        {/* TrendsChart (D6KELE-45): data, loading, range, onRangeChange */}
-        <WidgetPlaceholder title={t('Trends', '학습 추이')} data={summary?.trends} className={FULL_ROW} />
+        {/* D6KELE-45 */}
+        <div className={cn('grid min-w-0 grid-cols-[minmax(0,1fr)]', FULL_ROW)}>
+          <TrendsChart
+            data={trends}
+            loading={fixturesLoading || rangeLoading}
+            range={range}
+            onRangeChange={handleRangeChange}
+          />
+        </div>
 
         {/* SocialStatsCard (D6KELE-46): data, loading */}
         <WidgetPlaceholder title={t('Social stats', '소셜 통계')} data={summary?.social} />
