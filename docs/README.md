@@ -27,6 +27,7 @@ Items marked **`TODO(team)`** are open decisions. Do not resolve them in code; a
 | [design/user-flows.md](design/user-flows.md) | Key user flows for the new features |
 | [development.md](development.md) | How to run, test, and verify changes; repository hygiene |
 | [tasks/](tasks/) | Implementation tasks with acceptance criteria and reviewed agent plans |
+| [research/](research/) | Research write-ups backing design decisions (e.g. [llm-options.md](research/llm-options.md): tutor LLM choice and free-tier capacity) |
 
 ## Goals and requirement IDs (DDD Table 2)
 
