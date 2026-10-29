@@ -49,7 +49,7 @@ function offsetMs(instant, timeZone) {
  * `seconds` after midnight. The offset is re-checked once for DST. A time that doesn't
  * exist (spring-forward gap) moves forward by the gap, e.g. 02:30 → 03:30.
  */
-function localToInstant(dateStr, seconds, timeZone) {
+export function localToInstant(dateStr, seconds, timeZone) {
   const [y, m, d] = dateStr.split('-').map(Number);
   const guess = Date.UTC(y, m - 1, d, 0, 0, seconds);
   const firstOffset = offsetMs(new Date(guess), timeZone);
