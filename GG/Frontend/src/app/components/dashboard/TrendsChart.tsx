@@ -1,22 +1,13 @@
-import type { ReactNode } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 import { TrendingUp } from 'lucide-react';
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts';
 import { useLanguage } from '../../context/LanguageContext';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
-import {
-  ChartContainer,
-  ChartLegend,
-  ChartLegendContent,
-  ChartTooltip,
-  ChartTooltipContent,
-  type ChartConfig,
-} from '../ui/chart';
 import { Skeleton } from '../ui/skeleton';
 import { ToggleGroup, ToggleGroupItem } from '../ui/toggle-group';
 import { DashboardEmptyState } from './DashboardEmptyState';
 import { useEmptyStateCopy } from './emptyStates';
 import { formatNumber } from './learningStats';
-import { formatAxisNumber, formatTick, formatTooltipLabel, isTrendsEmpty, trendTotals } from './trends';
+import { isTrendsEmpty, trendTotals } from './trends';
 import type { DashboardRange, Trends } from './types';
 
 interface TrendsChartProps {
@@ -28,9 +19,10 @@ interface TrendsChartProps {
 
 const RANGES: DashboardRange[] = ['7d', '30d', 'all'];
 
-// Activities and XP as grouped bars on two Y axes (task 011, plan D1): activities on the left,
-// XP on the right. Each Y axis line is drawn in its series' color so the axes read without the
-// legend; tick text stays muted because the series colors are under 4.5:1 as small text (D6).
+// Recharts is only loaded when a chart is drawn, so it isn't in the main bundle (plan D7).
+const TrendsPlot = lazy(() => import('./TrendsPlot').then((m) => ({ default: m.TrendsPlot })));
+
+// Trends card (task 011): range toggle, the plot (TrendsPlot, plan D1) and a text summary.
 // Loading replaces only the plot and summary, so the header and range toggle don't move while a
 // new range loads (plan D2). The toggle stays usable in the empty state (D3).
 export function TrendsChart({ data, loading, range, onRangeChange }: TrendsChartProps) {
@@ -42,11 +34,6 @@ export function TrendsChart({ data, loading, range, onRangeChange }: TrendsChart
     '30d': t('30 days', '30일'),
     all: t('All time', '전체'),
   };
-  const chartConfig = {
-    activities: { label: t('Activities', '활동'), color: 'var(--chart-1)' },
-    xpEarned: { label: 'XP', color: 'var(--chart-2)' },
-  } satisfies ChartConfig;
-
   // Data for another range is stale while the new range loads: show the skeleton, not old bars.
   const isLoading = loading || (data !== undefined && data.range !== range);
 
@@ -77,49 +64,9 @@ export function TrendsChart({ data, loading, range, onRangeChange }: TrendsChart
       <figure className="flex flex-col gap-3">
         {/* The summary below is the text alternative; the plot is hidden from screen readers. */}
         <div aria-hidden="true">
-          <ChartContainer config={chartConfig} className="aspect-auto h-56 w-full">
-            <BarChart data={points} margin={{ top: 4, right: 0, bottom: 0, left: 0 }} barGap={1}>
-              <CartesianGrid vertical={false} />
-              <XAxis
-                dataKey="date"
-                tickLine={false}
-                axisLine={false}
-                tickMargin={6}
-                minTickGap={12}
-                interval="preserveStartEnd"
-                tickFormatter={(date: string) => formatTick(date, bucket, language)}
-              />
-              <YAxis
-                yAxisId="activities"
-                width={28}
-                allowDecimals={false}
-                tickLine={false}
-                axisLine={{ stroke: 'var(--color-activities)', strokeWidth: 3 }}
-                tickCount={4}
-                tickFormatter={(n: number) => formatAxisNumber(n, language)}
-              />
-              <YAxis
-                yAxisId="xp"
-                orientation="right"
-                width={36}
-                allowDecimals={false}
-                tickLine={false}
-                axisLine={{ stroke: 'var(--color-xpEarned)', strokeWidth: 3 }}
-                tickCount={4}
-                tickFormatter={(n: number) => formatAxisNumber(n, language)}
-              />
-              <ChartTooltip
-                content={
-                  <ChartTooltipContent
-                    labelFormatter={(date) => formatTooltipLabel(String(date), bucket, t, language)}
-                  />
-                }
-              />
-              <ChartLegend content={<ChartLegendContent />} />
-              <Bar yAxisId="activities" dataKey="activities" fill="var(--color-activities)" radius={[3, 3, 0, 0]} maxBarSize={20} />
-              <Bar yAxisId="xp" dataKey="xpEarned" fill="var(--color-xpEarned)" radius={[3, 3, 0, 0]} maxBarSize={20} />
-            </BarChart>
-          </ChartContainer>
+          <Suspense fallback={<Skeleton className="h-56 w-full" />}>
+            <TrendsPlot bucket={bucket} points={points} />
+          </Suspense>
         </div>
         <figcaption className="text-sm text-muted-foreground break-keep">{summary}</figcaption>
       </figure>

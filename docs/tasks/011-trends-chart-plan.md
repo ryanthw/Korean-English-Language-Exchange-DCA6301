@@ -32,6 +32,7 @@ Decided by the ticket owner, Ryan Walker, 2026-10-29.
 | # | Review item | Decision |
 |---|---|---|
 | D6 | The two Y axes have no labels or colors, so it's unclear which is which. The reviewer suggested coloring the tick text with the series colors | Each Y **axis line** is drawn in its series color (3 px stroke); the tick text stays `muted-foreground`. Colored tick text would fail WCAG AA for 12 px text: `--chart-1`/`--chart-2` are 3.6:1 on the light card and `--chart-1` is 2.9:1 on the dark card, while the muted ticks are 4.8:1 and 7.6:1 |
+| D7 | Recharts adds ~110 KB gzipped to the main chunk, so every page (including login) pays for it | The plot moves to **`TrendsPlot.tsx`**, which `TrendsChart` loads with `React.lazy`; the fallback is the plot skeleton (`h-56`), so the card doesn't change height. The header, toggle, summary and empty state stay in `TrendsChart`, so `HomeDashboard.tsx` doesn't change. Measured with `vite build`: main chunk 763.6 → 655.0 KB gzipped; `TrendsPlot` chunk 107.1 KB, fetched only on `/home` |
 
 Small implementation details (my call, listed for the report):
 
@@ -72,6 +73,6 @@ No backend, API, schema, contract or route changes.
 
 ## Risks
 
-- **Bundle size.** This is the first import of Recharts in the app (~100 KB gzip). It's already a dependency and the design names it (ui-spec.md), so no new library, but `/home` gets heavier. If it matters, `TrendsChart` can be lazy-loaded later; not in scope.
+- **Bundle size.** This is the first import of Recharts in the app (~100 KB gzip). It's already a dependency and the design names it (ui-spec.md), so no new library, but `/home` gets heavier. Addressed in review: the plot is lazy-loaded (D7).
 - **Recharts `ResponsiveContainer` in a grid item** can measure 0 width or overflow if the parent has no `min-w-0`; the card wrapper gets `min-w-0` as `LearningStatsCard`'s does.
 - **Merge order with D6KELE-24.** Both touch `HomeDashboard.tsx` (range state). Small conflict; whichever merges second resolves it.
