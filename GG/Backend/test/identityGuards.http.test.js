@@ -117,7 +117,7 @@ const actingAsB = {
     ['GET', `/api/v1/postcards/limit/${B}/${A}`],
     ['GET', `/api/v1/postcards/recent-media/${B}`],
   ],
-  'api.js: AI assistant, transcripts, dashboard': [
+  'api.js: AI assistant, transcripts': [
     ['POST', '/api/v1/ai-assistant/chat', form({ userId: B, message: 'hi' })],
     ['POST', '/api/v1/ai-assistant/save', { userId: B }],
     ['POST', '/api/v1/ai-assistant/load', { userId: B }],
@@ -125,7 +125,6 @@ const actingAsB = {
     ['GET', `/api/v1/ai-assistant/conversation/${B}`],
     ['GET', `/api/v1/ai-assistant/history/${B}`],
     ['GET', `/api/v1/getTranscripts/${B}`],
-    ['GET', `/api/v1/dashboard/${B}`],
   ],
   'games': [
     ['POST', '/api/games/submit', { userId: B, gameType: 'term-matching', score: 1, totalQuestions: 1 }],
@@ -277,7 +276,7 @@ describe('logged in as A, upload as B → 403 and no file left', () => {
   }
 });
 
-// Removed in 001b: unused by the SPA, and each exposed or changed another user's data
+// Removed in 001b (and task 009): unused by the SPA, and each exposed or changed another user's data
 // (createFriends guarded a field its handler never read; user-names returned password hashes).
 const removedRoutes = [
   ['POST', `/createFriends/${A}/${A}`, { user1_ID: B, user2_ID: NO_ROW }],
@@ -286,6 +285,8 @@ const removedRoutes = [
   ['POST', '/api/addFriend', {}],
   ['GET', '/api/v1/user-names'],
   ['GET', `/api/v1/user-names?requesterId=${A}`],
+  // Removed in task 009 (D6KELE-19): replaced by GET /api/dashboard/summary.
+  ['GET', `/api/v1/dashboard/${B}`],
 ];
 
 describe('logged in as A, removed legacy routes → 404', () => {
