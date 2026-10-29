@@ -94,7 +94,7 @@ Other dashboard endpoints:
 
 Any other user who appears in the response (partner suggestions, most active partner, online friend) is shown with **only** `id, firstName, photo` (plus `nativeLanguage, targetLanguage, score, reasons` for match suggestions). Never email, age, or other private fields.
 
-The v5 `GET /api/v1/dashboard/:userId` was removed in task 009 (D6KELE-19): nothing in the frontend called it, and it returned any user's email without an identity check. `GET /api/dashboard/summary` replaces it. The legacy `POST /Dashboard` (web.js) is unchanged.
+The v5 `GET /api/v1/dashboard/:userId` was removed in task 009 (D6KELE-19): nothing in the frontend called it, and `GET /api/dashboard/summary` replaces it.
 
 ## AI rate limiting
 
