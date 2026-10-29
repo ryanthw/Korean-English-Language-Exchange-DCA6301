@@ -4,10 +4,11 @@ import { useLanguage } from '../../context/LanguageContext';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Skeleton } from '../ui/skeleton';
 import { ToggleGroup, ToggleGroupItem } from '../ui/toggle-group';
+import { useIsMobile } from '../ui/use-mobile';
 import { DashboardEmptyState } from './DashboardEmptyState';
 import { useEmptyStateCopy } from './emptyStates';
 import { formatNumber } from './learningStats';
-import { isTrendsEmpty, trendTotals } from './trends';
+import { isTrendsEmpty, NARROW_MAX_WEEKS, plotPoints, trendTotals } from './trends';
 import type { DashboardRange, Trends } from './types';
 
 interface TrendsChartProps {
@@ -28,6 +29,7 @@ const TrendsPlot = lazy(() => import('./TrendsPlot').then((m) => ({ default: m.T
 export function TrendsChart({ data, loading, range, onRangeChange }: TrendsChartProps) {
   const { t, language } = useLanguage();
   const emptyCopy = useEmptyStateCopy();
+  const narrow = useIsMobile();
 
   const rangeLabels: Record<DashboardRange, string> = {
     '7d': t('7 days', '7일'),
@@ -50,6 +52,9 @@ export function TrendsChart({ data, loading, range, onRangeChange }: TrendsChart
   } else {
     const { bucket, points } = data;
     const totals = trendTotals(points);
+    // Long all-time series are cut to the last 26 weeks on narrow screens; the summary stays all-time (D8).
+    const shown = plotPoints(data, narrow);
+    const trimmed = shown.length < points.length;
     const activities = formatNumber(totals.activities, language);
     const xp = formatNumber(totals.xpEarned, language);
     const activityWord = totals.activities === 1 ? 'activity' : 'activities';
@@ -65,10 +70,17 @@ export function TrendsChart({ data, loading, range, onRangeChange }: TrendsChart
         {/* The summary below is the text alternative; the plot is hidden from screen readers. */}
         <div aria-hidden="true">
           <Suspense fallback={<Skeleton className="h-56 w-full" />}>
-            <TrendsPlot bucket={bucket} points={points} />
+            <TrendsPlot bucket={bucket} points={shown} />
           </Suspense>
         </div>
-        <figcaption className="text-sm text-muted-foreground break-keep">{summary}</figcaption>
+        <figcaption className="text-sm text-muted-foreground break-keep">
+          {summary}
+          {trimmed ? (
+            <span className="mt-1 block text-xs">
+              {t(`Chart shows the last ${NARROW_MAX_WEEKS} weeks`, `그래프는 최근 ${NARROW_MAX_WEEKS}주를 표시합니다`)}
+            </span>
+          ) : null}
+        </figcaption>
       </figure>
     );
   }

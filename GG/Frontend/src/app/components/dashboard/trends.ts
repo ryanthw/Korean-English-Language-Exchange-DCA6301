@@ -27,6 +27,18 @@ export function trendTotals(points: TrendPoint[]): { activities: number; xpEarne
   );
 }
 
+/** Weekly bars shown on narrow screens; more than this become ~1 px wide at 360 px (plan D8). */
+export const NARROW_MAX_WEEKS = 26;
+
+/**
+ * The points to plot: on narrow screens a weekly series keeps only its last `NARROW_MAX_WEEKS`
+ * weeks. The summary still uses every point.
+ */
+export function plotPoints(trends: Trends, narrow: boolean): TrendPoint[] {
+  if (!narrow || trends.bucket !== 'week' || trends.points.length <= NARROW_MAX_WEEKS) return trends.points;
+  return trends.points.slice(-NARROW_MAX_WEEKS);
+}
+
 function locale(language: Language): string {
   return language === 'ko' ? 'ko-KR' : 'en-US';
 }
