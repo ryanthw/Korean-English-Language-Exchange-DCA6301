@@ -119,7 +119,7 @@ export interface LearningStats {
 
 export interface SocialStats {
   friends: number;                     // accepted FriendRequest rows
-  messagesThisWeek: number;            // messages the user sent since Monday 00:00 local time
+  messagesThisWeek: number;            // messages the user sent since Monday 00:00 local time (any chat, self-chats included)
   callsAndMeetingsThisWeek: number;    // sum of UserDailyActivity.callsCompleted since Monday (local)
   mostActivePartner: PublicUser | null; // most messages exchanged (both directions) in the last 30 days
 }
@@ -247,7 +247,7 @@ Every function takes the user id from the controller (`req.user.id`), never from
 - **"This week"** = since Monday 00:00 in the user's time zone (`localDate.weekStart`).
 - **Friends** = `FriendRequest` rows with `status = 'accepted'` where the user is requester or recipient (FriendRequest is the source of truth, data-model.md).
 - **Most active partner** = the other person in `ChatModel` chats with the user (all chats with that person together, AI tutor chats excluded), ranked by messages in either direction in the last 30 days, then the most recent message, then the lower user id. Chats with oneself are skipped (task 015).
-- **Milestones ranking.** `next` ties go to the easier goal, then the lower badge id; `recent` ties to the higher badge id. A brand-new user's `next` is **not** empty while level badges are active: accounts start at level 1, which is already 1/2 of "Level 2", so it holds `Level 2 (1/2)` and `Level 5 (1/5)`. The Milestones empty state only shows when there are no active badges (task 015, D2).
+- **Milestones ranking.** `next` holds unearned badges whose goal isn't met yet; a badge that's met but not awarded yet (awards run after a game) is left out until it's awarded, so the card never shows "1/1" as a next goal. `next` ties go to the easier goal, then the lower badge id; `recent` ties to the higher badge id. A brand-new user's `next` is **not** empty while level badges are active: accounts start at level 1, which is already 1/2 of "Level 2", so it holds `Level 2 (1/2)` and `Level 5 (1/5)`. The Milestones empty state only shows when there are no active badges (task 015, D2).
 
 ### Frontend structure
 
