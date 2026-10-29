@@ -92,10 +92,10 @@ export function parseSlot({ dayOfWeek, startTime, endTime } = {}) {
 }
 
 /**
- * The first occurrence of the slot whose start is at or after `at`, read in `timeZone`
- * (UTC if invalid or unset): `{ start, end }` as Dates, or null for an unparseable slot.
- * A meeting that has already started gives next week's occurrence (task 007, Q1).
- * end ≤ start means the slot runs past midnight, so it ends the next day.
+ * The current or next occurrence of the slot, read in `timeZone` (UTC if invalid or unset):
+ * `{ start, end }` as Dates, or null for an unparseable slot. An occurrence is kept until
+ * its end, so `start` may be in the past while the meeting is running (task 013 review,
+ * supersedes task 007 Q1). end ≤ start means the slot runs past midnight, so it ends the next day.
  */
 export function nextOccurrence(slot, at = new Date(), timeZone = 'UTC') {
   const parsed = parseSlot(slot);
@@ -104,14 +104,16 @@ export function nextOccurrence(slot, at = new Date(), timeZone = 'UTC') {
   const now = new Date(at);
   const today = localDateFor(now, zone);
 
+  // Offset -1: a slot that crossed midnight may still be running.
   // Offset 7 is the same weekday next week, so the loop always finds one.
-  for (let offset = 0; offset <= 7; offset += 1) {
+  for (let offset = -1; offset <= 7; offset += 1) {
     const date = addDays(today, offset);
     if (new Date(`${date}T00:00:00Z`).getUTCDay() !== parsed.day) continue;
     const start = localToInstant(date, parsed.start, zone);
-    if (start < now) continue;
     const endDate = parsed.end > parsed.start ? date : addDays(date, 1);
-    return { start, end: localToInstant(endDate, parsed.end % DAY_SECONDS, zone) };
+    const end = localToInstant(endDate, parsed.end % DAY_SECONDS, zone);
+    if (end <= now) continue;
+    return { start, end };
   }
   return null;
 }
