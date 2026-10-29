@@ -62,9 +62,9 @@ describe('EMPTY_SECTIONS', () => {
   });
 });
 
-test('streak, social, milestones and activity are stubs until their tickets merge', () => {
-  for (const name of ['streak', 'social', 'milestones', 'activity']) assert.equal(SECTION_LOADERS[name], null, name);
-  for (const name of ['profile', 'learning', 'trends', 'upcoming', 'recommendations']) assert.equal(typeof SECTION_LOADERS[name], 'function', name);
+test('streak and activity are stubs until their tickets merge', () => {
+  for (const name of ['streak', 'activity']) assert.equal(SECTION_LOADERS[name], null, name);
+  for (const name of ['profile', 'learning', 'social', 'trends', 'milestones', 'upcoming', 'recommendations']) assert.equal(typeof SECTION_LOADERS[name], 'function', name);
 });
 
 /** Loaders that return recognizable values and record their calls. */

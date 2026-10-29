@@ -77,6 +77,12 @@ describe('GET /api/dashboard/summary', () => {
     server?.close();
     if (hasDb && created.length) {
       const { Op } = db.Sequelize;
+      // Chats: the v5 import's FKs don't cascade, so messages, then chats, before the accounts.
+      const chats = await db.ChatModel.findAll({ where: { [Op.or]: [{ senderId: created.map(String) }, { receiverId: created.map(String) }] }, attributes: ['id'], raw: true });
+      if (chats.length) {
+        await db.MessageModel.destroy({ where: { chatId: chats.map((c) => c.id) } });
+        await db.ChatModel.destroy({ where: { id: chats.map((c) => c.id) } });
+      }
       await db.FriendRequest.destroy({ where: { [Op.or]: [{ requesterId: created }, { recipientId: created }] } });
       await db.Meeting.destroy({ where: { [Op.or]: [{ user1_id: created }, { user2_id: created }] } });
       for (const model of ['GameSession', 'UserBadge', 'UserQuestProgress', 'UserDailyActivity', 'RecommendationDismissal']) {
@@ -109,21 +115,25 @@ describe('GET /api/dashboard/summary', () => {
       assert.deepEqual(body.profile, {
         firstName: 'Newbie', photo: null, nativeLanguage: null, targetLanguage: null, proficiency: null, profileComplete: false,
       });
-      for (const name of ['learning', 'social', 'streak', 'milestones', 'upcoming', 'activity']) {
+      for (const name of ['learning', 'social', 'streak', 'upcoming', 'activity']) {
         assert.deepEqual(body[name], EMPTY_SHAPES[name], name);
       }
+      // Level 1 is already 1/2 of "Level 2", so a new user's next badges aren't empty (task 015, D2).
+      assert.deepEqual(body.milestones.recent, []);
+      assert.deepEqual(body.milestones.next.map((b) => [b.name, b.progress, b.goal]), [['Level 2', 1, 2], ['Level 5', 1, 5]]);
       assert.equal(body.trends.range, '30d');
       assert.equal(body.trends.points.length, 30);
       assert.equal(body.trends.points.at(-1).date, localDateFor(new Date(), 'UTC')); // no profile → UTC
       assert.ok(body.trends.points.every((p) => p.xpEarned === 0 && p.activities === 0));
       // A new user still gets the rule cards (plan D2): no friends → find-partner, no game today →
-      // play-today, and a quest card when the DB has an active individual quest (rule 8).
+      // play-today, and a quest card when the DB has an active individual quest (rule 8). With only
+      // two cards, the fill adds the closest badge, Level 2 (task 015).
       const keys = body.recommendations.map((r) => r.key);
       const activeQuests = await db.Quest.count({ where: { isActive: true, type: 'individual' } });
       assert.equal(keys[0], 'find-partner');
       assert.equal(keys.at(-1), 'play-today');
       assert.deepEqual(keys.filter((k) => !['find-partner', 'play-today'].includes(k)).map((k) => k.split(':')[0]),
-        activeQuests > 0 ? ['quest'] : []);
+        activeQuests > 0 ? ['quest'] : ['badge']);
     });
 
     test('range: 7d → 7 points, all → weekly, anything else → 30d (AC2)', async () => {
@@ -177,6 +187,34 @@ describe('GET /api/dashboard/summary', () => {
         assert.ok(!rawA.includes(secret), `A's summary contains ${secret}`);
       }
       assert.ok(!JSON.stringify(forB).includes(a.email));
+    });
+    test('social and milestones come from their services (task 015, D6KELE-44)', async () => {
+      const c = await createUser('Cal');
+      const d = await createUser('Dee', { profileImage: '/uploads/dee.png', lastName: 'Secretdee' });
+      await createProfile(c, { default_time_zone: 'America/New_York' });
+      await createProfile(d);
+      await db.FriendRequest.create({
+        requesterId: d.id, recipientId: c.id, pairUser1Id: Math.min(c.id, d.id), pairUser2Id: Math.max(c.id, d.id),
+        status: 'accepted', lastActionBy: c.id,
+      });
+      const chat = await db.ChatModel.create({ senderId: String(c.id), receiverId: String(d.id) });
+      await db.MessageModel.create({ chatId: chat.id, senderId: c.id, text: 'hi' });
+      await db.MessageModel.create({ chatId: chat.id, senderId: d.id, text: 'hello' });
+      const firstSteps = await db.Badge.findOne({ where: { name: 'First Steps' } });
+      if (firstSteps) await db.UserBadge.create({ userId: c.id, badgeId: firstSteps.id, earnedAt: new Date() });
+
+      const body = (await summaryFor(await seedSession(c.id))).body;
+      assertSummaryShape(body);
+      assert.deepEqual(body.social, {
+        friends: 1, messagesThisWeek: 1, callsAndMeetingsThisWeek: 0,
+        mostActivePartner: { id: d.id, firstName: 'Dee', photo: '/uploads/dee.png' },
+      });
+      if (firstSteps) assert.deepEqual(body.milestones.recent.map((b) => b.badgeId), [firstSteps.id]);
+      assert.equal(body.milestones.next.length, 2);
+      // With a friend, rule 5 no longer fires (it did for everyone while social was a stub).
+      assert.ok(!body.recommendations.some((r) => r.key === 'find-partner'));
+      const raw = JSON.stringify(body);
+      for (const secret of [d.email, 'Secretdee']) assert.ok(!raw.includes(secret), `C's summary contains ${secret}`);
     });
 
     test('a dismissed play-today card is gone from the next summary (AC7)', async () => {

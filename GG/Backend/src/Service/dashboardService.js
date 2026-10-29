@@ -3,6 +3,8 @@ import { localDateFor } from './localDate.js';
 import { buildTrendPoints, getLearningProgress, getTrends, normalizeRange, shapeLearning } from './progressService.js';
 import { emptyUpcoming, getUpcoming } from './upcomingService.js';
 import { getRecommendations } from './recommendationService.js';
+import { getSocialStats } from './socialStatsService.js';
+import { getDashboardMilestones } from './milestoneService.js';
 
 // ── Home Dashboard summary (task 009, D6KELE-19; home-dashboard.md → Integration contract) ──
 
@@ -60,10 +62,10 @@ export const EMPTY_SECTIONS = Object.freeze({
 export const SECTION_LOADERS = Object.freeze({
   profile: (userId) => getProfileSummary(userId),
   learning: (userId) => getLearningProgress(userId),
-  social: null, // D6KELE-44 → socialStatsService.getSocialStats
+  social: (userId, { at }) => getSocialStats(userId, { at }),
   streak: null, // D6KELE-21 → streakService.getStreak
   trends: (userId, { range, at }) => getTrends(userId, range, { at }),
-  milestones: null, // D6KELE-44 → milestoneService.getDashboardMilestones
+  milestones: (userId) => getDashboardMilestones(userId),
   upcoming: (userId, { at }) => getUpcoming(userId, { at }),
   activity: null, // D6KELE-49 → activityFeedService.getActivityFeed
   recommendations: (userId, sections, { at }) => getRecommendations(userId, sections, { at }),
