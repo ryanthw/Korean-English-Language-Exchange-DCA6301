@@ -5,6 +5,7 @@ import { Label } from '../ui/label';
 import { Switch } from '../ui/switch';
 import { cn } from '../ui/utils';
 import { LearningStatsCard } from './LearningStatsCard';
+import { ProfileSummaryCard } from './ProfileSummaryCard';
 import { TrendsChart } from './TrendsChart';
 import type { DashboardRange, DashboardSummary, Trends } from './types';
 
@@ -97,8 +98,10 @@ export function HomeDashboard() {
         {/* RecommendationsSection (D6KELE-48): data, loading, onDismiss */}
         <WidgetPlaceholder title={t('For you', '추천')} data={summary?.recommendations} className={FULL_ROW} />
 
-        {/* ProfileSummaryCard (D6KELE-16): data, loading */}
-        <WidgetPlaceholder title={t('Your profile', '내 프로필')} data={summary?.profile} className="md:col-span-2 lg:col-span-1" />
+        {/* D6KELE-16 */}
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] md:col-span-2 lg:col-span-1">
+          <ProfileSummaryCard data={summary?.profile} loading={fixturesLoading} />
+        </div>
         {/* StreakCard (D6KELE-11): data, loading */}
         <WidgetPlaceholder title={t('Streak', '연속 학습')} data={summary?.streak} />
         {/* D6KELE-13. Widgets take no className, so the wrapper gives the grid item min-w-0 (no overflow). */}

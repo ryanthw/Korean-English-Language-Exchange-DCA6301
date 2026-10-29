@@ -22,7 +22,9 @@ const PROFICIENCIES: Record<string, [en: string, ko: string]> = {
 function label(table: Record<string, [string, string]>, value: string | null | undefined, t: Translate): string | null {
   const trimmed = typeof value === 'string' ? value.trim() : '';
   if (!trimmed) return null;
-  const known = table[trimmed.toLowerCase()];
+  // hasOwn, so a stored value like "constructor" isn't matched against Object.prototype.
+  const key = trimmed.toLowerCase();
+  const known = Object.hasOwn(table, key) ? table[key] : undefined;
   return known ? t(known[0], known[1]) : trimmed;
 }
 
