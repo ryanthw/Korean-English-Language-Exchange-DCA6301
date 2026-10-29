@@ -1,6 +1,6 @@
 # Task 013 plan — "Up next" card: upcoming meetings and pending requests (frontend)
 
-Status: **agent-proposed; D1, D2, D4 approved as recommended and D3 decided as (b) by the ticket owner, Brock Stoller, 2026-10-28. Implementing.**
+Status: **agent-proposed; D1, D2, D4 approved as recommended and D3 decided as (b) by the ticket owner, Brock Stoller, 2026-10-28. Implemented; PR #17 review changes applied 2026-10-29.**
 
 Task: Jira **D6KELE-14** "Build upcoming conversations section - Frontend" (Epic D6KELE-4, Sprint 1). No `docs/tasks/013-*.md` task file; the scope is the ticket plus [features/home-dashboard.md](../features/home-dashboard.md) → "Integration contract (Sprint 1)". Backend is D6KELE-23 ([task 007](007-upcoming-conversations-plan.md)); inline Accept/Decline is D6KELE-51.
 
@@ -26,26 +26,26 @@ Branch: `task/013-up-next-card`. (007 is the backend plan for this section; orig
 | D3 | What do pending items show for `detail`? | (a) Team name for team invites; challenges would show nothing (the raw `gameType` is a code like `term-matching` or `vocab`, not user-facing). (b) Show `detail` as-is for both. (c) A small gameType → EN/KO label map with raw fallback. | **(b)**, decided 2026-10-28: show it as-is, polish later. (a) was recommended: it never shows an untranslated code and invents no game-name copy. (c) is a one-file follow-up once the team lists the game types |
 | D4 | Is a pending item row linked? | (a) Read-only, no link; the count rows above it link. (b) Link each row to the same route as its count row. | **(b)**: costs nothing, and D6KELE-51 puts its buttons in a fixed slot at the row's right edge (a link wrapping buttons is invalid HTML, so the link covers the left part only) |
 
-Small implementation details (my call, for the report): icons from `lucide-react` (`CalendarClock`, `UserPlus`, `Swords`, `Users`, `PhoneIncoming`); `Intl.DateTimeFormat` locale `en-US` / `ko-KR` from `useLanguage().language`; Today/Tomorrow labels via `t()`; the 10-minute window is a named constant `JOIN_LEAD_MS`.
+Small implementation details (my call, for the report): icons from `lucide-react` (`CalendarClock` for the empty state, `ChevronRight` on linked rows; the pending rows have no icons); `Intl.DateTimeFormat` locale `en-US` / `ko-KR` from `useLanguage().language`; Today/Tomorrow labels via `t()`; the 10-minute window is a named constant `JOIN_LEAD_MS`.
 
 ## Files
 
 | File | Change |
 |---|---|
-| `GG/Frontend/src/app/components/dashboard/upNext.ts` | **New.** Pure helpers, no React: `parseOffsetMinutes(iso)`, `localParts(iso)` (wall-clock date/time in the string's offset), `dayKind(startsAt, now)` → `'today' \| 'tomorrow' \| 'other'`, `formatMeetingTime(startsAt, language)`, `formatMeetingDay(startsAt, language)`, `isJoinable(startsAt, endsAt, now)` (`start − 10 min ≤ now < end`), `pendingRows(pending)` (non-zero counts only, in the ticket's order), `isUpNextEmpty(data)` |
+| `GG/Frontend/src/app/components/dashboard/upNext.ts` | **New.** Pure helpers, no React: `parseOffsetMinutes(iso)`, `dayKind(startsAt, now)` → `'today' \| 'tomorrow' \| 'other'`, `formatMeetingTime(startsAt, language)`, `formatMeetingDate(startsAt, language)`, `isJoinable(startsAt, endsAt, now)` (`start − 10 min ≤ now < end`), `pendingRows(pending)` (non-zero counts only, in the ticket's order), `isUpNextEmpty(data)` |
 | `GG/Frontend/src/app/components/dashboard/UpNextCard.tsx` | **New.** Props `{ data?: Upcoming; loading?: boolean; onChanged?: () => void }` (contract). Card titled "Up next / 다음 일정". States: loading → skeleton with the final layout; `!data \|\| isUpNextEmpty` → `DashboardEmptyState` with `copy.upcoming`; else data. `onChanged` is accepted and unused (D6KELE-51 calls it) |
 | `GG/Frontend/src/app/components/dashboard/HomeDashboard.tsx` | **Edit.** Replace the "Up next" placeholder with `<UpNextCard data={summary?.upcoming} loading={fixturesLoading} />` in the same full-width grid slot (wrapper `grid min-w-0 grid-cols-[minmax(0,1fr)]` plus `FULL_ROW`, as the learning card does) |
 
-No backend, API, schema, route or contract changes. `types.ts` and the fixtures are used as they are.
+No API, schema or route changes. **Scope change (PR #17 review, 2026-10-29):** the review asked for one backend fix in this PR so Join works until `endsAt` with real data. `nextOccurrence` (`meetingSchedule.js`) now keeps an occurrence until its end (loop starts at offset -1; skips only when `end <= now`), with tests in `meetingSchedule.test.js` and `upcomingService.test.js`, and the "Meeting times" line in `home-dashboard.md` reworded. This supersedes task 007 Q1 (A). `meetingSoon` is unaffected (it filters `ms >= 0`). The D6KELE-23 owner must be told. `types.ts` and the fixtures are used as they are.
 
 ## Layout of the data state
 
 - **Meetings (≤ 5, defensively `slice(0, 5)`).** Row: `UserAvatar size="sm"`, first name, day label ("Today" / "Tomorrow" / weekday + date) and time ("3:00 PM" / "오후 3:00"), topic on a second line if present (truncated, `min-w-0`). Right side: a `Button` "Join" → `/call/{id}` when `isJoinable`, otherwise the whole row is a `Link` to `/schedule`. Rows never overflow at 360 px (the name/topic block is `min-w-0 truncate`; Join is `shrink-0`).
-- **Pending summary.** One row per non-zero count: "N friend requests" → `/partners`, "N challenges" → `/games`, "N team invites" → `/games`, "N call invites" with no link (count only). Counts of 0 render nothing. Plural-safe wording that works for 1 (e.g. "Friend requests: 1") so no English/Korean plural rules are needed.
+- **Pending summary.** One row per non-zero count: "Friend requests: N" → `/partners`, "Challenges: N" → `/games`, "Team invites: N" → `/games`, "Call invites: N" with no link (count only). Counts of 0 render nothing. Plural-safe wording that works for 1 (e.g. "Friend requests: 1") so no English/Korean plural rules are needed.
 - **Pending items (read-only, ≤ 10).** Row: `UserAvatar`, first name, a short sentence per `type` ("sent you a friend request" / "challenged you · {gameType}" / "invited you to {team}"), then an empty `div` (`data-slot="item-actions"`, `shrink-0`) at the right edge, sized for two buttons; D6KELE-51 fills it. Rows link per D4.
 - The section is hidden when there are no items; the card shows meetings, the pending block, or both.
 
-Bilingual strings are all via `t('English', '한국어')`; Korean drafts will be listed in the PR for Dr. Kim.
+Bilingual strings are all via `t('English', '한국어')`; Korean drafts will be listed in the PR for Dr. Kim (review addition: `{name}님과 통화 참여` for the Join link's aria-label).
 
 ## Steps
 
@@ -64,4 +64,5 @@ Bilingual strings are all via `t('English', '한국어')`; Korean drafts will be
 
 - **Merge order with D6KELE-51.** It edits `UpNextCard.tsx`. The reserved `item-actions` slot and the unused `onChanged` prop keep that change additive. Tell its owner once this merges.
 - **Skeleton vs data height.** The data height varies with the number of rows; the skeleton shows one meeting row, a summary row and two item rows. Small layout shift is accepted; the empty state reuses `DashboardEmptyState`'s `min-h-40`.
+- **Review changes (2026-10-29):** `parseOffsetMinutes` returns NaN when there is no offset (so display and Join window can't disagree); loading skeleton text column gets `min-w-0`; Join links get a per-partner `aria-label`; meeting name and detail lines get `title`.
 - **Korean strings** are drafts until Dr. Kim reviews them (ui-spec.md).

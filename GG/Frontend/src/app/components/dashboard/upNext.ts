@@ -9,10 +9,15 @@ export const JOIN_LEAD_MS = 10 * 60 * 1000;
 const MINUTE_MS = 60 * 1000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
 
-/** Offset in minutes from an ISO-8601 string ("…+09:00", "…-0500", "…Z"); 0 if there is none. */
+/**
+ * Offset in minutes from an ISO-8601 string ("…+09:00", "…-0500", "…Z"). NaN if there is
+ * none: without an offset the display (this offset) and `Date.parse` (browser-local) would
+ * disagree, so the string fails like any other unparsable one.
+ */
 export function parseOffsetMinutes(iso: string): number {
+  if (/Z$/i.test(iso)) return 0;
   const m = /([+-])(\d{2}):?(\d{2})$/.exec(iso);
-  if (!m) return 0;
+  if (!m) return NaN;
   const minutes = Number(m[2]) * 60 + Number(m[3]);
   return m[1] === '-' ? -minutes : minutes;
 }

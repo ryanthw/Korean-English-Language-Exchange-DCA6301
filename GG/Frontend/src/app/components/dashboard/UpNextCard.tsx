@@ -81,7 +81,7 @@ export function UpNextCard({ data, loading }: UpNextCardProps) {
       <div className="space-y-4">
         <div className="flex items-center gap-3">
           <Skeleton className="h-8 w-8 shrink-0 rounded-full" />
-          <div className="flex-1 space-y-2">
+          <div className="min-w-0 flex-1 space-y-2">
             <Skeleton className="h-4 w-32" />
             <Skeleton className="h-3 w-48 max-w-full" />
           </div>
@@ -105,15 +105,13 @@ export function UpNextCard({ data, loading }: UpNextCardProps) {
           <ul className="space-y-1">
             {meetings.map((m) => {
               const joinable = isJoinable(m.startsAt, m.endsAt, now);
+              const detail = `${dayLabel(m.startsAt)} · ${formatMeetingTime(m.startsAt, language)}${m.topic ? ` · ${m.topic}` : ''}`;
               const info = (
                 <>
                   <UserAvatar seed={m.partner.id} name={m.partner.firstName} profileImage={m.partner.photo} size="sm" className="shrink-0" />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{m.partner.firstName}</p>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {dayLabel(m.startsAt)} · {formatMeetingTime(m.startsAt, language)}
-                      {m.topic ? ` · ${m.topic}` : ''}
-                    </p>
+                    <p className="truncate text-sm font-medium" title={m.partner.firstName}>{m.partner.firstName}</p>
+                    <p className="truncate text-xs text-muted-foreground" title={detail}>{detail}</p>
                   </div>
                 </>
               );
@@ -123,7 +121,12 @@ export function UpNextCard({ data, loading }: UpNextCardProps) {
                     <div className="flex items-center gap-3 rounded-lg p-2">
                       {info}
                       <Button asChild size="sm" className="shrink-0">
-                        <Link to={`/call/${m.id}`}>{t('Join', '참여')}</Link>
+                        <Link
+                          to={`/call/${m.id}`}
+                          aria-label={t(`Join call with ${m.partner.firstName}`, `${m.partner.firstName}님과 통화 참여`)}
+                        >
+                          {t('Join', '참여')}
+                        </Link>
                       </Button>
                     </div>
                   ) : (
