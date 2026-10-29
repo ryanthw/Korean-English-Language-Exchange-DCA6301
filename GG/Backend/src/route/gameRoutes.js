@@ -101,7 +101,7 @@ router.post('/award-xp', self('body.userId'), async (req, res) => {
 // POST /api/games/submit
 // Body: { userId, gameType, score, totalQuestions }
 // gameType: 'term-matching' | 'grammar-quiz' | 'pronunciation-drill'
-router.post('/submit', async (req, res) => {
+router.post('/submit', self('body.userId'), async (req, res) => {
   try {
     const { userId, gameType, score, totalQuestions } = req.body;
  

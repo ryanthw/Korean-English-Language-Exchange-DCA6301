@@ -2,6 +2,7 @@ import express from 'express';
 import db from '../models/index.js';
 import { CHALLENGE_XP_BONUS, xpForLevel } from '../Service/gameConfig.js';
 import { recordActivity } from '../Service/dailyActivityService.js';
+import { self } from '../middleware/auth.js';
 
 const router = express.Router();
 
@@ -53,7 +54,7 @@ async function getFriendOptions(userId) {
 }
 
 // GET /api/challenges/friends/:userId  — friend list formatted for opponent selector
-router.get('/friends/:userId', async (req, res) => {
+router.get('/friends/:userId', self('params.userId'), async (req, res) => {
   try {
     const userId = Number(req.params.userId);
     if (!userId) return res.status(400).json({ error: 'userId is required' });
@@ -73,7 +74,7 @@ router.get('/friends/:userId', async (req, res) => {
 });
 
 // POST /api/challenges  — send a challenge to another user
-router.post('/', async (req, res) => {
+router.post('/', self('body.challengerId'), async (req, res) => {
   try {
     const { challengerId, challengedId, gameType, difficulty } = req.body;
     if (!challengerId || !challengedId || !gameType) {
@@ -251,7 +252,7 @@ router.get('/:id', async (req, res) => {
 });
 
 // PUT /api/challenges/:id/accept  — accept a challenge
-router.put('/:id/accept', async (req, res) => {
+router.put('/:id/accept', self('body.userId'), async (req, res) => {
   try {
     const { userId } = req.body || {};
     const challenge = await db.Challenge.findByPk(req.params.id);
@@ -273,7 +274,7 @@ router.put('/:id/accept', async (req, res) => {
 });
 
 // PUT /api/challenges/:id/decline  — decline a challenge
-router.put('/:id/decline', async (req, res) => {
+router.put('/:id/decline', self('body.userId'), async (req, res) => {
   try {
     const { userId } = req.body || {};
     const challenge = await db.Challenge.findByPk(req.params.id);
@@ -295,7 +296,7 @@ router.put('/:id/decline', async (req, res) => {
 });
 
 // POST /api/challenges/:id/submit-score  — submit a player's score for a challenge
-router.post('/:id/submit-score', async (req, res) => {
+router.post('/:id/submit-score', self('body.userId'), async (req, res) => {
   try {
     const { userId, score } = req.body;
     if (!userId || score === undefined) {
@@ -347,7 +348,7 @@ router.post('/:id/submit-score', async (req, res) => {
 
 // DELETE /api/challenges/:id — body { userId }
 // Either party can remove a challenge (hard delete).
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', self('body.userId'), async (req, res) => {
   try {
     const id = Number(req.params.id);
     const userId = Number(req.body?.userId);

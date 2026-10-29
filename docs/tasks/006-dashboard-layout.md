@@ -6,6 +6,7 @@
 | Specs | [features/home-dashboard.md](../features/home-dashboard.md) → "Integration contract (Sprint 1)" (response types, frontend structure, widget rules, empty shapes), [design/ui-spec.md](../design/ui-spec.md) (Figma prototype, components, tokens, 360 px), [design/user-flows.md](../design/user-flows.md) → 4. Home Dashboard |
 | Owner / reviewers | Owner: Daniel Lim. Reviewers: owners of D6KELE-11/13/14/16 (build against the fixture) and D6KELE-24 (moves the types into `dashboardApi.ts`) |
 | Branch | `task/006-dashboard-layout` (PR 1: types + fixtures), then `task/006b-dashboard-layout` (PR 2: page layout). See the plan |
+| Pull requests | [#9](https://github.com/ryanthw/Korean-English-Language-Exchange-DCA6301/pull/9) types + fixtures (merged 2026-10-26), [#11](https://github.com/ryanthw/Korean-English-Language-Exchange-DCA6301/pull/11) `/home` layout |
 | Plan | [006-dashboard-layout-plan.md](006-dashboard-layout-plan.md) |
 | Depends on | Nothing. D6KELE-24 (`dashboardApi.ts`) hasn't merged, so the contract's types go in a local `types.ts` (allowed by the ticket) |
 

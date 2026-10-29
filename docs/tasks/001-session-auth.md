@@ -7,7 +7,7 @@
 | Owner / reviewers | Owner: Davis Ryan. Reviewers: Brock Stoller, Ryan Walker, Daniel Lim |
 | Branch | `task/001-session-auth` |
 | Plan | [001-session-auth-plan.md](001-session-auth-plan.md) (agent-proposed; team-approved with changes 2026-10-11) |
-| Delivery | **001a** (branch `task/001a-sessions`): scope items 1–5, 7–11 → acceptance 1–3, 5–11. **001b** (branch `task/001b-identity-guards`): scope item 6 → acceptance 3, 4, 9 re-checked per router |
+| Delivery | **001a** (branch `task/001a-sessions`): scope items 1–5, 7–11 → acceptance 1–3, 5–11. **001b** (branch `task/001b-identity-guards`): scope item 6 → acceptance 3, 4, 9 re-checked per router. 001b implemented 2026-10-24 (D6KELE-52) |
 
 ## Why this is first
 
@@ -25,7 +25,7 @@ The AI Tutor, the Home Dashboard and the per-user AI rate limits all need to kno
 6. **Identity enforcement for existing endpoints.** Where a v5 endpoint takes the *acting* user's id from the path/body/query (`userId`, `senderId`, `requesterId`, `ownerId`, `challengerId`, `inviterId`, `callerId`, …), the server rejects a value that differs from `req.user.id` with **403** `{ code: "FORBIDDEN" }`. Endpoints that legitimately read *another* user's public data (profile view, game profile, badges) stay readable to any logged-in user.
 7. **Explicit ownership checks** on the highest-risk endpoints: `DELETE /api/v1/delete-user/:id`, `POST /api/v1/create-profile`, `PUT /api/v1/update-profile` (both use `req.body.id`), `POST /api/games/award-xp`, chat/message endpoints (participant check via `privacyService.assertParticipant`).
 8. **Remove unused, dangerous v1 endpoints.** `GET /api/v1/users` returns `SELECT * FROM useraccount`, **including every email and password hash**. `POST /api/v1/create-user` and `PUT /api/v1/update-user` are tutorial leftovers that write arbitrary accounts. The frontend uses none of them. Also, `GET /api/getUser/:userId` (used by the Games profile page) returns the full `useraccount` row **including `password`**. Exclude it.
-9. **Legacy non-`/api` routes in `web.js`** (`/Register`, `/CreateProfile`, `/UpdateProfile`, `/Dashboard`, `/findFriends`, `/createFriends/:id1/:id2`, `/populateData`, `/Chat*`, `/Message*`, `/Translator`) are unused by the current frontend. **Keep them, but behind `requireAuth`** (team decision). Identity guards apply where they take a user id.
+9. **Legacy non-`/api` routes in `web.js`** (`/Register`, `/CreateProfile`, `/UpdateProfile`, `/Dashboard`, `/findFriends`, `/createFriends/:id1/:id2`, `/populateData`, `/Chat*`, `/Message*`, `/Translator`) are unused by the current frontend. **Keep them, but behind `requireAuth`** (team decision). Identity guards apply where they take a user id. *Revised in the 001b review (2026-10-26):* `/Dashboard`, `/findFriends`, `/createFriends/:id1/:id2` and `/api/addFriend` are **removed**, along with `GET /api/v1/user-names`. They exposed or changed another user's data and nothing calls them.
 10. **Frontend.** `AuthContext` determines login state from `GET /api/auth/me` on load (not from sessionStorage alone). An Axios response interceptor sends any 401 to `/login`. Logout calls `POST /api/logout` before clearing local state. The frontend may keep sending its own `userId` in existing calls (they will match), so existing pages keep working without a rewrite.
 11. **Tests + config.** Automated tests for the middleware and the auth endpoints. `SESSION_SECRET` added to `.env.example` (done) and documented for Plesk.
 

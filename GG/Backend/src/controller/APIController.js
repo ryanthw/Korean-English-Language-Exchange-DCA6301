@@ -185,39 +185,6 @@ const getUserPreferences = async (req , res) => {
     });
   }
 }
-//TOWNSHEND: I created a simpler function that isolated the user firstName and lastName
-// but may not be good for sorting.
-const getUserNames = async (req, res) => {
-    try {
-      const requesterId = Number(req.query.requesterId || 0);
-      if (requesterId) {
-        const requesterProfile = await getProfileByUserId(requesterId);
-        if (!isProfileComplete(requesterProfile)) {
-          return res.status(403).json({
-            message: 'Complete your profile before searching for friends.',
-            code: 'PROFILE_INCOMPLETE',
-          });
-        }
-      }
-
-      const sql = requesterId
-        ? `SELECT * FROM useraccount WHERE id <> ?`
-        : `SELECT * FROM useraccount`;
-      const params = requesterId ? [requesterId] : [];
-      const [users] = await pool.execute(sql, params); // uses mysql2 function to access database
-      res.status(200).json({
-        message: 'ok',
-        data: users
-      });
-    } catch (error) {
-      console.error('Error retrieving user names:', error); // Log error details
-      res.status(500).json({
-        message: 'Error retrieving user names',
-        error: error.message
-      });
-    }
-};
-
 /**
  * Discover users for Find Friends: join account + profile, optional filters on learning goal,
  * communication style, commitment, optional name/email search; sort by affinity or name.
@@ -887,6 +854,9 @@ let removeTrueFriend = async (req, res) => {
     const didDelete = isPostgres ? result.length > 0 : result.affectedRows > 0;
     if (didDelete) {
       const { a, b } = sortedPair(userId1, userId2);
+      // selfAny lets the caller be either id; record the session user as the one who removed.
+      const actorId = req.user.id;
+      const otherId = actorId === userId1 ? userId2 : userId1;
       await pool.execute(
         isPostgres
           ? `
@@ -915,7 +885,7 @@ let removeTrueFriend = async (req, res) => {
             blockedUntil = DATE_ADD(NOW(), INTERVAL ${READD_COOLDOWN_HOURS} HOUR),
             updatedAt = NOW()
           `,
-        [userId1, userId2, a, b, userId1]
+        [actorId, otherId, a, b, actorId]
       );
 
       res.status(200).json({
@@ -1423,7 +1393,7 @@ let moveMeeting = async (req, res) => {
 };
 
 const APIController = {
-    addFriend, deleteUser, getUserNames, getDiscoverUsers, getUserPreferences, getUserProfile, getProfileCustomizationOptions, updateRating,
+    addFriend, deleteUser, getDiscoverUsers, getUserPreferences, getUserProfile, getProfileCustomizationOptions, updateRating,
     addComment, getUserProficiencyAndRating, addToFriendsList, getFriendsList, removeFriend, addTrueFriend, removeTrueFriend,
     getTrueFriendsList, getFriendsLeaderboard, getUserAvailability, createMeeting, deleteMeeting, moveMeeting, createZoomMeetingLink, createAgoraRtcToken,
     getFriendRequests, acceptFriendRequest, rejectFriendRequest

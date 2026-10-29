@@ -8,7 +8,7 @@ import express from 'express';
 import db from '../models/index.js';
 import { xpForLevel } from '../Service/gameConfig.js';
 import { recordActivity } from '../Service/dailyActivityService.js';
-import { devOnly } from '../middleware/auth.js';
+import { devOnly, self } from '../middleware/auth.js';
 
 const router = express.Router();
 
@@ -150,7 +150,7 @@ router.delete('/:id', devOnly, async (req, res) => {
 
 // GET /api/quests/user/:userId
 // Returns all active quests with this user's progress attached
-router.get('/user/:userId', async (req, res) => {
+router.get('/user/:userId', self('params.userId'), async (req, res) => {
   try {
     const { userId } = req.params;
     const quests = await db.Quest.findAll({
@@ -201,7 +201,7 @@ router.get('/user/:userId', async (req, res) => {
 // Called by a game when a relevant action is completed
 // Body: { userId, gameType }
 // Finds all matching active quests and increments progress
-router.post('/user/increment', async (req, res) => {
+router.post('/user/increment', self('body.userId'), async (req, res) => {
   try {
     const { userId, gameType } = req.body;
     if (!userId || !gameType) {
@@ -426,7 +426,7 @@ router.get('/team-vs/:teamId/:opponentTeamId', async (req, res) => {
 // Called by a game when a team member completes a relevant action
 // Body: { userId, gameType }
 // Finds the user's team and increments matching team quest progress
-router.post('/team/increment', async (req, res) => {
+router.post('/team/increment', self('body.userId'), async (req, res) => {
   try {
     const { userId, gameType } = req.body;
     if (!userId || !gameType) {
