@@ -55,6 +55,11 @@ describe('shapeDashboardMilestones', () => {
     assert.deepEqual(next.map((b) => b.badgeId), [6, 7]);
   });
 
+  test('next: a met but unawarded goal is left out, not shown as 1/1 (task 015, D7)', () => {
+    const { next } = shapeDashboardMilestones([badge(1, 1, 1), badge(2, 10, 10), badge(3, 10, 6), badge(4, 10, 3)]);
+    assert.deepEqual(next.map((b) => [b.badgeId, b.progress, b.goal]), [[3, 6, 10], [4, 3, 10]]);
+  });
+
   test('a new user: no recent, next = the level badges (level 1 is already 1/2 of Level 2, D2)', () => {
     const level = (id, value) => badge(id, value, 1, { criteriaType: 'level_reached', category: 'level' });
     const { recent, next } = shapeDashboardMilestones([

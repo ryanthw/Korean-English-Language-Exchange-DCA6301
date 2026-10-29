@@ -188,8 +188,10 @@ const NEXT_LIMIT = 2;
 
 /**
  * The dashboard's `milestones` section (features/home-dashboard.md → Milestones) from
- * getAllBadgesWithProgress's output. `recent`: earned, newest first. `next`: not earned,
- * closest to done (progress / goal) first, then the easier goal, then the lower id (task 015, D3).
+ * getAllBadgesWithProgress's output. `recent`: earned, newest first. `next`: not earned and
+ * goal not yet met, closest to done (progress / goal) first, then the easier goal, then the
+ * lower id (task 015, D3). A met but unawarded badge (checkAndAwardBadges only runs after a
+ * game) would read "1/1" as the next goal, so it's left out until it's awarded (task 015, D7).
  */
 export function shapeDashboardMilestones(badges) {
   const recent = badges
@@ -206,7 +208,7 @@ export function shapeDashboardMilestones(badges) {
 
   const ratio = b => b.currentProgress / b.criteriaValue;
   const next = badges
-    .filter(b => !b.earned && b.criteriaValue > 0)
+    .filter(b => !b.earned && b.criteriaValue > 0 && b.currentProgress < b.criteriaValue)
     .sort((a, b) => ratio(b) - ratio(a) || a.criteriaValue - b.criteriaValue || a.id - b.id)
     .slice(0, NEXT_LIMIT)
     .map(b => ({

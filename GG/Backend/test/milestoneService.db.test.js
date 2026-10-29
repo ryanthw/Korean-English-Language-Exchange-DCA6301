@@ -161,14 +161,10 @@ describe('milestoneService', { skip: !hasDb && 'DB_HOST not set' }, () => {
       assert.equal(recent[0].earnedAt, '2026-10-20T10:00:00.000Z');
       assert.deepEqual(Object.keys(recent[0]).sort(), ['badgeId', 'earnedAt', 'icon', 'name', 'tier']);
 
-      // Ratio 1 but not awarded yet: the 1-step badges whose stat is met (term matching 3, perfect 1,
-      // 2 legacy friends, 1 quest). Equal ratio and goal → lower id first (D3).
-      const byName = new Map((await db.Badge.findAll()).map((b) => [b.name, b.id]));
-      const expected = ['Vocab Starter', 'Perfect Round', 'Social Butterfly', 'Quest Beginner']
-        .sort((a, b) => byName.get(a) - byName.get(b))
-        .slice(0, 2);
-      assert.deepEqual(next.map((b) => b.name), expected);
-      assert.deepEqual(next.map((b) => [b.progress, b.goal]), [[1, 1], [1, 1]]);
+      // Met but not awarded yet (Vocab Starter, Perfect Round, Social Butterfly, Quest Beginner,
+      // Level 5 at 6/5, Pronunciation Pro at 10/10) are left out (D7). Of the rest, Level 10 (6/10)
+      // and Vocab Builder (3/10) are closest to done.
+      assert.deepEqual(next.map((b) => [b.name, b.progress, b.goal]), [['Level 10', 6, 10], ['Vocab Builder', 3, 10]]);
       assert.deepEqual(Object.keys(next[0]).sort(), ['badgeId', 'goal', 'icon', 'name', 'progress', 'tier']);
     });
 
