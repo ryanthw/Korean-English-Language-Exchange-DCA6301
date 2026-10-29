@@ -1,6 +1,6 @@
 # Task 012 plan — Streak card (frontend)
 
-Status: **D1 (wire into `HomeDashboard.tsx`) approved, Korean copy to be checked by Dr. Kim's reviewer, ticket key D6KELE-11 confirmed (2026-10-28). Implemented; browser check still to do.**
+Status: **D1 (wire into `HomeDashboard.tsx`) approved, Korean copy to be checked by Dr. Kim's reviewer, ticket key D6KELE-11 confirmed (2026-10-28). Implemented; browser check done by Davis on the ticket (all four AC states, 360 px, EN/KO).**
 
 Task: Jira "Create streak display component - Frontend" (Epic D6KELE-4 · IP US1 AC4). The contract's ticket map calls this ticket **D6KELE-11** (`StreakCard`); confirm the key before the PR. Spec: [home-dashboard.md → Integration contract](../features/home-dashboard.md#integration-contract-sprint-1) and "Empty states".
 

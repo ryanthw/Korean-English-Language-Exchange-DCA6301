@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { CheckCircle2, Flame } from 'lucide-react';
+import { Flame } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Skeleton } from '../ui/skeleton';
@@ -41,9 +41,8 @@ export function StreakCard({ data, loading }: StreakCardProps) {
         </span>
         <p className="text-2xl font-semibold leading-tight text-foreground">{streakDaysLabel(days, language)}</p>
         {data.practicedToday ? (
-          <p className="flex items-center gap-1.5 text-sm font-medium text-foreground">
-            <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden />
-            <span>{t('Practiced today ✓', '오늘 연습 완료 ✓')}</span>
+          <p className="text-sm font-medium text-foreground">
+            {t('Practiced today ✓', '오늘 연습 완료 ✓')}
           </p>
         ) : (
           <p className="max-w-xs text-sm text-muted-foreground break-keep">
