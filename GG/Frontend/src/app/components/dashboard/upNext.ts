@@ -102,3 +102,8 @@ export function pendingItemRoute(type: Upcoming['pending']['items'][number]['typ
 export function isUpNextEmpty(data: Upcoming): boolean {
   return data.meetings.length === 0 && pendingRows(data.pending).length === 0;
 }
+
+/** Stable per-row key (also the in-flight guard key and toast id for Accept/Decline, task 019). */
+export function pendingItemKey(item: Pick<Upcoming['pending']['items'][number], 'type' | 'id'>): string {
+  return `${item.type}-${item.id}`;
+}
