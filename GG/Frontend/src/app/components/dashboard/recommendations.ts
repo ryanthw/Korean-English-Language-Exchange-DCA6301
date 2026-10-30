@@ -11,16 +11,19 @@ export interface CardCopy {
   buttonLabel: string;
 }
 
-/** `criteriaType` → activity noun, for badgeClose ("2 more Term Matching games"). */
-const ACTIVITY_NOUNS: Record<string, { one: string; many: string; ko: string }> = {
-  games_played: { one: 'game', many: 'games', ko: '게임' },
-  term_matching_played: { one: 'Term Matching game', many: 'Term Matching games', ko: '용어 매칭' },
-  grammar_quiz_played: { one: 'Grammar Quiz', many: 'Grammar Quizzes', ko: '문법 퀴즈' },
-  pronunciation_played: { one: 'Pronunciation Drill', many: 'Pronunciation Drills', ko: '발음 연습' },
-  perfect_score: { one: 'perfect score', many: 'perfect scores', ko: '만점' },
-  level_reached: { one: 'level', many: 'levels', ko: '레벨' },
-  friends_count: { one: 'friend', many: 'friends', ko: '친구' },
-  quests_completed: { one: 'quest', many: 'quests', ko: '퀘스트' },
+/**
+ * `criteriaType` → activity noun, for badgeClose ("2 more Term Matching games"). `ko` puts the count
+ * with the counter that fits the noun: 회 for plays, 명 for friends, 개 for quests, and 3레벨.
+ */
+const ACTIVITY_NOUNS: Record<string, { one: string; many: string; ko: (n: number) => string }> = {
+  games_played: { one: 'game', many: 'games', ko: (n) => `게임 ${n}회` },
+  term_matching_played: { one: 'Term Matching game', many: 'Term Matching games', ko: (n) => `용어 매칭 ${n}회` },
+  grammar_quiz_played: { one: 'Grammar Quiz', many: 'Grammar Quizzes', ko: (n) => `문법 퀴즈 ${n}회` },
+  pronunciation_played: { one: 'Pronunciation Drill', many: 'Pronunciation Drills', ko: (n) => `발음 연습 ${n}회` },
+  perfect_score: { one: 'perfect score', many: 'perfect scores', ko: (n) => `만점 ${n}회` },
+  level_reached: { one: 'level', many: 'levels', ko: (n) => `${n}레벨` },
+  friends_count: { one: 'friend', many: 'friends', ko: (n) => `친구 ${n}명` },
+  quests_completed: { one: 'quest', many: 'quests', ko: (n) => `퀘스트 ${n}개` },
 };
 
 const str = (v: string | number | undefined): string | null => (v === undefined || v === '' ? null : String(v));
@@ -73,7 +76,7 @@ export function buildCardCopy(rec: Recommendation, t: Translate): CardCopy | nul
       const text = noun
         ? t(
             `${remaining} more ${remaining === 1 ? noun.one : noun.many} to earn ${badge}`,
-            `${badge} 배지까지 ${noun.ko} ${remaining}회 남았어요`,
+            `${badge} 배지까지 ${noun.ko(remaining)} 남았어요`,
           )
         : t(`${remaining} more to earn ${badge}`, `${badge} 배지까지 ${remaining}회 남았어요`);
       return { text, buttonLabel: t('Play a game', '게임하기') };
@@ -84,7 +87,7 @@ export function buildCardCopy(rec: Recommendation, t: Translate): CardCopy | nul
       if (!score) return null;
       return {
         text: t(
-          `You completed ${score}% of your recent pronunciation drills. Try another`,
+          `You completed ${score}% of your recent pronunciation drills. Try another drill.`,
           `최근 발음 연습을 ${score}% 완료했어요. 한 번 더 해 볼까요?`,
         ),
         buttonLabel: t('Practice', '연습하기'),
@@ -96,7 +99,7 @@ export function buildCardCopy(rec: Recommendation, t: Translate): CardCopy | nul
       const goal = str(p.goal);
       if (!quest || !progress || !goal) return null;
       return {
-        text: t(`${quest}: ${progress} of ${goal} done`, `${quest}: ${goal} 중 ${progress} 완료`),
+        text: t(`${quest}: ${progress} of ${goal} done`, `${quest}: ${goal}개 중 ${progress}개 완료`),
         buttonLabel: t('See quest', '퀘스트 보기'),
       };
     }

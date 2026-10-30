@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Calendar, Flame, Gamepad2, Mic, Medal, MessageCircle, Search, Sparkles, Target, X } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import { toast } from 'sonner';
 import { useLanguage } from '../../context/LanguageContext';
 import { Button } from '../ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
@@ -30,16 +31,25 @@ const ICONS: Record<RecommendationReason, LucideIcon> = {
   playGameToday: Gamepad2,
 };
 
+// No more columns than cards, so 1 or 2 cards fill the row instead of leaving empty columns (AC3).
+const MAX_COLUMNS = 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3';
+function cardColumns(count: number): string {
+  if (count === 1) return 'grid-cols-1';
+  if (count === 2) return 'grid-cols-1 sm:grid-cols-2';
+  return MAX_COLUMNS;
+}
+
 export function RecommendationsSection({ data, loading, onDismiss }: RecommendationsSectionProps) {
   const { t } = useLanguage();
   const navigate = useNavigate();
   const emptyCopy = useEmptyStateCopy();
-  // Dismissed cards disappear at once; one comes back if its dismiss call fails.
+  // Dismissed cards disappear at once; one comes back, with a toast, if its dismiss call fails.
   const [hiddenKeys, setHiddenKeys] = useState<ReadonlySet<string>>(new Set());
 
   const dismiss = (key: string) => {
     setHiddenKeys((prev) => new Set(prev).add(key));
     onDismiss(key).catch(() => {
+      toast.error(t("Couldn't dismiss the card. Try again later.", '카드를 닫지 못했어요. 잠시 후 다시 시도해 주세요.'));
       setHiddenKeys((prev) => {
         const next = new Set(prev);
         next.delete(key);
@@ -56,7 +66,7 @@ export function RecommendationsSection({ data, loading, onDismiss }: Recommendat
   let body;
   if (loading) {
     body = (
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className={`grid gap-3 ${MAX_COLUMNS}`}>
         {[0, 1, 2].map((i) => (
           <Skeleton key={i} className="h-[104px] w-full" />
         ))}
@@ -66,7 +76,7 @@ export function RecommendationsSection({ data, loading, onDismiss }: Recommendat
     body = <DashboardEmptyState icon={Sparkles} {...emptyCopy.recommendations} />;
   } else {
     body = (
-      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className={`grid gap-3 ${cardColumns(cards.length)}`}>
         {cards.map(({ rec, copy }) => {
           const Icon = ICONS[rec.reasonKey];
           return (

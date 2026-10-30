@@ -1,6 +1,6 @@
 # Task 018 plan — Recommendation cards (frontend)
 
-Status: **agent-proposed; waiting for team review.**
+Status: **agent-proposed; D1–D7 approved as recommended in the PR #22 review, 2026-10-30, with the changes listed at the end.**
 
 Task: [018-recommendations-frontend.md](018-recommendations-frontend.md) · Jira D6KELE-48
 
@@ -36,9 +36,9 @@ Task: [018-recommendations-frontend.md](018-recommendations-frontend.md) · Jira
 | sayHi | Say hi to {name} / {name}님에게 인사해 보세요 | Open chat / 채팅 열기 |
 | tryTutor | Practice with the AI Tutor / AI 튜터와 연습해 보세요 | Start / 시작하기 |
 | findPartner | Find a language partner / 언어 파트너를 찾아보세요 | Discover partners / 파트너 찾기 |
-| badgeClose | {remaining} more {activity} to earn {badge} / {badge} 배지까지 {activity} {remaining}회 남았어요 | Play a game / 게임하기 |
+| badgeClose | {remaining} more {activity} to earn {badge} / {badge} 배지까지 {activity + count} 남았어요 (counter per activity, see below) | Play a game / 게임하기 |
 | weakPronunciation | (D5) | Practice / 연습하기 |
-| questActive | {quest}: {progress} of {goal} done / {quest}: {goal} 중 {progress} 완료 | See quest / 퀘스트 보기 |
+| questActive | {quest}: {progress} of {goal} done / {quest}: {goal}개 중 {progress}개 완료 | See quest / 퀘스트 보기 |
 | playGameToday | Play a game today / 오늘 게임 한 판 해 보세요 | Play a game / 게임하기 |
 
 Activity nouns (`criteriaType` → EN singular/plural, KO): `games_played` game/games · 게임; `term_matching_played` Term Matching game/games · 용어 매칭; `grammar_quiz_played` Grammar Quiz/Quizzes · 문법 퀴즈; `pronunciation_played` Pronunciation Drill/Drills · 발음 연습; `perfect_score` perfect score/scores · 만점; `level_reached` level/levels · 레벨; `friends_count` friend/friends · 친구; `quests_completed` quest/quests · 퀘스트. Quest titles are English from the DB and are shown as sent.
@@ -69,3 +69,11 @@ Activity nouns (`criteriaType` → EN singular/plural, KO): `games_played` game/
 - Data is fixture-only until D6KELE-24; the real dismiss call and key encoding are theirs. I'll tell that owner the component passes the raw key.
 - Korean copy (esp. the activity nouns) needs Dr. Kim's review; the PR lists it.
 - Small `HomeDashboard.tsx` conflicts with PR #16 / #17.
+
+## Changes from review (2026-10-30)
+
+- **Korean counters for `badgeClose`.** Every activity used 회 ("times"), which is wrong for friends, levels and quests. Each noun now has its own: 게임 / 용어 매칭 / 문법 퀴즈 / 발음 연습 / 만점 **N회**, 친구 **N명**, **N레벨**, 퀘스트 **N개**.
+- **`questActive` Korean** has counters: "{quest}: {goal}개 중 {progress}개 완료".
+- **`weakPronunciation` English** ends "Try another drill."
+- **1 or 2 cards fill the row (AC3).** D1's grid always had 3 columns at `lg`, so 1 card left two empty columns. The grid now has no more columns than cards: 1 card → 1 column, 2 → 2 from `sm`, 3+ → 2 at `sm` and 3 at `lg`. The skeleton keeps the 3-column layout.
+- **A failed dismiss shows a toast** (sonner, as elsewhere in the app) when the card comes back: "Couldn't dismiss the card. Try again later." / "카드를 닫지 못했어요. 잠시 후 다시 시도해 주세요." Draft copy for Dr. Kim.
