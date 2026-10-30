@@ -38,8 +38,9 @@ Small details (my call, listed for the report): `getStreak` filters in SQL (`WHE
 | `GG/Backend/src/route/callInviteRoutes.js` | After a successful accept: `recordActivity` `{ callsCompleted: 1 }` for caller and callee |
 | `GG/Backend/test/streakService.test.js` | **New.** Unit: `computeStreak`, `isPracticeDay`, time zones |
 | `GG/Backend/test/streakService.db.test.js` | **New.** DB: `getStreak` for seeded users, other users' rows ignored, XP-only days ignored |
-| `GG/Backend/test/streakWriters.db.test.js` | **New.** DB/HTTP: posting a message increments `chatMessages`; accepting a call increments both users' `callsCompleted`; a declined/cancelled invite doesn't |
-| `GG/Backend/test/dashboardService.test.js` | Add: the `streak` loader is wired (not the stub) |
+| `GG/Backend/test/streakWriters.http.test.js` | **New.** HTTP + DB: posting a message increments `chatMessages`; accepting a call increments both users' `callsCompleted`; a declined/cancelled invite doesn't; a failing writer doesn't fail either request |
+| `GG/Backend/test/dashboardService.test.js` | The `streak` loader is wired (not the stub) |
+| `GG/Backend/test/dashboardSummary.http.test.js` | Add: the summary's `streak` comes from `getStreak`, and the "keep your streak" card appears/disappears with it |
 | `docs/features/home-dashboard.md` | Note D1 (direct calls only until the follow-up) under Rules → `UserDailyActivity` writers |
 
 No migrations, no new endpoints, no frontend changes.
@@ -56,14 +57,21 @@ No migrations, no new endpoints, no frontend changes.
 
 | Test | Covers |
 |---|---|
-| `computeStreak`: 3 days ending today → `{3, true}`; ending yesterday → `{3, false}`; last 2 days ago → `{0, false}`; gap in the middle stops the count; duplicates and future dates ignored; empty → `{0, false}` | AC1 |
+| `computeStreak`: 3 days ending today → `{3, true}`; ending yesterday → `{3, false}`; last 2 days ago → `{0, false}`; gap in the middle stops the count; duplicates ignored, a future date counts as today; empty → `{0, false}` | AC1 |
 | Time zones: fixed `at` just after UTC midnight (`2026-10-27T00:30Z`) with activity on the user's local "today": `America/New_York` (still 10-26 locally) and `Asia/Seoul` (10-27 since 15:00 UTC) both keep the streak; the same `at` in UTC sees a different day | AC2 |
 | `getStreak` (DB): seeded rows in New York → expected `{days, practicedToday}`; another user's rows don't count; an XP-only row isn't a practice day; a user with no rows → `{0, false}` | AC1, AC2 |
-| Chat writer (DB): `handleMessageModel` for a seeded chat → that day's `chatMessages` + 1 | AC3 |
+| Chat writer (HTTP + DB): two messages from A (Seoul) → A's local-day `chatMessages` = 2, the receiver gets nothing; a message refused with 403 records nothing | AC3 |
 | Call writer (HTTP, `createApp()` + seeded sessions): accept → caller and callee each `callsCompleted` + 1; decline/cancel → no change | AC3 |
-| AC4: `recordActivity` returns `false` instead of throwing on a DB error (existing `dailyActivityService` tests), and both writers run after the row is saved with no transaction, so the response doesn't depend on them. A test calls the writer path with a user whose profile lookup fails and checks the message/accept still returns 200 | AC4 |
+| AC4: `recordActivity` returns `false` instead of throwing on a DB error (existing `dailyActivityService` tests), and both writers run after the row is saved with no transaction, so the response doesn't depend on them. A test makes the writer's profile lookup fail and checks the message and the accept still return 200 (see Implementation notes) | AC4 |
 
 Then `npm run verify` (with `DB_HOST` set, against the local bootstrapped DB) and `npm run lint` (no new warnings).
+
+## Implementation notes (2026-10-30)
+
+- **AC4 test:** a sender with no account can't be used to break the writer (the message insert fails its own FK first). Instead the test mocks `db.UserProfile.findByPk` (the writer's first step; neither route reads `UserProfile`) to throw, and checks the message and the accept still return 200 and save their rows, with no `UserDailyActivity` row and the "Failed to record daily activity" log.
+- **`VideoCallInvite` has no migration** (development.md → Known issues), so CI's database doesn't have it; task 001b dropped its call-invite DB cases for that reason. `streakWriters.http.test.js` creates the table with the model's `sync()` only if it's missing, and drops it afterwards. Checked on a fresh database built like CI's (bundled import + `npm run migrate`, no `VideoCallInvite`): the call tests ran and the table was gone afterwards.
+- **`computeStreak`** counts a date after `today` as today (finding: matches `progressService.buildTrendPoints`), instead of ignoring it.
+- **`home-dashboard.md`** Rules: the streak definition now names the practice counters (it said "any activity"), plus the D1 note on calls.
 
 ## Risks
 
