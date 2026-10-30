@@ -5,7 +5,9 @@ import { Label } from '../ui/label';
 import { Switch } from '../ui/switch';
 import { cn } from '../ui/utils';
 import { LearningStatsCard } from './LearningStatsCard';
+import { MilestonesCard } from './MilestonesCard';
 import { ProfileSummaryCard } from './ProfileSummaryCard';
+import { SocialStatsCard } from './SocialStatsCard';
 import { StreakCard } from './StreakCard';
 import { TrendsChart } from './TrendsChart';
 import { UpNextCard } from './UpNextCard';
@@ -123,10 +125,13 @@ export function HomeDashboard() {
           />
         </div>
 
-        {/* SocialStatsCard (D6KELE-46): data, loading */}
-        <WidgetPlaceholder title={t('Social stats', '소셜 통계')} data={summary?.social} />
-        {/* MilestonesCard (D6KELE-46): data, loading */}
-        <WidgetPlaceholder title={t('Milestones', '마일스톤')} data={summary?.milestones} className="lg:col-span-2" />
+        {/* D6KELE-46 */}
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)]">
+          <SocialStatsCard data={summary?.social} loading={fixturesLoading} />
+        </div>
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] lg:col-span-2">
+          <MilestonesCard data={summary?.milestones} loading={fixturesLoading} />
+        </div>
 
         {/* D6KELE-14. onChanged is wired by D6KELE-51/24 (refetch). */}
         <div className={cn('grid min-w-0 grid-cols-[minmax(0,1fr)]', FULL_ROW)}>

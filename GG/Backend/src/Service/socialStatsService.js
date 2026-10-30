@@ -48,7 +48,8 @@ export function shapeSocialStats({ friends, messagesThisWeek, callsThisWeek, par
  * ChatModel's ids are VARCHAR in schema.mysql.sql but INT in the v5 import, so they're compared
  * with a text constant (index-friendly for both) and the partner id is cast once.
  * Ties: the most recent message, then the lower id (task 015, D3). Deleted accounts and
- * chats with oneself are skipped (D4).
+ * chats with oneself are skipped (D4). Only current friends (an accepted FriendRequest) count:
+ * the card links to /chat/{id}, which only opens chats with friends (task 017 review).
  */
 async function findMostActivePartner(userId, since) {
   const [row] = await db.sequelize.query(
@@ -65,6 +66,12 @@ async function findMostActivePartner(userId, since) {
        ) t
        JOIN useraccount ua ON ua.id = t.partnerId
       WHERE t.partnerId <> $userId
+        AND EXISTS (
+          SELECT 1 FROM FriendRequest f
+           WHERE f.pairUser1Id = LEAST(t.partnerId, $userId)
+             AND f.pairUser2Id = GREATEST(t.partnerId, $userId)
+             AND f.status = 'accepted'
+        )
       ORDER BY t.messages DESC, t.lastAt DESC, ua.id
       LIMIT 1`,
     {
