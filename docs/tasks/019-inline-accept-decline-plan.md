@@ -1,6 +1,6 @@
 # Task 019 plan — Inline Accept/Decline on "Up next" pending requests (frontend)
 
-Status: **agent-proposed; waiting for team review. No code written yet.**
+Status: **agent-proposed; implemented in PR #23 and approved in its review (2026-10-30), with the changes listed at the end.**
 
 Task: Jira **D6KELE-51** "Inline accept/decline for pending requests - Frontend" (Epic D6KELE-4, Sprint 1). No `docs/tasks/019-*.md` task file; the scope is the ticket plus [features/home-dashboard.md](../features/home-dashboard.md) → "Integration contract (Sprint 1)" → "Endpoints" (last paragraph). Blocked for **release** (not for building) by D6KELE-52 (task 001b: `self('body.userId')` on the six routes).
 
@@ -87,3 +87,10 @@ No backend, schema, route, migration or API-module changes. No new dependencies.
 - **Merge order.** Edits `UpNextCard.tsx` (task 013 is merged) and possibly `HomeDashboard.tsx` (D6KELE-24 also edits it). The `onChanged` wiring is a one-line change to minimize conflicts.
 - **Refetch timing.** `onChanged()` is called after the API resolves; the toast shows immediately. If the refetch is slow the accepted row stays visible with disabled buttons until the data returns. I'll keep the row disabled (not hidden) so it can't be double-sent.
 - **Korean strings** are drafts.
+
+## Changes from review (2026-10-30)
+
+- **A handled row leaves at once (AC1, AC2).** The in-flight guard was cleared in `finally` even after a success, so the row stayed with its buttons enabled until a refetch (and `HomeDashboard` has none until D6KELE-24): a second click sent the same accept again. `useUpNextActions` now remembers the rows whose request succeeded (`isHandled`) and `UpNextCard` hides them. This replaces the Risks note above ("keep the row disabled (not hidden)"). The counts above the rows still update on the parent's refetch.
+- **`aria-busy`** is set on both buttons while their request runs, as planned in the files table.
+- **Success toasts** use a `switch` per type instead of a lookup table with an unused entry.
+- **Release gate (AC3) is met:** D6KELE-52 is Done and all six accept/decline/reject routes have `self('body.userId')` on `main`.

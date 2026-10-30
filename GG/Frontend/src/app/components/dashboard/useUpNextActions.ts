@@ -37,6 +37,9 @@ export function useUpNextActions(onChanged?: () => void) {
   // The ref blocks a second click in the same tick, before the state update has re-rendered.
   const inFlight = useRef(new Set<string>());
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
+  // Rows whose request succeeded. The card hides them at once (AC1), so they can't be sent again
+  // while the parent refetches; the refetched data no longer has them either.
+  const [handled, setHandled] = useState<ReadonlySet<string>>(new Set());
 
   const act = useCallback(
     async (item: PendingItem, action: PendingAction) => {
@@ -56,19 +59,28 @@ export function useUpNextActions(onChanged?: () => void) {
           );
           return;
         }
-        if (item.type === 'challenge' && accept) {
-          toast.success(t('Challenge accepted', '대결을 수락했습니다'), {
-            id: key,
-            duration: 8000,
-            action: { label: t('Play now', '지금 플레이'), onClick: () => navigate('/games') },
-          });
-        } else {
-          const messages = {
-            friendRequest: [t('Request accepted', '요청을 수락했습니다'), t('Request declined', '요청을 거절했습니다')],
-            challenge: ['', t('Challenge declined', '대결을 거절했습니다')],
-            teamInvite: [t('Team invite accepted', '팀 초대를 수락했습니다'), t('Team invite declined', '팀 초대를 거절했습니다')],
-          }[item.type];
-          toast.success(messages[accept ? 0 : 1], { id: key });
+        setHandled((prev) => new Set(prev).add(key));
+        switch (item.type) {
+          case 'friendRequest':
+            toast.success(accept ? t('Request accepted', '요청을 수락했습니다') : t('Request declined', '요청을 거절했습니다'), { id: key });
+            break;
+          case 'challenge':
+            if (accept) {
+              toast.success(t('Challenge accepted', '대결을 수락했습니다'), {
+                id: key,
+                duration: 8000,
+                action: { label: t('Play now', '지금 플레이'), onClick: () => navigate('/games') },
+              });
+            } else {
+              toast.success(t('Challenge declined', '대결을 거절했습니다'), { id: key });
+            }
+            break;
+          case 'teamInvite':
+            toast.success(
+              accept ? t('Team invite accepted', '팀 초대를 수락했습니다') : t('Team invite declined', '팀 초대를 거절했습니다'),
+              { id: key },
+            );
+            break;
         }
         onChanged?.();
       } finally {
@@ -80,6 +92,7 @@ export function useUpNextActions(onChanged?: () => void) {
   );
 
   const isBusy = useCallback((item: PendingItem) => busy.has(pendingItemKey(item)), [busy]);
+  const isHandled = useCallback((item: PendingItem) => handled.has(pendingItemKey(item)), [handled]);
 
-  return { act, isBusy };
+  return { act, isBusy, isHandled };
 }

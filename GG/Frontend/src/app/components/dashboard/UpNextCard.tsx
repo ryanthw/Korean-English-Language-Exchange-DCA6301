@@ -6,7 +6,6 @@ import { Button } from '../ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Skeleton } from '../ui/skeleton';
 import { UserAvatar } from '../UserAvatar';
-import { useUpNextActions } from './useUpNextActions';
 import { DashboardEmptyState } from './DashboardEmptyState';
 import { useEmptyStateCopy } from './emptyStates';
 import type { PendingItem, Upcoming } from './types';
@@ -21,6 +20,7 @@ import {
   pendingRows,
   type PendingCountKey,
 } from './upNext';
+import { useUpNextActions } from './useUpNextActions';
 
 const MAX_MEETINGS = 5;
 // How often the Join button is re-evaluated while the dashboard stays open.
@@ -35,7 +35,7 @@ interface UpNextCardProps {
 
 export function UpNextCard({ data, loading, onChanged }: UpNextCardProps) {
   const { t, language } = useLanguage();
-  const { act, isBusy } = useUpNextActions(onChanged);
+  const { act, isBusy, isHandled } = useUpNextActions(onChanged);
   const emptyCopy = useEmptyStateCopy();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -102,6 +102,8 @@ export function UpNextCard({ data, loading, onChanged }: UpNextCardProps) {
   } else {
     const meetings = data.meetings.slice(0, MAX_MEETINGS);
     const rows = pendingRows(data.pending);
+    // Rows accepted or declined here leave at once; the counts above update on the parent's refetch.
+    const items = data.pending.items.filter((item) => !isHandled(item));
     body = (
       <div className="space-y-4">
         {meetings.length > 0 ? (
@@ -164,9 +166,9 @@ export function UpNextCard({ data, loading, onChanged }: UpNextCardProps) {
           </ul>
         ) : null}
 
-        {data.pending.items.length > 0 ? (
+        {items.length > 0 ? (
           <ul className="space-y-1 border-t pt-3">
-            {data.pending.items.map((item) => (
+            {items.map((item) => (
               <li key={pendingItemKey(item)} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg p-2">
                 <Link to={pendingItemRoute(item.type)} className="flex min-w-0 flex-1 basis-48 items-center gap-3">
                   <UserAvatar seed={item.from.id} name={item.from.firstName} profileImage={item.from.photo} size="sm" className="shrink-0" />
@@ -180,6 +182,7 @@ export function UpNextCard({ data, loading, onChanged }: UpNextCardProps) {
                     size="sm"
                     variant="outline"
                     disabled={isBusy(item)}
+                    aria-busy={isBusy(item)}
                     onClick={() => void act(item, 'decline')}
                     aria-label={t(`Decline request from ${item.from.firstName}`, `${item.from.firstName}님의 요청 거절`)}
                   >
@@ -188,6 +191,7 @@ export function UpNextCard({ data, loading, onChanged }: UpNextCardProps) {
                   <Button
                     size="sm"
                     disabled={isBusy(item)}
+                    aria-busy={isBusy(item)}
                     onClick={() => void act(item, 'accept')}
                     aria-label={t(`Accept request from ${item.from.firstName}`, `${item.from.firstName}님의 요청 수락`)}
                   >
