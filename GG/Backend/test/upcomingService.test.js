@@ -56,17 +56,17 @@ describe('shapeMeetings', () => {
     assert.ok(!JSON.stringify(result).includes('email'));
   });
 
-  test('DST: a meeting that has just started shows next week even when the clocks go back in between', () => {
-    // Monday 2026-10-26, 19:30 in New York. DST ends Sunday 11-01, so next Monday 19:00 (EST)
+  test('DST: a meeting that has just ended shows next week even when the clocks go back in between', () => {
+    // Monday 2026-10-26, 20:30 in New York. DST ends Sunday 11-01, so next Monday 19:00 (EST)
     // is 7 days + 30 min away in real time, which an elapsed-time filter would have dropped.
     const monday = [meeting(40, ME, 31, 'Monday', '19:00:00', '20:00:00')];
     const result = shapeMeetings({ viewerId: ME, timeZone: NY, meetings: monday, usersById: users(minji) },
-      new Date('2026-10-26T23:30:00Z'));
+      new Date('2026-10-27T00:30:00Z'));
     assert.equal(result.length, 1);
     assert.equal(result[0].startsAt, '2026-11-02T19:00:00-05:00');
     // A week earlier (no clock change in between) it was there too.
     const before = shapeMeetings({ viewerId: ME, timeZone: NY, meetings: monday, usersById: users(minji) },
-      new Date('2026-10-19T23:30:00Z'));
+      new Date('2026-10-20T00:30:00Z'));
     assert.equal(before[0].startsAt, '2026-10-26T19:00:00-04:00');
   });
 
@@ -80,11 +80,14 @@ describe('shapeMeetings', () => {
     ]);
   });
 
-  test('a meeting that has started shows its next occurrence', () => {
-    const [result] = shapeMeetings({
-      viewerId: ME, timeZone: NY, meetings: [meeting(1, ME, 31, 'Wednesday', '11:30', '12:30')], usersById: users(minji),
-    }, at);
-    assert.equal(result.startsAt, '2026-10-28T11:30:00-04:00');
+  test('a meeting in progress is kept until it ends', () => {
+    const meetings = [meeting(1, ME, 31, 'Wednesday', '11:30', '12:30')];
+    const [result] = shapeMeetings({ viewerId: ME, timeZone: NY, meetings, usersById: users(minji) }, at);
+    assert.equal(result.startsAt, '2026-10-21T11:30:00-04:00');
+    assert.equal(result.endsAt, '2026-10-21T12:30:00-04:00');
+    const [over] = shapeMeetings({ viewerId: ME, timeZone: NY, meetings, usersById: users(minji) },
+      new Date('2026-10-21T16:30:00Z'));
+    assert.equal(over.startsAt, '2026-10-28T11:30:00-04:00');
   });
 
   test('unparseable slots and missing partner accounts are skipped', () => {

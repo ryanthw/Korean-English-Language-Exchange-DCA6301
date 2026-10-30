@@ -16,7 +16,7 @@ A motivating landing page (`/home`) that replaces the static link cards in `Dash
 | Profile summary (team decision 2026-10-23) | The user's first name, photo, native/target language and proficiency, with a link to edit the profile. "Complete your profile" when it's incomplete | `useraccount` (`firstName`, `profileImage`), `UserProfile` | No |
 | Quick links (IP US1 AC1) | Static links to the main sections | None (static) | No |
 | Learning stats (IP US1 AC2) | Words learned, games played, level + XP progress bar, average pronunciation score | Words = `TutorVocabulary` terms + correct answers in `term-matching` `GameSession`s (approximate: v5 doesn't store individual game words). Games = `useraccount.gameStats.games_played` (counts games from before `GameSession` was written for the Games page; task 003, D2). Level/XP = `useraccount`. Pronunciation = average `score` of completed `pronunciation-drill` `GameSession`s | Partly (`TutorVocabulary`) |
-| Social stats (IP US1 AC3) | Total friends; messages sent and calls/meetings this week; most active partner (most messages exchanged in the last 30 days) | `FriendRequest` (accepted), `MessageModel` + `ChatModel`, `VideoCallInvite` (accepted) + `MeetingModel` | No |
+| Social stats (IP US1 AC3) | Total friends; messages sent and calls/meetings this week; most active partner (most messages exchanged in the last 30 days) | `FriendRequest` (accepted), `MessageModel` + `ChatModel`, `UserDailyActivity.callsCompleted` (written by D6KELE-21) | No |
 | Streak (IP US1 AC4) | Consecutive days with ≥ 1 practice activity: **chat message, call, game, or tutor message** | `UserDailyActivity` | Yes |
 | Trends (IP US1 AC5) | A chart of XP earned and practice activities over time, with a **7-day / 30-day / all-time** toggle (daily bars for 7/30 days, weekly bars for all-time) | `UserDailyActivity` | Yes |
 | Milestones (IP US1 AC6) | Recently earned badges + the **next 1–2 badges closest to being earned**, with progress bars | `milestoneService.getAllBadgesWithProgress` (existing) | No |
@@ -119,7 +119,7 @@ export interface LearningStats {
 
 export interface SocialStats {
   friends: number;                     // accepted FriendRequest rows
-  messagesThisWeek: number;            // messages the user sent since Monday 00:00 local time
+  messagesThisWeek: number;            // messages the user sent since Monday 00:00 local time (any chat, self-chats included)
   callsAndMeetingsThisWeek: number;    // sum of UserDailyActivity.callsCompleted since Monday (local)
   mostActivePartner: PublicUser | null; // most messages exchanged (both directions) in the last 30 days
 }
@@ -218,7 +218,7 @@ Every function takes the user id from the controller (`req.user.id`), never from
 | `getActivityFeed(userId, { limit = 20 })` | `Service/activityFeedService.js` | D6KELE-49 | `activity` |
 | `recordEvent({ recipientId, actorId, eventType, entityType, entityId, previewText }, { transaction })` | `Service/activityFeedService.js` | D6KELE-49 | writer, non-fatal (logs, never throws), like `dailyActivityService.recordActivity` |
 
-- **Assembly (D6KELE-19).** `getSummary` runs the independent sections in parallel, then calls `getRecommendations` with the finished `{ profile, learning, streak, social, milestones, upcoming }` so the rules don't query them again. If one section throws, it logs the error and uses that section's empty shape, so the dashboard still loads.
+- **Assembly (D6KELE-19).** `getSummary` runs the independent sections in parallel, then calls `getRecommendations` with the finished `{ profile, learning, streak, social, milestones, upcoming }` so the rules don't query them again. If one section throws, it logs the error and uses that section's empty shape, so the dashboard still loads. A failed `trends` falls back to zero points ending today in **UTC** (the time-zone lookup may be what failed), so for a user east of UTC the last fallback point can be a day behind their local today: the frontend shouldn't treat the last point as "today" for highlighting.
 - **Stubs.** `dashboardService.js` exports `EMPTY_SECTIONS` (the empty shapes below). Until a section's ticket merges, `getSummary` returns that section's empty shape. Each section ticket replaces its stub with the real call in its own PR.
 - **Shared helpers** from task 003 (PR #4): `localDate.js` (`localDateFor`, `addDays`, `weekStart`, `dateRange`, `normalizeTimeZone`) and `dailyActivityService.recordActivity`. Use them for all local-date logic. Don't add a date library.
 - **Migrations:** numbers reserved to avoid collisions: `26create-RecommendationDismissal.cjs` (D6KELE-47), `27create-ActivityEvent.cjs` (D6KELE-49). 24 = Session (merged), 25 = UserDailyActivity (PR #4).
@@ -240,12 +240,16 @@ Every function takes the user id from the controller (`req.user.id`), never from
 }
 ```
 
+`recommendations: []` above is the fallback when the section fails. A brand-new user still gets the rule cards that apply to them: `find-partner` (no friends), `play-today` (no game today) and a quest card while an active individual quest exists (task 009, D2).
+
 ### Definitions the tickets share
 
-- **Meeting times.** `MeetingModel` stores a weekly slot (`day_of_week`, `start_time`, `end_time`), not a date. `startsAt` is the **next occurrence** of that slot at or after now, read as wall-clock time in the viewer's `UserProfile.default_time_zone` (UTC if unset), with that zone's offset. This matches what the Schedule page shows (it uses the browser's local time). Known v5 limitation, out of scope this sprint: partners in different time zones see the same wall-clock time.
+- **Meeting times.** `MeetingModel` stores a weekly slot (`day_of_week`, `start_time`, `end_time`), not a date. `startsAt` is the **current or next occurrence** of that slot (kept until it ends, so `startsAt` may be in the past while the meeting is running), read as wall-clock time in the viewer's `UserProfile.default_time_zone` (UTC if unset), with that zone's offset. This matches what the Schedule page shows (it uses the browser's local time). Known v5 limitation, out of scope this sprint: partners in different time zones see the same wall-clock time.
 - **Online friend** (rule 3). An accepted friend with a `Session` row where `expires > now` and `updatedAt ≥ now − onlineWindowMinutes`. Sessions are rolling (task 001a: `rolling: true`, and the `Session` model has Sequelize timestamps), so the store's touch moves `updatedAt` on each request. D6KELE-47 confirms this with a DB test and, if it doesn't hold, turns rule 3 off and reports it.
 - **"This week"** = since Monday 00:00 in the user's time zone (`localDate.weekStart`).
 - **Friends** = `FriendRequest` rows with `status = 'accepted'` where the user is requester or recipient (FriendRequest is the source of truth, data-model.md).
+- **Most active partner** = the other person in `ChatModel` chats with the user (all chats with that person together, AI tutor chats excluded), ranked by messages in either direction in the last 30 days, then the most recent message, then the lower user id. Chats with oneself are skipped (task 015).
+- **Milestones ranking.** `next` holds unearned badges whose goal isn't met yet; a badge that's met but not awarded yet (awards run after a game) is left out until it's awarded, so the card never shows "1/1" as a next goal. `next` ties go to the easier goal, then the lower badge id; `recent` ties to the higher badge id. A brand-new user's `next` is **not** empty while level badges are active: accounts start at level 1, which is already 1/2 of "Level 2", so it holds `Level 2 (1/2)` and `Level 5 (1/5)`. The Milestones empty state only shows when there are no active badges (task 015, D2).
 
 ### Frontend structure
 

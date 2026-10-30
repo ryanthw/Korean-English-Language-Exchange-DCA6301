@@ -28,8 +28,8 @@ const toUsersById = (rows) => new Map(rows.map((row) => [Number(row.id), toPubli
 const cleanText = (value) => (typeof value === 'string' && value.trim() !== '' ? value.trim() : null);
 
 /**
- * `upcoming.meetings`: each slot's next start at or after `at`, in the viewer's zone,
- * soonest first, at most MEETING_LIMIT. nextOccurrence looks at most 7 local days ahead, so
+ * `upcoming.meetings`: each slot's current or next occurrence (kept until it ends), in the viewer's zone,
+ * soonest first, at most MEETING_LIMIT. nextOccurrence looks at most 7 local days ahead (and 1 back), so
  * there is no elapsed-time window (it would drop a meeting in the week the clocks go back,
  * when next week's slot is 7 days + 1 h away). Rows with an unparseable slot or a missing
  * partner account are skipped.

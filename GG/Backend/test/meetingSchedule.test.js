@@ -74,8 +74,28 @@ describe('nextOccurrence in New York', () => {
     assert.equal(next('Wednesday', '08:00', '09:00', WED_NOON_NY, NY).startsAt, '2026-10-28T08:00:00-04:00');
   });
 
-  test('a meeting that has started but not ended shows next week (contract, Q1 → A)', () => {
-    assert.equal(next('Wednesday', '11:30', '12:30', WED_NOON_NY, NY).startsAt, '2026-10-28T11:30:00-04:00');
+  test('a meeting that has started but not ended is kept until it ends', () => {
+    assert.deepEqual(next('Wednesday', '11:30', '12:30', WED_NOON_NY, NY), {
+      startsAt: '2026-10-21T11:30:00-04:00',
+      endsAt: '2026-10-21T12:30:00-04:00',
+    });
+    const oneMinuteIn = new Date('2026-10-21T15:01:00Z'); // 11:01 EDT
+    assert.equal(next('Wednesday', '11:00', '12:00', oneMinuteIn, NY).startsAt, '2026-10-21T11:00:00-04:00');
+  });
+
+  test('at the end time the occurrence is next week', () => {
+    const atEnd = new Date('2026-10-21T16:00:00Z'); // 12:00 EDT
+    assert.equal(next('Wednesday', '11:00', '12:00', atEnd, NY).startsAt, '2026-10-28T11:00:00-04:00');
+  });
+
+  test('an overnight slot is still running just after midnight', () => {
+    const thuTwelveTen = new Date('2026-10-22T04:10:00Z'); // Thursday 00:10 EDT
+    assert.deepEqual(next('Wednesday', '23:30', '00:30', thuTwelveTen, NY), {
+      startsAt: '2026-10-21T23:30:00-04:00',
+      endsAt: '2026-10-22T00:30:00-04:00',
+    });
+    const after = new Date('2026-10-22T04:30:00Z'); // 00:30 EDT, over
+    assert.equal(next('Wednesday', '23:30', '00:30', after, NY).startsAt, '2026-10-28T23:30:00-04:00');
   });
 
   test('a slot that runs past midnight ends the next day', () => {
