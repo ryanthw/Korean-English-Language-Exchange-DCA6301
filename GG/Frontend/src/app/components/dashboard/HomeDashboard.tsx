@@ -5,9 +5,13 @@ import { Label } from '../ui/label';
 import { Switch } from '../ui/switch';
 import { cn } from '../ui/utils';
 import { LearningStatsCard } from './LearningStatsCard';
+import { MilestonesCard } from './MilestonesCard';
+import { ProfileSummaryCard } from './ProfileSummaryCard';
 import { RecommendationsSection } from './RecommendationsSection';
+import { SocialStatsCard } from './SocialStatsCard';
 import { StreakCard } from './StreakCard';
 import { TrendsChart } from './TrendsChart';
+import { UpNextCard } from './UpNextCard';
 import type { DashboardRange, DashboardSummary, Recommendation, Trends } from './types';
 
 // Home Dashboard layout (features/home-dashboard.md → Frontend structure, task 006).
@@ -117,8 +121,10 @@ export function HomeDashboard() {
           />
         </div>
 
-        {/* ProfileSummaryCard (D6KELE-16): data, loading */}
-        <WidgetPlaceholder title={t('Your profile', '내 프로필')} data={summary?.profile} className="md:col-span-2 lg:col-span-1" />
+        {/* D6KELE-16 */}
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] md:col-span-2 lg:col-span-1">
+          <ProfileSummaryCard data={summary?.profile} loading={fixturesLoading} />
+        </div>
         {/* StreakCard (D6KELE-11) */}
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)]">
           <StreakCard data={summary?.streak} loading={fixturesLoading} />
@@ -138,13 +144,18 @@ export function HomeDashboard() {
           />
         </div>
 
-        {/* SocialStatsCard (D6KELE-46): data, loading */}
-        <WidgetPlaceholder title={t('Social stats', '소셜 통계')} data={summary?.social} />
-        {/* MilestonesCard (D6KELE-46): data, loading */}
-        <WidgetPlaceholder title={t('Milestones', '마일스톤')} data={summary?.milestones} className="lg:col-span-2" />
+        {/* D6KELE-46 */}
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)]">
+          <SocialStatsCard data={summary?.social} loading={fixturesLoading} />
+        </div>
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] lg:col-span-2">
+          <MilestonesCard data={summary?.milestones} loading={fixturesLoading} />
+        </div>
 
-        {/* UpNextCard (D6KELE-14): data, loading, onChanged */}
-        <WidgetPlaceholder title={t('Up next', '다음 일정')} data={summary?.upcoming} className={FULL_ROW} />
+        {/* D6KELE-14. onChanged is wired by D6KELE-51/24 (refetch). */}
+        <div className={cn('grid min-w-0 grid-cols-[minmax(0,1fr)]', FULL_ROW)}>
+          <UpNextCard data={summary?.upcoming} loading={fixturesLoading} />
+        </div>
 
         {/* ActivityFeed (D6KELE-50): data, loading, onMarkRead */}
         <WidgetPlaceholder title={t('Activity', '활동')} data={summary?.activity} className={FULL_ROW} />

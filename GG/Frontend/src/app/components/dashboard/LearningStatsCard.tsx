@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
-import { BarChart3, BookOpen, Gamepad2, Mic, type LucideIcon } from 'lucide-react';
+import { BarChart3, BookOpen, Gamepad2, Mic } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Skeleton } from '../ui/skeleton';
 import { DashboardEmptyState } from './DashboardEmptyState';
 import { useEmptyStateCopy } from './emptyStates';
 import { LevelProgressBar } from './LevelProgressBar';
+import { StatTile } from './StatTile';
 import { formatNumber, isLearningStatsEmpty } from './learningStats';
 
 // Copied from features/home-dashboard.md → "Integration contract". Replace with the
@@ -86,26 +87,5 @@ export function LearningStatsCard({ data, loading }: LearningStatsCardProps) {
       </CardHeader>
       <CardContent className="pb-5">{body}</CardContent>
     </Card>
-  );
-}
-
-interface StatTileProps {
-  icon: LucideIcon;
-  label: string;
-  note?: string;
-  children: ReactNode;
-}
-
-// The label comes first in the DOM so screen readers pair it with its value;
-// `order-*` keeps the value visually above the label.
-// min-h fits a two-line label (narrow screens, Korean); keep it equal to the skeleton tile height.
-function StatTile({ icon: Icon, label, note, children }: StatTileProps) {
-  return (
-    <div className="flex min-h-[100px] min-w-0 flex-col gap-1 rounded-lg bg-muted p-2.5">
-      <Icon className="order-1 h-4 w-4 text-muted-foreground" aria-hidden />
-      <dt className="order-3 text-xs leading-tight text-muted-foreground break-keep">{label}</dt>
-      <dd className="order-2 text-lg font-semibold leading-tight text-foreground">{children}</dd>
-      {note ? <dd className="order-4 text-[11px] leading-tight text-muted-foreground break-keep">{note}</dd> : null}
-    </div>
   );
 }

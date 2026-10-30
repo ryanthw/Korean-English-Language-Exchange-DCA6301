@@ -1,0 +1,193 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { Link } from 'react-router';
+import { CalendarClock, ChevronRight } from 'lucide-react';
+import { useLanguage } from '../../context/LanguageContext';
+import { Button } from '../ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
+import { Skeleton } from '../ui/skeleton';
+import { UserAvatar } from '../UserAvatar';
+import { DashboardEmptyState } from './DashboardEmptyState';
+import { useEmptyStateCopy } from './emptyStates';
+import type { PendingItem, Upcoming } from './types';
+import {
+  dayKind,
+  formatMeetingDate,
+  formatMeetingTime,
+  isJoinable,
+  isUpNextEmpty,
+  pendingItemRoute,
+  pendingRows,
+  type PendingCountKey,
+} from './upNext';
+
+const MAX_MEETINGS = 5;
+// How often the Join button is re-evaluated while the dashboard stays open.
+const TICK_MS = 30 * 1000;
+
+interface UpNextCardProps {
+  data?: Upcoming;
+  loading?: boolean;
+  /** D6KELE-51 calls this after an inline Accept/Decline succeeds. Unused until then. */
+  onChanged?: () => void;
+}
+
+export function UpNextCard({ data, loading }: UpNextCardProps) {
+  const { t, language } = useLanguage();
+  const emptyCopy = useEmptyStateCopy();
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), TICK_MS);
+    return () => clearInterval(id);
+  }, []);
+
+  const countLabel = (key: PendingCountKey, count: number): string => {
+    switch (key) {
+      case 'friendRequests':
+        return t(`Friend requests: ${count}`, `친구 요청: ${count}`);
+      case 'challenges':
+        return t(`Challenges: ${count}`, `도전: ${count}`);
+      case 'teamInvites':
+        return t(`Team invites: ${count}`, `팀 초대: ${count}`);
+      case 'callInvites':
+        return t(`Call invites: ${count}`, `통화 초대: ${count}`);
+    }
+  };
+
+  const itemText = (item: PendingItem): string => {
+    switch (item.type) {
+      case 'friendRequest':
+        return t('sent you a friend request', '친구 요청을 보냈어요');
+      case 'challenge':
+        return item.detail
+          ? t(`challenged you · ${item.detail}`, `도전을 보냈어요 · ${item.detail}`)
+          : t('challenged you', '도전을 보냈어요');
+      case 'teamInvite':
+        return item.detail
+          ? t(`invited you to ${item.detail}`, `${item.detail} 팀에 초대했어요`)
+          : t('invited you to a team', '팀에 초대했어요');
+    }
+  };
+
+  const dayLabel = (startsAt: string): string => {
+    const kind = dayKind(startsAt, now);
+    if (kind === 'today') return t('Today', '오늘');
+    if (kind === 'tomorrow') return t('Tomorrow', '내일');
+    return formatMeetingDate(startsAt, language);
+  };
+
+  let body: ReactNode;
+  if (loading) {
+    body = (
+      <div className="space-y-4">
+        <div className="flex items-center gap-3">
+          <Skeleton className="h-8 w-8 shrink-0 rounded-full" />
+          <div className="min-w-0 flex-1 space-y-2">
+            <Skeleton className="h-4 w-32" />
+            <Skeleton className="h-3 w-48 max-w-full" />
+          </div>
+          <Skeleton className="h-8 w-16 shrink-0" />
+        </div>
+        <Skeleton className="h-9 w-full" />
+        <div className="flex items-center gap-3">
+          <Skeleton className="h-8 w-8 shrink-0 rounded-full" />
+          <Skeleton className="h-4 flex-1" />
+        </div>
+      </div>
+    );
+  } else if (!data || isUpNextEmpty(data)) {
+    body = <DashboardEmptyState icon={CalendarClock} {...emptyCopy.upcoming} />;
+  } else {
+    const meetings = data.meetings.slice(0, MAX_MEETINGS);
+    const rows = pendingRows(data.pending);
+    body = (
+      <div className="space-y-4">
+        {meetings.length > 0 ? (
+          <ul className="space-y-1">
+            {meetings.map((m) => {
+              const joinable = isJoinable(m.startsAt, m.endsAt, now);
+              const detail = `${dayLabel(m.startsAt)} · ${formatMeetingTime(m.startsAt, language)}${m.topic ? ` · ${m.topic}` : ''}`;
+              const info = (
+                <>
+                  <UserAvatar seed={m.partner.id} name={m.partner.firstName} profileImage={m.partner.photo} size="sm" className="shrink-0" />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium" title={m.partner.firstName}>{m.partner.firstName}</p>
+                    <p className="truncate text-xs text-muted-foreground" title={detail}>{detail}</p>
+                  </div>
+                </>
+              );
+              return (
+                <li key={m.id}>
+                  {joinable ? (
+                    <div className="flex items-center gap-3 rounded-lg p-2">
+                      {info}
+                      <Button asChild size="sm" className="shrink-0">
+                        <Link
+                          to={`/call/${m.id}`}
+                          aria-label={t(`Join call with ${m.partner.firstName}`, `${m.partner.firstName}님과 통화 참여`)}
+                        >
+                          {t('Join', '참여')}
+                        </Link>
+                      </Button>
+                    </div>
+                  ) : (
+                    <Link to="/schedule" className="flex items-center gap-3 rounded-lg p-2 hover:bg-muted">
+                      {info}
+                      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                    </Link>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
+
+        {rows.length > 0 ? (
+          <ul className="space-y-1 border-t pt-3">
+            {rows.map((r) => {
+              const label = countLabel(r.key, r.count);
+              return (
+                <li key={r.key}>
+                  {r.to ? (
+                    <Link to={r.to} className="flex items-center justify-between gap-3 rounded-lg p-2 text-sm hover:bg-muted">
+                      <span className="min-w-0 break-keep">{label}</span>
+                      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                    </Link>
+                  ) : (
+                    <p className="p-2 text-sm text-muted-foreground">{label}</p>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
+
+        {data.pending.items.length > 0 ? (
+          <ul className="space-y-1 border-t pt-3">
+            {data.pending.items.map((item) => (
+              <li key={`${item.type}-${item.id}`} className="flex items-center gap-3 rounded-lg p-2">
+                <Link to={pendingItemRoute(item.type)} className="flex min-w-0 flex-1 items-center gap-3">
+                  <UserAvatar seed={item.from.id} name={item.from.firstName} profileImage={item.from.photo} size="sm" className="shrink-0" />
+                  <p className="min-w-0 flex-1 text-sm">
+                    <span className="font-medium">{item.from.firstName}</span>{' '}
+                    <span className="break-words text-muted-foreground">{itemText(item)}</span>
+                  </p>
+                </Link>
+                {/* D6KELE-51 puts Accept / Decline here; keep room for two buttons. */}
+                <div data-slot="item-actions" className="flex shrink-0 items-center gap-2" />
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
+    );
+  }
+
+  return (
+    <Card className="gap-4">
+      <CardHeader className="pt-5">
+        <CardTitle className="font-semibold">{t('Up next', '다음 일정')}</CardTitle>
+      </CardHeader>
+      <CardContent className="pb-5">{body}</CardContent>
+    </Card>
+  );
+}

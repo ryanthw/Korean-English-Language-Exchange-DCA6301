@@ -37,7 +37,7 @@ export interface SocialStats {
   friends: number;                     // accepted FriendRequest rows
   messagesThisWeek: number;            // messages the user sent since Monday 00:00 local time
   callsAndMeetingsThisWeek: number;    // sum of UserDailyActivity.callsCompleted since Monday (local)
-  mostActivePartner: PublicUser | null; // most messages exchanged (both directions) in the last 30 days
+  mostActivePartner: PublicUser | null; // current friend with the most messages exchanged (both directions) in the last 30 days
 }
 
 export interface Streak { days: number; practicedToday: boolean }
