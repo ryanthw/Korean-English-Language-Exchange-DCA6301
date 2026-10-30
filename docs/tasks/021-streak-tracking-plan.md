@@ -1,6 +1,6 @@
 # Task 021 plan — Streak tracking and chat/call activity (backend)
 
-Status: **agent-proposed, waiting for review by the ticket owner (Daniel Lim).** No code written yet. D1–D4 need a decision; the recommendation is marked.
+Status: **agent-proposed; approved by the ticket owner, Daniel Lim, 2026-10-30 (D1–D4 as recommended, option (a)).**
 
 Task: [021-streak-tracking.md](021-streak-tracking.md) · Jira D6KELE-21
 
@@ -26,7 +26,7 @@ Task: [021-streak-tracking.md](021-streak-tracking.md) · Jira D6KELE-21
 | D3 | Where the chat writer goes | (a) In `messageService.handleMessageModel`, right after `MessageModel.create` (the ticket's location). (b) In `messageController.addMessage` | **(a)**: the one place a message row is created, so every route that posts a message counts |
 | D4 | Rows on a "practice day" | `gamesCompleted + tutorSessions + callsCompleted + chatMessages + tutorMessages > 0` as the ticket says (finding 8) | **As written.** One exported `isPracticeDay(row)` used by the query filter and the tests |
 
-Small details (my call, listed for the report): `getStreak` filters in SQL (`WHERE … AND (gamesCompleted + … ) > 0`), so it reads only practice dates; `computeStreak(dates, today)` takes `YYYY-MM-DD` strings in any order and ignores dates after `today`; the call writer runs after `invite.save()` succeeds and records for `invite.callerId` and `invite.calleeId` (two `recordActivity` calls, each in its user's own zone).
+Small details (my call, listed for the report): `getStreak` filters in SQL (`WHERE … AND (gamesCompleted + … ) > 0`), so it reads only practice dates; `computeStreak(dates, today)` takes `YYYY-MM-DD` strings in any order and counts a date after `today` (a row written before the user moved to a zone that is behind) as today, the same as the trend chart; the call writer runs after `invite.save()` succeeds and records for `invite.callerId` and `invite.calleeId` (two `recordActivity` calls, each in its user's own zone).
 
 ## Files
 
