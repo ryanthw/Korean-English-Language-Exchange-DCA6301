@@ -1,6 +1,6 @@
 # Task 020 plan — Dashboard quick links (frontend)
 
-Status: **agent-proposed, waiting for review by the ticket owner (Daniel Lim).** No code written yet. D1–D4 need a decision; the recommendation is marked.
+Status: **agent-proposed; approved by the ticket owner, Daniel Lim, 2026-10-30 (D1–D4 as recommended: option (a), D3 as listed).**
 
 Task: [020-quick-links.md](020-quick-links.md) · Jira D6KELE-17
 
@@ -29,7 +29,7 @@ Small details (my call, listed for the report): order = the contract's order (Di
 
 | File | Change |
 |---|---|
-| `GG/Frontend/src/app/components/dashboard/quickLinks.ts` | **New.** `QUICK_LINKS`: `{ to, icon, label: [en, ko] }[]` in contract order. Plain data, testable later |
+| `GG/Frontend/src/app/components/dashboard/quickLinkItems.ts` | **New.** (Not `quickLinks.ts`: it would differ from `QuickLinks.tsx` only in case, which breaks on Windows/macOS.) `QUICK_LINKS`: `{ to, icon, label: [en, ko] }[]` in contract order. Plain data, testable later |
 | `GG/Frontend/src/app/components/dashboard/QuickLinks.tsx` | **New.** No props. Card "Quick links / 바로 가기", grid of `Button asChild variant="outline"` + `Link` tiles |
 | `GG/Frontend/src/app/components/dashboard/HomeDashboard.tsx` | Replace the placeholder with `<QuickLinks />` in the usual `grid min-w-0` wrapper (`FULL_ROW`) |
 | `docs/tasks/020-*` | **New** |
@@ -38,17 +38,17 @@ No backend, API, contract or route changes. `QuickLinks` takes no data, so it ha
 
 ## Steps
 
-1. `quickLinks.ts` + `QuickLinks.tsx`, wire into `HomeDashboard.tsx`. Check: lint, typecheck.
+1. `quickLinkItems.ts` + `QuickLinks.tsx`, wire into `HomeDashboard.tsx`. Check: lint, typecheck.
 2. Browser: both servers, log in, `/home`. Click each tile → lands on its page (AC1). Tab through: each tile gets a visible focus ring, Enter opens it. EN and KO at 360 / 768 / 1280 px: 2 / 3 / 6 columns, no horizontal scroll, labels wrap inside tiles.
 3. Verification, PR.
 
 ## Tests and verification
 
-- No unit tests: no frontend test runner (development.md). Future test for `quickLinks.ts`: every `to` is a route in `routes.tsx`, and there are 6 entries in contract order.
+- No unit tests: no frontend test runner (development.md). Future test for `quickLinkItems.ts`: every `to` is a route in `routes.tsx`, and there are 6 entries in contract order.
 - AC1 checked two ways: the six paths compared against `routes.tsx` (finding 2), and clicking each tile in the browser.
 - `cd GG/Frontend && npm run lint` (must pass) and `npm run verify` (no new type errors against the known baseline).
 
 ## Risks
 
-- **Copy:** D1 (a) means the labels differ from the contract's names. If the team prefers the contract's, it's a one-file change in `quickLinks.ts` plus new Korean copy for Dr. Kim.
+- **Copy:** D1 (a) means the labels differ from the contract's names. If the team prefers the contract's, it's a one-file change in `quickLinkItems.ts` plus new Korean copy for Dr. Kim.
 - **AI Tutor:** when `/tutor` ships (Sprint 2), adding it makes 7 links; the `lg` grid would need 7 columns or a second row. Out of scope here.
