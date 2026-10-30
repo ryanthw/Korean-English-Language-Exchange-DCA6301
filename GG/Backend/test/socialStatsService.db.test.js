@@ -88,7 +88,9 @@ describe('socialStatsService', { skip: !hasDb && 'DB_HOST not set' }, () => {
     await message(meBen, users.me, new Date('2026-10-26T12:00:00Z')); // this week
     await messages(3, meBen, users.ben, new Date('2026-10-24T15:00:00Z'));
     await messages(10, meBen, users.ben, new Date(at.getTime() - 31 * DAY)); // outside the 30 days
-    // ana: 6 messages in 30 days across both chats; ben: 4 (14 counting the old ones).
+    // eve was unfriended ('removed'): the most messages, but not a friend now.
+    await messages(10, await chat(users.eve, users.me), users.eve, new Date('2026-10-24T15:00:00Z'));
+    // ana: 6 messages in 30 days across both chats; ben: 4 (14 counting the old ones); eve: 10.
 
     // calls: last Sunday's row is excluded; Monday's and a future-dated row count.
     await calls(users.me, '2026-10-25', 4);
@@ -104,7 +106,9 @@ describe('socialStatsService', { skip: !hasDb && 'DB_HOST not set' }, () => {
     // sunday: one message, Sunday 23:30 EDT.
     await message(await chat(users.sunday, users.eve), users.sunday, new Date('2026-10-26T03:30:00Z'));
 
-    // tie: 2 messages each with p1 and p2; p2's latest is more recent.
+    // tie: 2 messages each with p1 and p2 (both friends); p2's latest is more recent.
+    await request(users.tie, users.p1, 'accepted');
+    await request(users.p2, users.tie, 'accepted');
     const tp1 = await chat(users.tie, users.p1);
     const tp2 = await chat(users.p2, users.tie);
     await messages(2, tp1, users.p1, new Date('2026-10-20T12:00:00Z'));
@@ -166,6 +170,13 @@ describe('socialStatsService', { skip: !hasDb && 'DB_HOST not set' }, () => {
     assert.equal((await getSocialStats(users.tie.id, { at })).mostActivePartner.id, users.p2.id);
     // From p1's side: only tie, so tie.
     assert.equal((await getSocialStats(users.p1.id, { at })).mostActivePartner.id, users.tie.id);
+  });
+
+  test('a partner who is no longer a friend is skipped (task 017 review)', async () => {
+    // eve (10 messages, 'removed') would beat ana (6); /chat/{id} can't open a chat with her.
+    assert.equal((await getSocialStats(users.me.id, { at })).mostActivePartner.id, users.ana.id);
+    // From eve's side: me isn't a friend either, and sunday never was.
+    assert.equal((await getSocialStats(users.eve.id, { at })).mostActivePartner, null);
   });
 
   test('a chat with oneself is skipped (D4)', async () => {

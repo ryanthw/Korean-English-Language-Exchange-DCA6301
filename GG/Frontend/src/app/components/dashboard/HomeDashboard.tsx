@@ -5,11 +5,14 @@ import { Label } from '../ui/label';
 import { Switch } from '../ui/switch';
 import { cn } from '../ui/utils';
 import { LearningStatsCard } from './LearningStatsCard';
+import { MilestonesCard } from './MilestonesCard';
 import { ProfileSummaryCard } from './ProfileSummaryCard';
+import { RecommendationsSection } from './RecommendationsSection';
+import { SocialStatsCard } from './SocialStatsCard';
 import { StreakCard } from './StreakCard';
 import { TrendsChart } from './TrendsChart';
 import { UpNextCard } from './UpNextCard';
-import type { DashboardRange, DashboardSummary, Trends } from './types';
+import type { DashboardRange, DashboardSummary, Recommendation, Trends } from './types';
 
 // Home Dashboard layout (features/home-dashboard.md → Frontend structure, task 006).
 // Each slot renders a placeholder until its widget's ticket merges; that ticket swaps in the
@@ -47,22 +50,26 @@ export function HomeDashboard() {
   // It's loaded with a dynamic import inside the DEV check so production builds don't contain it,
   // and production gets undefined, so real users never see sample data (PR #9 review).
   const [showEmpty, setShowEmpty] = useState(false);
+  const [showAllCards, setShowAllCards] = useState(false);
   const [fixtures, setFixtures] = useState<{
     full: DashboardSummary;
     empty: DashboardSummary;
     trends: Record<DashboardRange, Trends>;
+    allRecommendations: Recommendation[];
   } | null>(null);
   // Widgets show their skeleton (not their empty state) until the dev fixture arrives.
   const [fixturesLoading, setFixturesLoading] = useState<boolean>(import.meta.env.DEV);
   useEffect(() => {
     if (import.meta.env.DEV) {
       void import('./dashboardFixture')
-        .then((m) => setFixtures({ full: m.dashboardFixture, empty: m.emptyDashboardFixture, trends: m.trendsFixtures }))
+        .then((m) => setFixtures({ full: m.dashboardFixture, empty: m.emptyDashboardFixture, trends: m.trendsFixtures, allRecommendations: m.allRecommendationsFixture }))
         .catch((err) => console.error('Dashboard fixture failed to load', err))
         .finally(() => setFixturesLoading(false));
     }
   }, []);
   const summary = fixtures ? (showEmpty ? fixtures.empty : fixtures.full) : undefined;
+  // Dev only: every card type (plan D4). The empty fixture wins so the empty state stays checkable.
+  const recommendations = fixtures && showAllCards && !showEmpty ? fixtures.allRecommendations : summary?.recommendations;
 
   // Trend range (task 011, plan D4). D6KELE-24 replaces this with useDashboardSummary(range).
   // In dev the fixture for the range is shown after a short delay, so the chart's loading state is visible.
@@ -87,18 +94,32 @@ export function HomeDashboard() {
         {/* D6KELE-24 adds the user's first name from summary.profile; the fixture's name isn't the user's. */}
         <h1 className="min-w-0 break-words text-2xl font-bold">{t('Welcome back', '다시 오신 것을 환영합니다')}</h1>
         {import.meta.env.DEV ? (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <div className="flex items-center gap-2">
+              <Switch id="dashboard-all-cards-fixture" checked={showAllCards} onCheckedChange={setShowAllCards} />
+              <Label htmlFor="dashboard-all-cards-fixture" className="text-sm text-muted-foreground">
+                {t('All card types', '모든 카드 유형')}
+              </Label>
+            </div>
+            <div className="flex items-center gap-2">
             <Switch id="dashboard-empty-fixture" checked={showEmpty} onCheckedChange={setShowEmpty} />
             <Label htmlFor="dashboard-empty-fixture" className="text-sm text-muted-foreground">
               {t('Empty data', '빈 데이터')}
             </Label>
+            </div>
           </div>
         ) : null}
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {/* RecommendationsSection (D6KELE-48): data, loading, onDismiss */}
-        <WidgetPlaceholder title={t('For you', '추천')} data={summary?.recommendations} className={FULL_ROW} />
+        {/* D6KELE-48. D6KELE-24 passes dashboardApi.dismissRecommendation; until then dismissing is local only. */}
+        <div className={cn('grid min-w-0 grid-cols-[minmax(0,1fr)]', FULL_ROW)}>
+          <RecommendationsSection
+            data={recommendations}
+            loading={fixturesLoading}
+            onDismiss={() => Promise.resolve()}
+          />
+        </div>
 
         {/* D6KELE-16 */}
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] md:col-span-2 lg:col-span-1">
@@ -123,10 +144,13 @@ export function HomeDashboard() {
           />
         </div>
 
-        {/* SocialStatsCard (D6KELE-46): data, loading */}
-        <WidgetPlaceholder title={t('Social stats', '소셜 통계')} data={summary?.social} />
-        {/* MilestonesCard (D6KELE-46): data, loading */}
-        <WidgetPlaceholder title={t('Milestones', '마일스톤')} data={summary?.milestones} className="lg:col-span-2" />
+        {/* D6KELE-46 */}
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)]">
+          <SocialStatsCard data={summary?.social} loading={fixturesLoading} />
+        </div>
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] lg:col-span-2">
+          <MilestonesCard data={summary?.milestones} loading={fixturesLoading} />
+        </div>
 
         {/* D6KELE-14. onChanged is wired by D6KELE-51/24 (refetch). */}
         <div className={cn('grid min-w-0 grid-cols-[minmax(0,1fr)]', FULL_ROW)}>

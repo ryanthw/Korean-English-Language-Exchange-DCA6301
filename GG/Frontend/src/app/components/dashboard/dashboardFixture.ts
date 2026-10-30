@@ -1,4 +1,4 @@
-import type { DashboardRange, DashboardSummary, PublicUser, Trends } from './types';
+import type { DashboardRange, DashboardSummary, PublicUser, Recommendation, Trends } from './types';
 
 // Sample dashboard data for building widgets before the real summary is wired (D6KELE-24).
 // The data is synthetic. Dates are relative to when the module loads, in the browser's time zone,
@@ -197,6 +197,24 @@ export const dashboardFixture: DashboardSummary = {
     { id: 901, type: 'postcard', actor: jaehyun, preview: 'Greetings from Busan!', entityType: 'postcard', entityId: 120, isRead: true, createdAt: isoFromNow(-3 * DAY_MS, now) },
   ],
 };
+
+/**
+ * Dev-only: one card of every reasonKey plus the awkward cases (task 018, plan D4). It has more than the
+ * contract's 5 cards on purpose; the main fixture stays within 0–5.
+ */
+export const allRecommendationsFixture: Recommendation[] = [
+  { key: 'meeting:501', priority: 1, reasonKey: 'meetingSoon', params: { name: 'Minji', hours: 1 }, action: { route: '/schedule' } },
+  { key: 'streak', priority: 2, reasonKey: 'streakAtRisk', params: { days: 4 }, action: { route: '/games' } },
+  { key: 'say-hi:32', priority: 3, reasonKey: 'sayHi', params: { name: 'Jaehyun' }, action: { route: '/chat/32' } },
+  { key: 'tutor', priority: 4, reasonKey: 'tryTutor', params: {}, action: { route: '/tutor' } },
+  { key: 'find-partner', priority: 5, reasonKey: 'findPartner', params: {}, action: { route: '/discover' } },
+  { key: 'badge:7', priority: 6, reasonKey: 'badgeClose', params: { badge: 'Vocab Builder', remaining: 1, criteriaType: 'term_matching_played' }, action: { route: '/games' } },
+  { key: 'badge:9', priority: 6, reasonKey: 'badgeClose', params: { badge: 'Mystery Badge', remaining: 3, criteriaType: '' }, action: { route: '/games' } },
+  { key: 'weak-pronunciation', priority: 7, reasonKey: 'weakPronunciation', params: { score: 62 }, action: { route: '/games' } },
+  { key: 'quest:4', priority: 8, reasonKey: 'questActive', params: { quest: 'Daily Practice', progress: 0, goal: 3 }, action: { route: '/games' } },
+  { key: 'play-today', priority: 9, reasonKey: 'playGameToday', params: {}, action: { route: '/games' } },
+  { key: 'future:1', priority: 9, reasonKey: 'somethingNew' as Recommendation['reasonKey'], params: {}, action: { route: '/home' } },
+];
 
 /** A brand-new user: the contract's empty shapes. */
 export const emptyDashboardFixture: DashboardSummary = {
