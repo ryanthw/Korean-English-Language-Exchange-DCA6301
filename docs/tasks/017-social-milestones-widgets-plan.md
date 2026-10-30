@@ -61,3 +61,7 @@ Small implementation details (my call, listed for the report):
 - **`StatTile` gets an optional `className`** and its value wraps inside the tile (`overflow-wrap: anywhere`). In English, "Calls & meetings this week" takes three lines in a narrow tile, so the Social tiles and their skeletons are `min-h-[112px]` (no layout jump in either language). A 7-digit value overflowed the tile before the wrap was added. The Learning stats card renders pixel-identical to `main` (screenshots compared in EN and KO).
 - **Korean tile label** "이번 주 통화·미팅" broke before the `·`, leaving a line that starts with it; it's now "이번 주 통화 및 미팅".
 - **Skeleton row heights** match the loaded rows (recent 46 px, next 40 px), so the Milestones card keeps its height when data arrives.
+
+## Changes from review (2026-10-30)
+
+- **Most active partner is a current friend.** The Chat button linked to `/chat/{id}`, but `Chat.tsx` only opens chats with friends, so a partner who had been unfriended in the last 30 days led to "Partner not found". `socialStatsService.findMostActivePartner` now only counts partners with an accepted `FriendRequest` (the source of truth, `docs/data-model.md`); with none, the card shows its "no partner" hint. This reverses task 015's D4 (option b). Decided in the PR #21 review. Contract (`features/home-dashboard.md`) and `types.ts` updated; DB test added.
