@@ -1,6 +1,6 @@
 # Task 022 plan — Activity feed events and read endpoint (backend)
 
-Status: **agent-proposed, waiting for review by the ticket owner (Daniel Lim).** No code written yet. D1–D6 need a decision; the recommendation is marked.
+Status: **approved by the ticket owner (Daniel Lim), 2026-10-31: all recommendations (D1–D6) as written.** Implemented on `task/022-activity-feed`.
 
 Task: [022-activity-feed.md](022-activity-feed.md) · Jira D6KELE-49
 

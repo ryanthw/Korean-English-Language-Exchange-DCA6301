@@ -1,4 +1,28 @@
 import db from '../models/index.js';
+import { recordEvent } from './activityFeedService.js';
+
+// Activity feed (task 022): a 'message' event for the other chat participant. Skipped when the
+// sender isn't one of the chat's two users. Never throws, so the message is always saved.
+async function recordMessageEvent(messageModel) {
+    try {
+        const chat = await db.ChatModel.findByPk(messageModel.chatId, { attributes: ['senderId', 'receiverId'], raw: true });
+        if (!chat) return;
+        const sender = String(messageModel.senderId);
+        const participants = [String(chat.senderId), String(chat.receiverId)];
+        if (!participants.includes(sender)) return;
+        const recipientId = participants.find((id) => id !== sender);
+        await recordEvent({
+            recipientId,
+            actorId: messageModel.senderId,
+            eventType: 'message',
+            entityType: 'message',
+            entityId: messageModel.id,
+            previewText: messageModel.text,
+        });
+    } catch (err) {
+        console.error('[activity] message event failed:', err?.message || err);
+    }
+}
 
 let handleMessageModel = (chatId, senderId, text) => {
      return new Promise(async (resolve, reject) => {
@@ -11,6 +35,7 @@ let handleMessageModel = (chatId, senderId, text) => {
                     createdAt: new Date(),
                     updatedAt: new Date()
                 });
+                await recordMessageEvent(messageModel);
                 message.errMessage = 'Successfully Added!';
                 message.data = messageModel;
                 resolve(message);
