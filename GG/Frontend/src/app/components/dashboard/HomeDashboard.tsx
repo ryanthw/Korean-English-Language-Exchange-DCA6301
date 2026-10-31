@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Label } from '../ui/label';
 import { Switch } from '../ui/switch';
 import { cn } from '../ui/utils';
+import { ActivityFeed } from './ActivityFeed';
 import { LearningStatsCard } from './LearningStatsCard';
 import { MilestonesCard } from './MilestonesCard';
 import { ProfileSummaryCard } from './ProfileSummaryCard';
@@ -157,8 +158,10 @@ export function HomeDashboard() {
           <UpNextCard data={summary?.upcoming} loading={fixturesLoading} />
         </div>
 
-        {/* ActivityFeed (D6KELE-50): data, loading, onMarkRead */}
-        <WidgetPlaceholder title={t('Activity', '활동')} data={summary?.activity} className={FULL_ROW} />
+        {/* D6KELE-50. D6KELE-24 passes dashboardApi.markActivityRead; until then marking read is local only. */}
+        <div className={cn('grid min-w-0 grid-cols-[minmax(0,1fr)]', FULL_ROW)}>
+          <ActivityFeed data={summary?.activity} loading={fixturesLoading} onMarkRead={() => Promise.resolve()} />
+        </div>
 
         {/* QuickLinks (D6KELE-17): no props */}
         <WidgetPlaceholder title={t('Quick links', '바로 가기')} className={FULL_ROW} />

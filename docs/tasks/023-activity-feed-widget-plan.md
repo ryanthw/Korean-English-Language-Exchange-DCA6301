@@ -1,6 +1,6 @@
 # Task 023 plan — Activity feed widget (frontend)
 
-Status: **agent-proposed, waiting for review by the ticket owner (Daniel Lim).** No code written yet. D1–D7 need a decision; the recommendation is marked.
+Status: **approved by the ticket owner (Daniel Lim), 2026-10-31: all recommendations (D1–D7) as written.** Implemented on `task/023-activity-feed-widget`.
 
 Task: [023-activity-feed-widget.md](023-activity-feed-widget.md) · Jira D6KELE-50
 
@@ -68,3 +68,9 @@ Other strings: title "Activity" / "활동"; "Mark all as read" / "모두 읽음�
 - Data is fixture-only until D6KELE-24; I'll tell that owner the component calls `onMarkRead(ids)` with unread ids only (≤ 20, inside the endpoint's 1–50 limit).
 - Korean copy needs Dr. Kim's review; the PR lists it.
 - `HomeDashboard.tsx` may conflict with D6KELE-17 (Quick links, the next placeholder) — different lines.
+
+## Changes during implementation
+
+- **Helper module is `dashboard/activity.ts`**, not `activityFeed.ts`: on Windows and macOS `activityFeed.ts` and `ActivityFeed.tsx` are the same name, so `import './ActivityFeed'` resolved to the helpers and the build failed (the contract's warning about case-only names). Same pairing as `upNext.ts` / `UpNextCard.tsx`.
+- **Korean sentences use `break-keep`** (as the other widgets do): at 360 px, lines broke inside words ("잡았어 / 요"). `break-words` stays, so a long name still wraps.
+- **Header button** uses the kit's `CardAction` slot.
