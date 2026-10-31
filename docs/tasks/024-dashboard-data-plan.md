@@ -1,6 +1,6 @@
 # Task 024 plan — Connect the dashboard to backend data (frontend)
 
-Status: **agent-proposed, waiting for review by the ticket owner (Daniel Lim).** No code written yet. D1–D7 need a decision; the recommendation is marked.
+Status: **approved by the ticket owner (Daniel Lim), 2026-10-31: all recommendations (D1–D7) as written.** Implemented on `task/024-dashboard-data`.
 
 Task: [024-dashboard-data.md](024-dashboard-data.md) · Jira D6KELE-24
 
@@ -55,3 +55,9 @@ Task: [024-dashboard-data.md](024-dashboard-data.md) · Jira D6KELE-24
 - **Merge order:** #26 (read endpoint) and #27 (feed) should merge before this PR; otherwise the feed's mark-read gets 404 and shows its toast.
 - **Conflicts** in `HomeDashboard.tsx` with #24 (quick links) and #27 (activity): one slot each, resolved when rebasing.
 - Real-data behavior can't be checked locally (finding 9).
+
+## Changes during implementation
+
+- **Fixture mode lives in `HomeDashboard`, not in the hook.** `useDashboardSummary(range, { enabled })` makes no requests when `enabled` is false; with `?fixture=1` (dev only) the page uses the fixture and its switches as before. Keeping the fixture out of the hook keeps it out of production code paths, and the hook stays about the API.
+- **Step 4 (`onMarkRead`) waits for PR #27.** On `main` the activity slot is still a placeholder, so `markActivityRead` is exported but not yet passed. This PR stays a draft until #26 and #27 merge, then rebases and wires it.
+- **Checked against a mock API** (scratchpad, not committed) serving the fixture as the summary: 23 checks covering AC1–AC4, D3–D7 and 360 px EN/KO. The production build was checked to contain no fixture data.
