@@ -102,7 +102,8 @@ describe('activity feed (HTTP)', () => {
     };
 
     const makeFriends = (u1, u2) => db.sequelize.query(
-      "INSERT INTO FriendsModel (user1_ID, user2_ID, status, createdAt, updatedAt) VALUES (?, ?, 'accepted', NOW(), NOW())",
+      // The v5 import's FriendsModel has no timestamp columns (status defaults to 'accepted').
+      'INSERT INTO FriendsModel (user1_ID, user2_ID) VALUES (?, ?)',
       { replacements: [Math.min(u1.id, u2.id), Math.max(u1.id, u2.id)] }
     );
 
