@@ -2,6 +2,7 @@ import express from 'express';
 import { Op } from 'sequelize';
 import db from '../models/index.js';
 import { self } from '../middleware/auth.js';
+import { recordActivity } from '../Service/dailyActivityService.js';
 
 const router = express.Router();
 
@@ -71,6 +72,12 @@ router.post('/:id/accept', self('body.userId'), async (req, res) => {
     invite.status = 'accepted';
     invite.respondedAt = new Date();
     await invite.save();
+    // An accepted invite is the server's "call connected" signal: it counts for both people's
+    // streak and trends (task 021, D1). Each is recorded in its user's own time zone. Non-fatal.
+    await Promise.all([
+      recordActivity(invite.callerId, { callsCompleted: 1 }),
+      recordActivity(invite.calleeId, { callsCompleted: 1 }),
+    ]);
     return res.status(200).json({ invite });
   } catch (err) {
     console.error('Error accepting invite:', err);

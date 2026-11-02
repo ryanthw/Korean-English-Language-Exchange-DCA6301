@@ -62,9 +62,8 @@ describe('EMPTY_SECTIONS', () => {
   });
 });
 
-test('streak is a stub until its ticket merges', () => {
-  assert.equal(SECTION_LOADERS.streak, null);
-  for (const name of ['profile', 'learning', 'social', 'trends', 'milestones', 'upcoming', 'recommendations', 'activity']) assert.equal(typeof SECTION_LOADERS[name], 'function', name);
+test('every section is wired', () => {
+  for (const name of ['profile', 'learning', 'social', 'streak', 'trends', 'milestones', 'upcoming', 'recommendations', 'activity']) assert.equal(typeof SECTION_LOADERS[name], 'function', name);
 });
 
 /** Loaders that return recognizable values and record their calls. */

@@ -1,4 +1,5 @@
 import db from '../models/index.js';
+import { recordActivity } from './dailyActivityService.js';
 import { recordEvent } from './activityFeedService.js';
 
 // Activity feed (task 022): a 'message' event for the other chat participant. Skipped when the
@@ -35,6 +36,8 @@ let handleMessageModel = (chatId, senderId, text) => {
                     createdAt: new Date(),
                     updatedAt: new Date()
                 });
+                // Chat counts toward the sender's streak and trends (task 021). Non-fatal: never fails the send.
+                await recordActivity(Number(senderId), { chatMessages: 1 });
                 await recordMessageEvent(messageModel);
                 message.errMessage = 'Successfully Added!';
                 message.data = messageModel;
