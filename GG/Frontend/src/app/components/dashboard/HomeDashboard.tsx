@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router';
+import { dismissRecommendation, markActivityRead } from '@/api/dashboardApi';
 import { useLanguage } from '../../context/LanguageContext';
 import { Label } from '../ui/label';
 import { Switch } from '../ui/switch';
 import { cn } from '../ui/utils';
 import { ActivityFeed } from './ActivityFeed';
+import { DashboardErrorBanner } from './DashboardErrorBanner';
 import { LearningStatsCard } from './LearningStatsCard';
 import { MilestonesCard } from './MilestonesCard';
 import { ProfileSummaryCard } from './ProfileSummaryCard';
@@ -13,67 +16,105 @@ import { SocialStatsCard } from './SocialStatsCard';
 import { StreakCard } from './StreakCard';
 import { TrendsChart } from './TrendsChart';
 import { UpNextCard } from './UpNextCard';
+import { useDashboardSummary } from './useDashboardSummary';
 import type { DashboardRange, DashboardSummary, Recommendation, Trends } from './types';
 
-// Home Dashboard layout (features/home-dashboard.md → Frontend structure, task 006).
-// Each slot renders a placeholder until its widget's ticket merges; that ticket swaps in the
-// widget with the props listed in the contract. Sample data is used in dev builds only: in
-// production the widgets get no data (their empty state) until D6KELE-24 replaces it with
-// useDashboardSummary(range).
+// Home Dashboard (features/home-dashboard.md → Frontend structure; tasks 006 and 024).
+// The data comes from GET /api/dashboard/summary through useDashboardSummary(range). Widgets
+// never fetch: each gets its section, `loading`, and the call for its action.
+// Dev only: `?fixture=1` shows the sample data instead (no requests), with switches for the
+// empty data and every recommendation card type (plan D3). Production ignores the flag.
 
 // Rows that take the full width at every breakpoint.
 const FULL_ROW = 'md:col-span-2 lg:col-span-3';
 
+interface Fixtures {
+  full: DashboardSummary;
+  empty: DashboardSummary;
+  trends: Record<DashboardRange, Trends>;
+  allRecommendations: Recommendation[];
+}
+
+/**
+ * Dev-only sample data behind `?fixture=1` (plan D3). The dynamic import inside the DEV check keeps
+ * the fixture out of production builds.
+ */
+function useDevFixtures(enabled: boolean) {
+  const [fixtures, setFixtures] = useState<Fixtures | null>(null);
+  const [fixturesLoading, setFixturesLoading] = useState(enabled);
+  useEffect(() => {
+    if (!enabled) return;
+    void import('./dashboardFixture')
+      .then((m) => setFixtures({ full: m.dashboardFixture, empty: m.emptyDashboardFixture, trends: m.trendsFixtures, allRecommendations: m.allRecommendationsFixture }))
+      .catch((err) => console.error('Dashboard fixture failed to load', err))
+      .finally(() => setFixturesLoading(false));
+  }, [enabled]);
+  return { fixtures, fixturesLoading };
+}
+
 export function HomeDashboard() {
   const { t } = useLanguage();
-  // Temporary, dev builds only: the fixture, with a switch to the empty one for checking empty states.
-  // It's loaded with a dynamic import inside the DEV check so production builds don't contain it,
-  // and production gets undefined, so real users never see sample data (PR #9 review).
+  const [searchParams] = useSearchParams();
+  const fixtureMode = import.meta.env.DEV && searchParams.get('fixture') === '1';
+
+  const [range, setRange] = useState<DashboardRange>('30d');
+  const live = useDashboardSummary(range, { enabled: !fixtureMode });
+
+  // --- Dev fixture mode (plan D3) ---
   const [showEmpty, setShowEmpty] = useState(false);
   const [showAllCards, setShowAllCards] = useState(false);
-  const [fixtures, setFixtures] = useState<{
-    full: DashboardSummary;
-    empty: DashboardSummary;
-    trends: Record<DashboardRange, Trends>;
-    allRecommendations: Recommendation[];
-  } | null>(null);
-  // Widgets show their skeleton (not their empty state) until the dev fixture arrives.
-  const [fixturesLoading, setFixturesLoading] = useState<boolean>(import.meta.env.DEV);
-  useEffect(() => {
-    if (import.meta.env.DEV) {
-      void import('./dashboardFixture')
-        .then((m) => setFixtures({ full: m.dashboardFixture, empty: m.emptyDashboardFixture, trends: m.trendsFixtures, allRecommendations: m.allRecommendationsFixture }))
-        .catch((err) => console.error('Dashboard fixture failed to load', err))
-        .finally(() => setFixturesLoading(false));
-    }
-  }, []);
-  const summary = fixtures ? (showEmpty ? fixtures.empty : fixtures.full) : undefined;
-  // Dev only: every card type (plan D4). The empty fixture wins so the empty state stays checkable.
-  const recommendations = fixtures && showAllCards && !showEmpty ? fixtures.allRecommendations : summary?.recommendations;
-
-  // Trend range (task 011, plan D4). D6KELE-24 replaces this with useDashboardSummary(range).
-  // In dev the fixture for the range is shown after a short delay, so the chart's loading state is visible.
-  const [range, setRange] = useState<DashboardRange>('30d');
-  const [rangeLoading, setRangeLoading] = useState(false);
+  const { fixtures, fixturesLoading } = useDevFixtures(fixtureMode);
+  // The fixture for a new range shows after a short delay, so the chart's loading state is visible.
+  const [fixtureRangeLoading, setFixtureRangeLoading] = useState(false);
   const rangeTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(rangeTimer.current), []);
+
   const handleRangeChange = (r: DashboardRange) => {
     setRange(r);
-    if (import.meta.env.DEV) {
-      setRangeLoading(true);
+    if (fixtureMode) {
+      setFixtureRangeLoading(true);
       window.clearTimeout(rangeTimer.current);
-      rangeTimer.current = window.setTimeout(() => setRangeLoading(false), 600);
+      rangeTimer.current = window.setTimeout(() => setFixtureRangeLoading(false), 600);
     }
   };
-  // The empty fixture only has a 30-day series; relabel it so it isn't treated as another range's stale data.
-  const trends = fixtures ? (showEmpty ? { ...fixtures.empty.trends, range } : fixtures.trends[range]) : undefined;
+
+  let summary: DashboardSummary | undefined;
+  let recommendations: Recommendation[] | undefined;
+  let trends: Trends | undefined;
+  let loading: boolean;
+  let trendsLoading: boolean;
+  if (fixtureMode) {
+    summary = fixtures ? (showEmpty ? fixtures.empty : fixtures.full) : undefined;
+    // Every card type; the empty fixture wins so the empty state stays checkable.
+    recommendations = fixtures && showAllCards && !showEmpty ? fixtures.allRecommendations : summary?.recommendations;
+    // The empty fixture only has a 30-day series; relabel it so it isn't treated as another range's stale data.
+    trends = fixtures ? (showEmpty ? { ...fixtures.empty.trends, range } : fixtures.trends[range]) : undefined;
+    loading = fixturesLoading;
+    trendsLoading = fixturesLoading || fixtureRangeLoading;
+  } else {
+    summary = live.data;
+    recommendations = summary?.recommendations;
+    trends = summary?.trends;
+    loading = live.loading;
+    // A range change keeps every widget's data; only the chart shows loading until its range arrives (D6).
+    trendsLoading = live.loading || (live.refreshing && summary?.trends.range !== range);
+  }
+
+  const onDismiss = fixtureMode ? () => Promise.resolve() : dismissRecommendation;
+  const onMarkRead = fixtureMode ? () => Promise.resolve() : markActivityRead;
+  const onChanged = fixtureMode ? undefined : live.refetch;
+  const failed = !fixtureMode && Boolean(live.error);
+  const firstName = summary?.profile.firstName?.trim();
 
   return (
     <div className="mx-auto w-full max-w-6xl p-4 sm:p-6">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        {/* D6KELE-24 adds the user's first name from summary.profile; the fixture's name isn't the user's. */}
-        <h1 className="min-w-0 break-words text-2xl font-bold">{t('Welcome back', '다시 오신 것을 환영합니다')}</h1>
-        {import.meta.env.DEV ? (
+        <h1 className="min-w-0 break-words text-2xl font-bold">
+          {firstName
+            ? t(`Welcome back, ${firstName}`, `다시 오신 것을 환영합니다, ${firstName}님`)
+            : t('Welcome back', '다시 오신 것을 환영합니다')}
+        </h1>
+        {fixtureMode ? (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <div className="flex items-center gap-2">
               <Switch id="dashboard-all-cards-fixture" checked={showAllCards} onCheckedChange={setShowAllCards} />
@@ -82,71 +123,67 @@ export function HomeDashboard() {
               </Label>
             </div>
             <div className="flex items-center gap-2">
-            <Switch id="dashboard-empty-fixture" checked={showEmpty} onCheckedChange={setShowEmpty} />
-            <Label htmlFor="dashboard-empty-fixture" className="text-sm text-muted-foreground">
-              {t('Empty data', '빈 데이터')}
-            </Label>
+              <Switch id="dashboard-empty-fixture" checked={showEmpty} onCheckedChange={setShowEmpty} />
+              <Label htmlFor="dashboard-empty-fixture" className="text-sm text-muted-foreground">
+                {t('Empty data', '빈 데이터')}
+              </Label>
             </div>
           </div>
         ) : null}
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {/* D6KELE-48. D6KELE-24 passes dashboardApi.dismissRecommendation; until then dismissing is local only. */}
-        <div className={cn('grid min-w-0 grid-cols-[minmax(0,1fr)]', FULL_ROW)}>
-          <RecommendationsSection
-            data={recommendations}
-            loading={fixturesLoading}
-            onDismiss={() => Promise.resolve()}
-          />
-        </div>
+      {failed ? <DashboardErrorBanner onRetry={live.refetch} retrying={live.refreshing} /> : null}
 
-        {/* D6KELE-16 */}
-        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] md:col-span-2 lg:col-span-1">
-          <ProfileSummaryCard data={summary?.profile} loading={fixturesLoading} />
-        </div>
-        {/* StreakCard (D6KELE-11) */}
-        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)]">
-          <StreakCard data={summary?.streak} loading={fixturesLoading} />
-        </div>
-        {/* D6KELE-13. Widgets take no className, so the wrapper gives the grid item min-w-0 (no overflow). */}
-        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)]">
-          <LearningStatsCard data={summary?.learning} loading={fixturesLoading} />
-        </div>
+      {/* A failed first load shows only the banner: empty states would be wrong for a returning user (D4). */}
+      {failed && !summary ? null : (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {/* D6KELE-48. The section hides a dismissed card at once and restores it if the call fails. */}
+          <div className={cn('grid min-w-0 grid-cols-[minmax(0,1fr)]', FULL_ROW)}>
+            <RecommendationsSection data={recommendations} loading={loading} onDismiss={onDismiss} />
+          </div>
 
-        {/* D6KELE-45 */}
-        <div className={cn('grid min-w-0 grid-cols-[minmax(0,1fr)]', FULL_ROW)}>
-          <TrendsChart
-            data={trends}
-            loading={fixturesLoading || rangeLoading}
-            range={range}
-            onRangeChange={handleRangeChange}
-          />
-        </div>
+          {/* D6KELE-16 */}
+          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] md:col-span-2 lg:col-span-1">
+            <ProfileSummaryCard data={summary?.profile} loading={loading} />
+          </div>
+          {/* StreakCard (D6KELE-11) */}
+          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)]">
+            <StreakCard data={summary?.streak} loading={loading} />
+          </div>
+          {/* D6KELE-13. Widgets take no className, so the wrapper gives the grid item min-w-0 (no overflow). */}
+          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)]">
+            <LearningStatsCard data={summary?.learning} loading={loading} />
+          </div>
 
-        {/* D6KELE-46 */}
-        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)]">
-          <SocialStatsCard data={summary?.social} loading={fixturesLoading} />
-        </div>
-        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] lg:col-span-2">
-          <MilestonesCard data={summary?.milestones} loading={fixturesLoading} />
-        </div>
+          {/* D6KELE-45 */}
+          <div className={cn('grid min-w-0 grid-cols-[minmax(0,1fr)]', FULL_ROW)}>
+            <TrendsChart data={trends} loading={trendsLoading} range={range} onRangeChange={handleRangeChange} />
+          </div>
 
-        {/* D6KELE-14. onChanged is wired by D6KELE-51/24 (refetch). */}
-        <div className={cn('grid min-w-0 grid-cols-[minmax(0,1fr)]', FULL_ROW)}>
-          <UpNextCard data={summary?.upcoming} loading={fixturesLoading} />
-        </div>
+          {/* D6KELE-46 */}
+          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)]">
+            <SocialStatsCard data={summary?.social} loading={loading} />
+          </div>
+          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] lg:col-span-2">
+            <MilestonesCard data={summary?.milestones} loading={loading} />
+          </div>
 
-        {/* D6KELE-50. D6KELE-24 passes dashboardApi.markActivityRead; until then marking read is local only. */}
-        <div className={cn('grid min-w-0 grid-cols-[minmax(0,1fr)]', FULL_ROW)}>
-          <ActivityFeed data={summary?.activity} loading={fixturesLoading} onMarkRead={() => Promise.resolve()} />
-        </div>
+          {/* D6KELE-14. After an inline Accept/Decline the summary refetches quietly (D7). */}
+          <div className={cn('grid min-w-0 grid-cols-[minmax(0,1fr)]', FULL_ROW)}>
+            <UpNextCard data={summary?.upcoming} loading={loading} onChanged={onChanged} />
+          </div>
 
-        {/* D6KELE-17 */}
-        <div className={cn('grid min-w-0 grid-cols-[minmax(0,1fr)]', FULL_ROW)}>
-          <QuickLinks />
+          {/* D6KELE-50 */}
+          <div className={cn('grid min-w-0 grid-cols-[minmax(0,1fr)]', FULL_ROW)}>
+            <ActivityFeed data={summary?.activity} loading={loading} onMarkRead={onMarkRead} />
+          </div>
+
+          {/* D6KELE-17 */}
+          <div className={cn('grid min-w-0 grid-cols-[minmax(0,1fr)]', FULL_ROW)}>
+            <QuickLinks />
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }
