@@ -14,7 +14,7 @@ const { createApp } = await import('../src/app.js');
 const { SESSION_COOKIE_NAME } = await import('../src/config/session.js');
 const { default: db } = await import('../src/models/index.js');
 const { pool } = await import('../src/config/connectDB.js');
-const { localDateFor } = await import('../src/Service/localDate.js');
+const { addDays, localDateFor } = await import('../src/Service/localDate.js');
 
 describe('GET /api/dashboard/summary', () => {
   const store = new session.MemoryStore();
@@ -215,6 +215,26 @@ describe('GET /api/dashboard/summary', () => {
       assert.ok(!body.recommendations.some((r) => r.key === 'find-partner'));
       const raw = JSON.stringify(body);
       for (const secret of [d.email, 'Secretdee']) assert.ok(!raw.includes(secret), `C's summary contains ${secret}`);
+    });
+
+    test('streak comes from streakService (task 021, D6KELE-21)', async () => {
+      const e = await createUser('Eve');
+      await createProfile(e, { default_time_zone: 'America/New_York' });
+      // The summary uses the current time, so the rows are dated from the user's local today.
+      const today = localDateFor(new Date(), 'America/New_York');
+      await db.UserDailyActivity.bulkCreate([
+        { userId: e.id, activityDate: addDays(today, -2), gamesCompleted: 1 },
+        { userId: e.id, activityDate: addDays(today, -1), chatMessages: 3 },
+      ]);
+      const cookie = await seedSession(e.id);
+      // Practiced the last two days but not yet today: still a 2-day streak, and the "keep your streak" card shows.
+      const before = (await summaryFor(cookie)).body;
+      assert.deepEqual(before.streak, { days: 2, practicedToday: false });
+      assert.ok(before.recommendations.some((r) => r.key === 'streak'));
+      await db.UserDailyActivity.create({ userId: e.id, activityDate: today, callsCompleted: 1 });
+      const after = (await summaryFor(cookie)).body;
+      assert.deepEqual(after.streak, { days: 3, practicedToday: true });
+      assert.ok(!after.recommendations.some((r) => r.key === 'streak'));
     });
 
     test('a dismissed play-today card is gone from the next summary (AC7)', async () => {

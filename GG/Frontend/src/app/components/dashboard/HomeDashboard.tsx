@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { dismissRecommendation } from '@/api/dashboardApi';
+import { dismissRecommendation, markActivityRead } from '@/api/dashboardApi';
 import { useLanguage } from '../../context/LanguageContext';
-import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Label } from '../ui/label';
 import { Switch } from '../ui/switch';
 import { cn } from '../ui/utils';
+import { ActivityFeed } from './ActivityFeed';
 import { DashboardErrorBanner } from './DashboardErrorBanner';
 import { LearningStatsCard } from './LearningStatsCard';
 import { MilestonesCard } from './MilestonesCard';
 import { ProfileSummaryCard } from './ProfileSummaryCard';
+import { QuickLinks } from './QuickLinks';
 import { RecommendationsSection } from './RecommendationsSection';
 import { SocialStatsCard } from './SocialStatsCard';
 import { StreakCard } from './StreakCard';
@@ -26,27 +27,6 @@ import type { DashboardRange, DashboardSummary, Recommendation, Trends } from '.
 
 // Rows that take the full width at every breakpoint.
 const FULL_ROW = 'md:col-span-2 lg:col-span-3';
-
-interface WidgetPlaceholderProps {
-  title: string;
-  /** The section the widget will receive. Unused by the placeholder. */
-  data?: unknown;
-  className?: string;
-}
-
-function WidgetPlaceholder({ title, className }: WidgetPlaceholderProps) {
-  const { t } = useLanguage();
-  return (
-    <Card className={cn('min-h-40 min-w-0', className)}>
-      <CardHeader>
-        <CardTitle className="font-semibold">{title}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <p className="text-sm text-muted-foreground">{t('Coming soon', '준비 중')}</p>
-      </CardContent>
-    </Card>
-  );
-}
 
 interface Fixtures {
   full: DashboardSummary;
@@ -121,6 +101,7 @@ export function HomeDashboard() {
   }
 
   const onDismiss = fixtureMode ? () => Promise.resolve() : dismissRecommendation;
+  const onMarkRead = fixtureMode ? () => Promise.resolve() : markActivityRead;
   const onChanged = fixtureMode ? undefined : live.refetch;
   const failed = !fixtureMode && Boolean(live.error);
   const firstName = summary?.profile.firstName?.trim();
@@ -192,11 +173,15 @@ export function HomeDashboard() {
             <UpNextCard data={summary?.upcoming} loading={loading} onChanged={onChanged} />
           </div>
 
-          {/* ActivityFeed (D6KELE-50, PR #27): data, loading, onMarkRead={markActivityRead} once it merges */}
-          <WidgetPlaceholder title={t('Activity', '활동')} data={summary?.activity} className={FULL_ROW} />
+          {/* D6KELE-50 */}
+          <div className={cn('grid min-w-0 grid-cols-[minmax(0,1fr)]', FULL_ROW)}>
+            <ActivityFeed data={summary?.activity} loading={loading} onMarkRead={onMarkRead} />
+          </div>
 
-          {/* QuickLinks (D6KELE-17): no props */}
-          <WidgetPlaceholder title={t('Quick links', '바로 가기')} className={FULL_ROW} />
+          {/* D6KELE-17 */}
+          <div className={cn('grid min-w-0 grid-cols-[minmax(0,1fr)]', FULL_ROW)}>
+            <QuickLinks />
+          </div>
         </div>
       )}
     </div>

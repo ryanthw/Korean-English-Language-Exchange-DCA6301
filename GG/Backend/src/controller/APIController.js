@@ -9,6 +9,7 @@ import { pool } from '../config/connectDB.js'; //TOWNSHEND: this was formally co
 import db from '../models/index.js';
 import { endUserSession } from '../config/session.js';
 import { createZoomMeeting, hasZoomConfig } from '../Service/zoomService.js';
+import { recordEvent } from '../Service/activityFeedService.js';
 import agoraToken from 'agora-token';
 
 const { RtcTokenBuilder, RtcRole } = agoraToken;
@@ -735,6 +736,27 @@ let removeFriend = async (req, res) => {
 };
 
 
+// Activity feed (task 022): a 'friend_request' event on every new or re-opened request (plan D5).
+// The upsert doesn't return the row id, so it's looked up by the pair. Never throws.
+const recordFriendRequestEvent = async (a, b, requesterId, recipientId) => {
+  try {
+    const [rows] = await pool.execute(
+      'SELECT id FROM FriendRequest WHERE pairUser1Id = ? AND pairUser2Id = ? LIMIT 1',
+      [a, b]
+    );
+    await recordEvent({
+      recipientId,
+      actorId: requesterId,
+      eventType: 'friend_request',
+      entityType: 'friendRequest',
+      entityId: rows[0]?.id ?? null,
+      previewText: '',
+    });
+  } catch (err) {
+    console.error('[activity] friend request event failed:', err?.message || err);
+  }
+};
+
 let addTrueFriend = async (req, res) => {
   try {
       let { userId1, userId2 } = req.body;
@@ -825,6 +847,7 @@ let addTrueFriend = async (req, res) => {
           `,
         [userId1, userId2, a, b, userId1]
       );
+      await recordFriendRequestEvent(a, b, userId1, userId2);
 
       return res.status(201).json({
         message: 'Friend request sent',
@@ -1184,6 +1207,15 @@ let createMeeting = async (req, res) => {
         throw createErr;
       }
     }
+    // Activity feed (task 022): the other participant hears about it. Never throws.
+    await recordEvent({
+      recipientId: u2,
+      actorId: u1,
+      eventType: 'meeting',
+      entityType: 'meeting',
+      entityId: row.id,
+      previewText: row.topic ?? '',
+    });
 
     return res.status(201).json({
       message: "Meeting created successfully",

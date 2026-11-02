@@ -2,6 +2,7 @@ import express from 'express';
 import db from '../models/index.js';
 import { CHALLENGE_XP_BONUS, xpForLevel } from '../Service/gameConfig.js';
 import { recordActivity } from '../Service/dailyActivityService.js';
+import { recordEvent } from '../Service/activityFeedService.js';
 import { self } from '../middleware/auth.js';
 
 const router = express.Router();
@@ -103,6 +104,15 @@ router.post('/', self('body.challengerId'), async (req, res) => {
       gameType,
       difficulty: difficulty || 'Beginner',
       status: 'pending',
+    });
+    // Activity feed (task 022). Never throws.
+    await recordEvent({
+      recipientId: challengedId,
+      actorId: challengerId,
+      eventType: 'challenge',
+      entityType: 'challenge',
+      entityId: challenge.id,
+      previewText: gameType,
     });
 
     return res.status(201).json({ challenge });

@@ -538,4 +538,25 @@ CREATE TABLE `RecommendationDismissal` (
     FOREIGN KEY (`userId`) REFERENCES `useraccount` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Dashboard activity feed (migration 27create-ActivityEvent). entityType/entityId are polymorphic (no FK).
+DROP TABLE IF EXISTS `ActivityEvent`;
+CREATE TABLE `ActivityEvent` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `recipientId` INT NOT NULL,
+  `actorId` INT NULL,
+  `eventType` ENUM('message','postcard','friend_request','challenge','team_invite','badge_earned','meeting','quest_completed') NOT NULL,
+  `entityType` VARCHAR(30) NOT NULL,
+  `entityId` INT NULL,
+  `previewText` VARCHAR(120) NOT NULL DEFAULT '',
+  `isRead` TINYINT(1) NOT NULL DEFAULT 0,
+  `createdAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updatedAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `ActivityEvent_recipientId_createdAt` (`recipientId`, `createdAt`),
+  CONSTRAINT `ActivityEvent_recipientId_useraccount_fk`
+    FOREIGN KEY (`recipientId`) REFERENCES `useraccount` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `ActivityEvent_actorId_useraccount_fk`
+    FOREIGN KEY (`actorId`) REFERENCES `useraccount` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 SET FOREIGN_KEY_CHECKS = 1;
