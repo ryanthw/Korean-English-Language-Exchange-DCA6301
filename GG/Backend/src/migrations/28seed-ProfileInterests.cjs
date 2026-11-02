@@ -16,6 +16,9 @@ const PROFILE_INTEREST_LABELS = [
   'Anime',
 ];
 
+// Already in the original catalog seed (Music, Sports, Travel), so `down` must keep them.
+const ORIGINAL_LABELS = ['Music', 'Sports', 'Travel'];
+
 module.exports = {
   async up(queryInterface) {
     for (const label of PROFILE_INTEREST_LABELS) {
@@ -25,12 +28,13 @@ module.exports = {
     }
   },
 
-  // Only removes labels no user has picked, so rolling back never drops a user's saved interest.
+  // Only removes labels this migration may have added and no user has picked, so rolling back
+  // never drops a user's saved interest or an original catalog row.
   async down(queryInterface) {
     await queryInterface.sequelize.query(
       'DELETE i FROM `Interest` i LEFT JOIN `UserInterest` ui ON ui.`interest_id` = i.`id` ' +
         'WHERE i.`interest_name` IN (?) AND ui.`interest_id` IS NULL',
-      { replacements: [PROFILE_INTEREST_LABELS] }
+      { replacements: [PROFILE_INTEREST_LABELS.filter((l) => !ORIGINAL_LABELS.includes(l))] }
     );
   },
 };
