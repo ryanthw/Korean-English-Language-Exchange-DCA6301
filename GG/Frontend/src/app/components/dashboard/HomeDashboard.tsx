@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
-import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Label } from '../ui/label';
 import { Switch } from '../ui/switch';
 import { cn } from '../ui/utils';
@@ -24,27 +23,6 @@ import type { DashboardRange, DashboardSummary, Recommendation, Trends } from '.
 
 // Rows that take the full width at every breakpoint.
 const FULL_ROW = 'md:col-span-2 lg:col-span-3';
-
-interface WidgetPlaceholderProps {
-  title: string;
-  /** The section the widget will receive. Unused by the placeholder. */
-  data?: unknown;
-  className?: string;
-}
-
-function WidgetPlaceholder({ title, className }: WidgetPlaceholderProps) {
-  const { t } = useLanguage();
-  return (
-    <Card className={cn('min-h-40 min-w-0', className)}>
-      <CardHeader>
-        <CardTitle className="font-semibold">{title}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <p className="text-sm text-muted-foreground">{t('Coming soon', '준비 중')}</p>
-      </CardContent>
-    </Card>
-  );
-}
 
 export function HomeDashboard() {
   const { t } = useLanguage();
