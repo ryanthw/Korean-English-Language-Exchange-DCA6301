@@ -8,6 +8,7 @@ import { ActivityFeed } from './ActivityFeed';
 import { LearningStatsCard } from './LearningStatsCard';
 import { MilestonesCard } from './MilestonesCard';
 import { ProfileSummaryCard } from './ProfileSummaryCard';
+import { QuickLinks } from './QuickLinks';
 import { RecommendationsSection } from './RecommendationsSection';
 import { SocialStatsCard } from './SocialStatsCard';
 import { StreakCard } from './StreakCard';
@@ -163,8 +164,10 @@ export function HomeDashboard() {
           <ActivityFeed data={summary?.activity} loading={fixturesLoading} onMarkRead={() => Promise.resolve()} />
         </div>
 
-        {/* QuickLinks (D6KELE-17): no props */}
-        <WidgetPlaceholder title={t('Quick links', '바로 가기')} className={FULL_ROW} />
+        {/* D6KELE-17 */}
+        <div className={cn('grid min-w-0 grid-cols-[minmax(0,1fr)]', FULL_ROW)}>
+          <QuickLinks />
+        </div>
       </div>
     </div>
   );

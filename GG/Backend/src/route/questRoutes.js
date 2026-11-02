@@ -8,6 +8,7 @@ import express from 'express';
 import db from '../models/index.js';
 import { xpForLevel } from '../Service/gameConfig.js';
 import { recordActivity } from '../Service/dailyActivityService.js';
+import { recordQuestCompleted, recordTeamQuestCompleted } from '../Service/activityFeedService.js';
 import { devOnly, self } from '../middleware/auth.js';
 
 const router = express.Router();
@@ -253,6 +254,7 @@ router.post('/user/increment', self('body.userId'), async (req, res) => {
           await user.update({ xp: newXp, level: newLevel });
           await recordActivity(userId, { xpEarned: quest.xpReward });
         }
+        await recordQuestCompleted(userId, quest); // activity feed (task 022), never throws
       }
 
       updated.push({ questId: quest.id, progress: newProgress, completed: nowComplete });
@@ -476,6 +478,7 @@ router.post('/team/increment', self('body.userId'), async (req, res) => {
           by: quest.xpReward,
           where: { id: teamId },
         });
+        await recordTeamQuestCompleted(teamId, quest); // activity feed for every member (task 022, D2)
       }
 
       updated.push({ questId: quest.id, progress: newProgress, completed: nowComplete });

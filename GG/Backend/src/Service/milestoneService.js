@@ -1,4 +1,5 @@
 import db from '../models/index.js';
+import { recordEvent } from './activityFeedService.js';
 
 const BADGE_DEFINITIONS = [
   // -- Games category --
@@ -106,6 +107,15 @@ export async function checkAndAwardBadges(userId) {
         });
         // Avoid duplicate toast entries if this function runs again quickly.
         earnedBadgeIds.add(badge.id);
+        // Activity feed (task 022): a system event (no actor). Never throws.
+        await recordEvent({
+          recipientId: userId,
+          actorId: null,
+          eventType: 'badge_earned',
+          entityType: 'badge',
+          entityId: badge.id,
+          previewText: badge.name,
+        });
         newlyEarned.push({
           id: badge.id,
           name: badge.name,

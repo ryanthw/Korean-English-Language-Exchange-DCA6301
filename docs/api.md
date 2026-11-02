@@ -90,7 +90,7 @@ Recommendation text is returned as **a key + parameters** (`reasonKey`, `params`
 
 Other dashboard endpoints:
 - `POST /api/dashboard/recommendations/:key/dismiss` → 204. Hides that card for 24 h (`RecommendationDismissal`).
-- `POST /api/dashboard/activity/read` `{ ids: number[] }` → 204. Marks the caller's feed items read.
+- `POST /api/dashboard/activity/read` `{ ids: number[] }` → 204. Marks the caller's feed items read; other users' ids are ignored. 400 `{ code: 'VALIDATION_ERROR' }` unless `ids` is an array of 1–50 positive integers.
 
 Any other user who appears in the response (partner suggestions, most active partner, online friend) is shown with **only** `id, firstName, photo` (plus `nativeLanguage, targetLanguage, score, reasons` for match suggestions). Never email, age, or other private fields.
 

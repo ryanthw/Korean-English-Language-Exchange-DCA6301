@@ -4,6 +4,7 @@ import db from "../../models/index.js";
 import { Op } from "sequelize";
 import { pool } from "../../config/connectDB.js";
 import availabilityService from "../../Service/availabilityService.js";
+import { recordEvent } from "../../Service/activityFeedService.js";
 
 const isPostgres = (process.env.DB_DIALECT || 'mysql') === 'postgres';
 
@@ -226,6 +227,16 @@ export async function scheduleMeeting(args) {
           ]
         }
       );
+      // Activity feed (task 022). A raw INSERT returns the MySQL result header (insertId). Never throws.
+      const meetingId = typeof results === 'number' ? results : results?.insertId;
+      await recordEvent({
+        recipientId: targetUserId,
+        actorId: numericUserId,
+        eventType: 'meeting',
+        entityType: 'meeting',
+        entityId: meetingId,
+        previewText: '',
+      });
 
       return {
         success: true,

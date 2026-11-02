@@ -10,6 +10,7 @@ import {
 import { xpForLevel, CHALLENGE_ACTIVE_STATUSES } from '../Service/gameConfig.js';
 import { incrementGameStat, checkAndAwardBadges } from '../Service/milestoneService.js';
 import { recordActivity } from '../Service/dailyActivityService.js';
+import { recordQuestCompleted, recordTeamQuestCompleted } from '../Service/activityFeedService.js';
 import { self } from '../middleware/auth.js';
 
 const router = express.Router();
@@ -81,6 +82,7 @@ async function incrementQuests(userId, gameType) {
 
       if (nowComplete && !wasCompleted) {
         await awardXp(userId, quest.xpReward);
+        await recordQuestCompleted(userId, quest); // activity feed (task 022), never throws
       }
 
       updated.push({ questId: quest.id, progress: newProgress, completed: nowComplete });
@@ -142,6 +144,7 @@ async function incrementTeamQuests(userId, gameType) {
 
       if (nowComplete && !wasCompleted) {
         await db.Team.increment('totalXP', { by: quest.xpReward, where: { id: teamId } });
+        await recordTeamQuestCompleted(teamId, quest); // activity feed for every member (task 022, D2)
       }
 
       updated.push({ questId: quest.id, progress: newProgress, completed: nowComplete });
