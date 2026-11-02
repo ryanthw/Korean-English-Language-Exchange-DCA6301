@@ -22,8 +22,8 @@ describe('chat and call activity writers', { skip: !hasDb && 'DB_HOST not set' }
   let server;
   let baseUrl;
   // VideoCallInvite has no migration yet; the server creates it with sync() at startup
-  // (development.md → Known issues). Create it here the same way if this DB doesn't have it.
-  let createdInviteTable = false;
+  // (development.md → Known issues). Create it here the same way if this DB doesn't have it, and
+  // leave it: test files run in parallel, and upcomingService.db.test.js may already be using it.
 
   /** Puts a session for `userId` straight into the store; returns its signed cookie. */
   const seedSession = async (userId) => {
@@ -82,11 +82,7 @@ describe('chat and call activity writers', { skip: !hasDb && 'DB_HOST not set' }
   };
 
   before(async () => {
-    const [tables] = await db.sequelize.query("SHOW TABLES LIKE 'VideoCallInvite'");
-    if (tables.length === 0) {
-      await db.VideoCallInvite.sync();
-      createdInviteTable = true;
-    }
+    await db.VideoCallInvite.sync();
     server = createApp({ sessionStore: store }).listen(0);
     await new Promise((resolve) => server.once('listening', resolve));
     baseUrl = `http://127.0.0.1:${server.address().port}`;
@@ -100,7 +96,6 @@ describe('chat and call activity writers', { skip: !hasDb && 'DB_HOST not set' }
       await db.ChatModel.destroy({ where: { id: chats } });
     }
     if (invites.length) await db.VideoCallInvite.destroy({ where: { id: invites } });
-    if (createdInviteTable) await db.VideoCallInvite.drop();
     if (users.length) {
       await db.UserDailyActivity.destroy({ where: { userId: users } });
       await db.sequelize.query('DELETE FROM UserProfile WHERE id IN (?)', { replacements: [users] });
