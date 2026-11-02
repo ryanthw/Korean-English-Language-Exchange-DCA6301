@@ -1,4 +1,5 @@
 import db from '../models/index.js';
+import { recordActivity } from './dailyActivityService.js';
 
 let handleMessageModel = (chatId, senderId, text) => {
      return new Promise(async (resolve, reject) => {
@@ -11,6 +12,8 @@ let handleMessageModel = (chatId, senderId, text) => {
                     createdAt: new Date(),
                     updatedAt: new Date()
                 });
+                // Chat counts toward the sender's streak and trends (task 021). Non-fatal: never fails the send.
+                await recordActivity(Number(senderId), { chatMessages: 1 });
                 message.errMessage = 'Successfully Added!';
                 message.data = messageModel;
                 resolve(message);
