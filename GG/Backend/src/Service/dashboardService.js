@@ -6,6 +6,7 @@ import { getRecommendations } from './recommendationService.js';
 import { getSocialStats } from './socialStatsService.js';
 import { getDashboardMilestones } from './milestoneService.js';
 import { getStreak } from './streakService.js';
+import { getActivityFeed } from './activityFeedService.js';
 
 // ── Home Dashboard summary (task 009, D6KELE-19; home-dashboard.md → Integration contract) ──
 
@@ -68,7 +69,7 @@ export const SECTION_LOADERS = Object.freeze({
   trends: (userId, { range, at }) => getTrends(userId, range, { at }),
   milestones: (userId) => getDashboardMilestones(userId),
   upcoming: (userId, { at }) => getUpcoming(userId, { at }),
-  activity: null, // D6KELE-49 → activityFeedService.getActivityFeed
+  activity: (userId) => getActivityFeed(userId),
   recommendations: (userId, sections, { at }) => getRecommendations(userId, sections, { at }),
 });
 

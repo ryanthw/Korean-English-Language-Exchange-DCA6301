@@ -56,7 +56,20 @@ Generated on every dashboard load (no AI call, no caching), so they reflect what
 - **Streak** = consecutive local dates with practice in `UserDailyActivity` (`gamesCompleted + tutorSessions + callsCompleted + chatMessages + tutorMessages > 0`; XP alone isn't practice), ending today or yesterday (not shown as broken before the user has practiced today). Dates use `UserProfile.default_time_zone` (UTC if unset). `streakService.getStreak` reads the last 366 local days, so a streak shows at most 366 (task 021).
 - **`UserDailyActivity` writers:** every XP award (game, quest, challenge bonus), game submit, tutor message, chat message sent, call end. Upsert by (`userId`, local date) through `dailyActivityService.recordActivity`. Task 003 adds the XP/game writers. The streak task (021) adds chat and call writers, and the tutor tasks add tutor writers. **Calls (task 021, D1):** `callsCompleted` +1 for both users when a direct call invite is accepted (the server's only "connected" signal). Scheduled-meeting calls aren't counted yet: the server only sees each user's Agora token request, not that both joined, so they need a follow-up with a real connect signal. `callMinutes` stays 0 (no call-end event).
 - **Activity (trend chart)** = one per practice session, per local day: `gamesCompleted + tutorSessions + callsCompleted + (chatMessages > 0 ? 1 : 0)`. Scheduling a meeting isn't an activity; the call when it happens is. Chatting with friends counts once per day (task 003, D6).
-- **Activity feed writers:** the server inserts an `ActivityEvent` (for the recipient) when the following are created: message, postcard, friend request, challenge, team invite, badge earned, meeting scheduled, quest completed. Insert it in the same service call that creates the source row. Preview ≤ 120 chars.
+- **Activity feed writers:** the server inserts an `ActivityEvent` (for the recipient) when the following are created: message, postcard, friend request, challenge, team invite, badge earned, meeting scheduled, quest completed. Insert it in the same service call that creates the source row. Preview ≤ 120 chars. Details (task 022):
+  - No event when the recipient is the actor. A friend request gets an event on every 201 (new or re-opened; a pending one is a 409). A team invite gets one when it's created or a declined/accepted one is sent again (re-sending a pending invite adds none). A completed team quest gives every current team member an event.
+  - Meetings: from `createMeeting` and from the AI Assistant's `scheduleMeeting` tool, for `user2_id`.
+
+  | `type` | `entityType` | `entityId` | `preview` | `actor` |
+  |---|---|---|---|---|
+  | `message` | `message` | message id | message text | sender |
+  | `postcard` | `postcard` | postcard id | postcard message or `''` | sender |
+  | `friend_request` | `friendRequest` | `FriendRequest.id` | `''` | requester |
+  | `challenge` | `challenge` | challenge id | `gameType` key (e.g. `term-matching`) | challenger |
+  | `team_invite` | `teamInvite` | invite id | team name | inviter |
+  | `badge_earned` | `badge` | badge id | badge name | `null` |
+  | `meeting` | `meeting` | meeting id | topic or `''` | `user1_id` |
+  | `quest_completed` | `quest` | quest id | quest title | `null` |
 - **Empty states (IP US1 AC8):** each widget has a friendly empty state with an action (e.g., "Complete your first game to start tracking progress"), never zeros-only or an error.
 - All strings EN/KO via `t()` (IP US1 AC9).
 
@@ -194,7 +207,7 @@ export interface ActivityItem {
 |---|---|---|---|---|
 | `GET /api/dashboard/summary?range=7d\|30d\|all` | D6KELE-19 | none (identity from `req.user.id`) | 200 `DashboardSummary`. An invalid `range` falls back to `30d` | 401 |
 | `POST /api/dashboard/recommendations/:key/dismiss` | D6KELE-47 | none (`key` URL-encoded, e.g. `say-hi%3A31`) | 204 | 400 `VALIDATION_ERROR` (`key`, trimmed, isn't one of the key shapes in "Recommendation keys and params", or is > 100 chars), 401. Each dismiss also deletes the caller's expired dismissals. An empty path segment matches no route (404) |
-| `POST /api/dashboard/activity/read` | D6KELE-49 | `{ ids: number[] }` (1–50 ints) | 204. Ids that aren't the caller's are ignored | 400, 401 |
+| `POST /api/dashboard/activity/read` | D6KELE-49 | `{ ids: number[] }` (1–50 ints) | 204. Ids that aren't the caller's are ignored | 400 `VALIDATION_ERROR` (`ids` missing, empty, > 50, or not all positive integer numbers; strings are rejected), 401 |
 
 All three live in `GG/Backend/src/route/dashboardRoutes.js`, mounted in `route/api.js` → `initAPIRoute` next to the other feature routers (`app.use('/api/dashboard', dashboardRoutes)`). Whichever ticket merges first creates the file. `app.js` already applies `requireAuth` to all of `/api` and the origin (CSRF) check to every POST (task 001a), so the router doesn't add them. Controller: `src/controller/homeDashboardController.js`. (Named before v5's `dashBoardController.js` was removed in task 001b: a name differing only in case breaks on macOS.)
 
@@ -216,7 +229,7 @@ Every function takes the user id from the controller (`req.user.id`), never from
 | `getUpcoming(userId, { at })` | `Service/upcomingService.js` | D6KELE-23 | `upcoming` |
 | `getRecommendations(userId, sections, { at })` | `Service/recommendationService.js` | D6KELE-47 | `recommendations` |
 | `getActivityFeed(userId, { limit = 20 })` | `Service/activityFeedService.js` | D6KELE-49 | `activity` |
-| `recordEvent({ recipientId, actorId, eventType, entityType, entityId, previewText }, { transaction })` | `Service/activityFeedService.js` | D6KELE-49 | writer, non-fatal (logs, never throws), like `dailyActivityService.recordActivity` |
+| `recordEvent({ recipientId, actorId, eventType, entityType, entityId, previewText }, { transaction })` | `Service/activityFeedService.js` | D6KELE-49 | writer, non-fatal: logs and returns `false`, never throws, with or without a `transaction` (unlike `recordActivity`, which rethrows inside one). `recordEvents(events)` is the bulk form (team quests) |
 
 - **Assembly (D6KELE-19).** `getSummary` runs the independent sections in parallel, then calls `getRecommendations` with the finished `{ profile, learning, streak, social, milestones, upcoming }` so the rules don't query them again. If one section throws, it logs the error and uses that section's empty shape, so the dashboard still loads. A failed `trends` falls back to zero points ending today in **UTC** (the time-zone lookup may be what failed), so for a user east of UTC the last fallback point can be a day behind their local today: the frontend shouldn't treat the last point as "today" for highlighting.
 - **Stubs.** `dashboardService.js` exports `EMPTY_SECTIONS` (the empty shapes below). Until a section's ticket merges, `getSummary` returns that section's empty shape. Each section ticket replaces its stub with the real call in its own PR.

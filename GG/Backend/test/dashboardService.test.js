@@ -62,9 +62,8 @@ describe('EMPTY_SECTIONS', () => {
   });
 });
 
-test('activity is a stub until its ticket merges; the other sections are wired', () => {
-  assert.equal(SECTION_LOADERS.activity, null);
-  for (const name of ['profile', 'learning', 'social', 'streak', 'trends', 'milestones', 'upcoming', 'recommendations']) assert.equal(typeof SECTION_LOADERS[name], 'function', name);
+test('every section is wired', () => {
+  for (const name of ['profile', 'learning', 'social', 'streak', 'trends', 'milestones', 'upcoming', 'recommendations', 'activity']) assert.equal(typeof SECTION_LOADERS[name], 'function', name);
 });
 
 /** Loaders that return recognizable values and record their calls. */

@@ -191,7 +191,7 @@ export const dashboardFixture: DashboardSummary = {
   activity: [
     { id: 906, type: 'message', actor: minji, preview: '내일 통화 기대돼요! See you tomorrow 😊', entityType: 'message', entityId: 8812, isRead: false, createdAt: isoFromNow(-20 * 60 * 1000, now) },
     { id: 905, type: 'friend_request', actor: taeyang, preview: '', entityType: 'friendRequest', entityId: 701, isRead: false, createdAt: isoFromNow(-1 * HOUR_MS, now) },
-    { id: 904, type: 'challenge', actor: soyeon, preview: 'Term Matching', entityType: 'challenge', entityId: 702, isRead: false, createdAt: isoFromNow(-5 * HOUR_MS, now) },
+    { id: 904, type: 'challenge', actor: soyeon, preview: 'term-matching', entityType: 'challenge', entityId: 702, isRead: false, createdAt: isoFromNow(-5 * HOUR_MS, now) },
     { id: 903, type: 'team_invite', actor: haneul, preview: 'Seoul Speakers', entityType: 'teamInvite', entityId: 703, isRead: true, createdAt: isoFromNow(-1 * DAY_MS, now) },
     { id: 902, type: 'badge_earned', actor: null, preview: 'Game Enthusiast', entityType: 'badge', entityId: 3, isRead: true, createdAt: isoFromNow(-2 * DAY_MS, now) },
     { id: 901, type: 'postcard', actor: jaehyun, preview: 'Greetings from Busan!', entityType: 'postcard', entityId: 120, isRead: true, createdAt: isoFromNow(-3 * DAY_MS, now) },

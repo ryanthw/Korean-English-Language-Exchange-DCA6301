@@ -6,7 +6,8 @@ import express from 'express';
 import { Op } from 'sequelize';
 import db from '../models/index.js';
 import { self } from '../middleware/auth.js';
- 
+import { recordEvent } from '../Service/activityFeedService.js';
+
 const router = express.Router();
  
 // Generate a random 6-character invite code
@@ -438,16 +439,29 @@ router.post('/send-invite', self('body.inviterId'), async (req, res) => {
       return res.status(400).json({ error: 'This friend is already in a team.' });
     }
 
-    const [invite] = await db.TeamInvite.findOrCreate({
+    const [invite, created] = await db.TeamInvite.findOrCreate({
       where: { teamId: membership.teamId, inviteeId },
       defaults: { inviterId, inviteeId, status: 'pending' },
     });
 
-    if (invite.status !== 'pending') {
+    const reopened = invite.status !== 'pending';
+    if (reopened) {
       await invite.update({ status: 'pending' });
     }
 
     const team = await db.Team.findByPk(membership.teamId, { attributes: ['id', 'name', 'logo'] });
+    // Activity feed (task 022): a new invite, or a declined one sent again (plan D6). Re-sending
+    // a pending invite adds nothing. Never throws.
+    if (created || reopened) {
+      await recordEvent({
+        recipientId: inviteeId,
+        actorId: inviterId,
+        eventType: 'team_invite',
+        entityType: 'teamInvite',
+        entityId: invite.id,
+        previewText: team?.name ?? '',
+      });
+    }
     return res.status(201).json({ invite, team });
   } catch (err) {
     console.error('Error sending team invite:', err);

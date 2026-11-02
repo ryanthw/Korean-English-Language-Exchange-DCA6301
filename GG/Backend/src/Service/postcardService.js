@@ -1,5 +1,6 @@
 import db from '../models/index.js';
 import { Op } from 'sequelize';
+import { recordEvent } from './activityFeedService.js';
 
 const SEND_LIMIT = 1;
 const WINDOW_MS = 8 * 60 * 60 * 1000; // 8-hour rolling window per sender→receiver pair
@@ -60,6 +61,15 @@ let handleSendPostcard = async (senderId, receiverId, { message, backgroundRef, 
     imagePlacement: imagePlacement === 'background' ? 'background' : 'attachment',
     sentAt: now,
     readAt: null,
+  });
+  // Activity feed (task 022). Never throws.
+  await recordEvent({
+    recipientId: receiverId,
+    actorId: senderId,
+    eventType: 'postcard',
+    entityType: 'postcard',
+    entityId: postcard.id,
+    previewText: message,
   });
 
   // 4. Upsert recent media for sender (background + each sticker)
