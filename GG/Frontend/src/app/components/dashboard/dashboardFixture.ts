@@ -189,6 +189,8 @@ export const dashboardFixture: DashboardSummary = {
     },
   ],
   activity: [
+    { id: 908, type: 'meeting', actor: jaehyun, preview: 'Small talk', entityType: 'meeting', entityId: 501, isRead: false, createdAt: isoFromNow(-5 * 60 * 1000, now) },
+    { id: 907, type: 'quest_completed', actor: null, preview: 'Daily Practice', entityType: 'quest', entityId: 4, isRead: false, createdAt: isoFromNow(-10 * 60 * 1000, now) },
     { id: 906, type: 'message', actor: minji, preview: '내일 통화 기대돼요! See you tomorrow 😊', entityType: 'message', entityId: 8812, isRead: false, createdAt: isoFromNow(-20 * 60 * 1000, now) },
     { id: 905, type: 'friend_request', actor: taeyang, preview: '', entityType: 'friendRequest', entityId: 701, isRead: false, createdAt: isoFromNow(-1 * HOUR_MS, now) },
     { id: 904, type: 'challenge', actor: soyeon, preview: 'term-matching', entityType: 'challenge', entityId: 702, isRead: false, createdAt: isoFromNow(-5 * HOUR_MS, now) },
