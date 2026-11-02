@@ -19,19 +19,19 @@ export async function fetchInterestCatalog(): Promise<InterestDto[]> {
   return Array.isArray(data) ? data : [];
 }
 
-/** Ensure each label exists in `Interest` and return numeric ids (order matches `names`). */
+/**
+ * Map each label to its `Interest` catalog id (order matches `names`). The client never creates
+ * catalog rows (POST /interests is admin-only); every PROFILE_INTEREST_OPTIONS label is seeded by
+ * migration 28. An unknown label throws so the save fails loudly instead of dropping the interest.
+ */
 export async function resolveInterestIds(names: string[]): Promise<number[]> {
   const unique = [...new Set(names.map((n) => n.trim()).filter(Boolean))];
   const catalog = await fetchInterestCatalog();
   const byName = new Map(catalog.map((i) => [i.interest_name, i.id]));
   const ids: number[] = [];
   for (const name of unique) {
-    let id = byName.get(name);
-    if (id == null) {
-      const created = await http.post<InterestDto>('/api/v1/interests', { interest_name: name });
-      id = created.id;
-      byName.set(name, id);
-    }
+    const id = byName.get(name);
+    if (id == null) throw new Error(`Unknown interest: ${name}`);
     ids.push(id);
   }
   return ids;

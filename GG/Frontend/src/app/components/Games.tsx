@@ -296,7 +296,10 @@ export function Games() {
     setTeamLoading(true);
     try {
       const res = await fetchMyTeam(userId);
-      setApiTeam(res?.team ?? null);
+      const next = res?.team ?? null;
+      // Keep the same object when a background poll returns identical data, so effects
+      // that depend on the team do not refetch and the page does not re-render.
+      setApiTeam((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
       setMyTeamRole(res?.myRole ?? null);
     } catch {
       setApiTeam(null);
@@ -419,22 +422,26 @@ export function Games() {
     return () => window.clearInterval(timer);
   }, [view, apiTeam?.id, waitingForMatch, matchedOpponentTeam, hydrateCurrentMatch]);
 
+  // Depend on the member ids, not the apiTeam object, so a poll that changes nothing does not refetch.
+  const hasTeam = Boolean(apiTeam);
+  const teamMemberKey = (apiTeam?.members ?? []).map((m) => Number(m.userId)).sort((a, b) => a - b).join(',');
+
   const loadTeamFriendPool = useCallback(async () => {
-    if (!userId || !apiTeam) {
+    if (!userId || !hasTeam) {
       setTeamFriendPool([]);
       return;
     }
     setTeamFriendPoolLoading(true);
     try {
       const friends = await getFriendsList(userId);
-      const memberIds = new Set((apiTeam.members ?? []).map((m) => Number(m.userId)));
+      const memberIds = new Set(teamMemberKey ? teamMemberKey.split(',').map(Number) : []);
       setTeamFriendPool(friends.filter((f) => !memberIds.has(Number(f.id))));
     } catch {
       setTeamFriendPool([]);
     } finally {
       setTeamFriendPoolLoading(false);
     }
-  }, [userId, apiTeam]);
+  }, [userId, hasTeam, teamMemberKey]);
 
   useEffect(() => {
     if (view === 'teams') {
@@ -779,7 +786,7 @@ export function Games() {
               </Link>
             </div>
 
-            {playerStatsLoading ? (
+            {playerStatsLoading && playerXp === null && !playerActivity ? (
               <div className="flex justify-center py-3">
                 <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
               </div>
@@ -1432,7 +1439,7 @@ export function Games() {
             {t('Create Team', '팀 만들기')}
           </button>
 
-          {teamLoading ? (
+          {teamLoading && !apiTeam ? (
             <div className="flex justify-center py-12">
               <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
             </div>
@@ -1677,7 +1684,7 @@ export function Games() {
                       </p>
                     </div>
 
-                    {teamFriendPoolLoading ? (
+                    {teamFriendPoolLoading && teamFriendPool.length === 0 ? (
                       <div className="flex justify-center py-3">
                         <Loader2 className="w-5 h-5 animate-spin text-blue-600" />
                       </div>

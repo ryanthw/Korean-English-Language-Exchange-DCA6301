@@ -1,17 +1,20 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { useLocation, useNavigate, useParams } from 'react-router';
 import AgoraRTC, { IAgoraRTCClient, ICameraVideoTrack, IMicrophoneAudioTrack, IRemoteUser } from 'agora-rtc-sdk-ng';
 import { Loader2, Mic, MicOff, PhoneOff, RefreshCw, Video, VideoOff } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { createAgoraTokenApi } from '@/api/meetingsApi';
+import { cancelCallInvite } from '@/api/callInviteApi';
 
 export function AgoraCall() {
   const { t } = useLanguage();
   const navigate = useNavigate();
   const { userId } = useAuth();
   const { meetingId } = useParams();
+  const location = useLocation();
+  const inviteId = (location.state as { inviteId?: number | null } | null)?.inviteId ?? null;
   const [loading, setLoading] = useState(true);
   const [joined, setJoined] = useState(false);
   const [muted, setMuted] = useState(false);
@@ -30,7 +33,14 @@ export function AgoraCall() {
 
   const channelName = useMemo(() => `meeting-${meetingId || 'unknown'}`, [meetingId]);
   const uidNum = useMemo(() => Number(userId || 0) || 0, [userId]);
+  // Stop the partner's ringing when the caller leaves. Harmless after they accepted: the server
+  // only cancels an invite that is still ringing.
+  const cancelInviteRef = useRef<() => void>(() => {});
+  cancelInviteRef.current = () => {
+    if (inviteId != null && userId) void cancelCallInvite(inviteId, userId);
+  };
   const goBack = () => {
+    cancelInviteRef.current();
     navigate(-1);
   };
 
@@ -131,6 +141,7 @@ export function AgoraCall() {
 
     return () => {
       disposed = true;
+      cancelInviteRef.current();
       void (async () => {
         try {
           camTrackRef.current?.stop();

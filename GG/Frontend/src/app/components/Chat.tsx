@@ -341,9 +341,10 @@ export function Chat() {
               navigate('/schedule');
               return;
             }
-            // Fire-and-forget: ring the partner. Caller continues to the call regardless.
-            void createCallInvite(userId, String(partnerId), directCallId);
-            navigate(`/call/${directCallId}`);
+            // Ring the partner. The call opens even if the invite fails; the id lets the call page
+            // cancel the ring if the caller leaves before the partner accepts.
+            const invite = await createCallInvite(userId, String(partnerId), directCallId);
+            navigate(`/call/${directCallId}`, { state: { inviteId: invite?.id ?? null } });
           }}
           className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-blue-600 text-white hover:bg-blue-700"
           aria-label={t('Start video call', '영상 통화 시작')}
