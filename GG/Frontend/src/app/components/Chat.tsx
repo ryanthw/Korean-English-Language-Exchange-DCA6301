@@ -29,6 +29,7 @@ export function Chat() {
   const [newMessage, setNewMessage] = useState('');
   const [partner, setPartner] = useState<ChatPartner | null>(null);
   const [loadingPartner, setLoadingPartner] = useState(true);
+  const [startingCall, setStartingCall] = useState(false);
   const [loadingMessages, setLoadingMessages] = useState(true);
   const [sendingMessage, setSendingMessage] = useState(false);
   const [chatId, setChatId] = useState<number | null>(null);
@@ -343,14 +344,16 @@ export function Chat() {
             }
             // Ring the partner. The call opens even if the invite fails; the id lets the call page
             // cancel the ring if the caller leaves before the partner accepts.
+            setStartingCall(true);
             const invite = await createCallInvite(userId, String(partnerId), directCallId);
             navigate(`/call/${directCallId}`, { state: { inviteId: invite?.id ?? null } });
           }}
-          className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-blue-600 text-white hover:bg-blue-700"
+          disabled={startingCall}
+          className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-60"
           aria-label={t('Start video call', '영상 통화 시작')}
           title={t('Start video call', '영상 통화 시작')}
         >
-          <Video className="w-4 h-4" />
+          {startingCall ? <Loader2 className="w-4 h-4 animate-spin" /> : <Video className="w-4 h-4" />}
         </button>
       </div>
 
