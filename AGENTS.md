@@ -20,6 +20,7 @@ LangMatch: a Korean/English language-exchange web app for Dr. Yongtaek Kim (Geor
 - **Only `GG/Backend/src/Service/llmGateway.js` calls Gemini.** Never send names, emails or profile fields to the AI. Build prompts server-side. Never return `systemPrompt` to the browser.
 - **No audio for the tutor reaches the server.** STT/TTS are browser Web Speech API only.
 - **Schema changes = new migration** (`src/migrations/NN<verb>-<Thing>.cjs`, next number in sequence, with `down`) + model + `database/schema.mysql.sql`. Never rely on `sequelize.sync()`. Never use `DB_SYNC_MODE=alter|force`.
+- **Undo migrations by name only:** `npx sequelize-cli db:migrate:undo --name <file> --config src/config/sequelize.config.cjs`. A bare `db:migrate:undo` (or `:all`) reverts the unnumbered legacy migration that sorts last (e.g. `add-xp-level-to-users.cjs`, which drops every user's XP/level), not yours. See `docs/development.md` → "Rolling back a migration".
 - **Layering:** routes → controllers → services → models. Frontend talks to the backend only via `GG/Frontend/src/api/*` using the shared `http` client.
 - **Bilingual UI:** every new user-visible string uses `t('English', '한국어')` from `useLanguage()`. Reuse `components/ui/*` and theme tokens. Don't add UI libraries.
 - **Secrets:** never read, print, or commit `.env` values or keys. Use `GG/Backend/.env.example` for new variables.

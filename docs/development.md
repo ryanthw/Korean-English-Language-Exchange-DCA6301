@@ -44,13 +44,27 @@ npm install --legacy-peer-deps
 | Area | Command | What it checks |
 |---|---|---|
 | Backend | `cd GG/Backend && npm run verify` | `check:syntax` (parses every source file) + `npm test` (Node's built-in test runner, `test/**/*.test.js`) |
-| Backend + DB | `npm run migrate:status` / `npm run migrate` on a bootstrapped DB | New migrations apply (and `npx sequelize-cli db:migrate:undo --config src/config/sequelize.config.cjs` reverts them) |
+| Backend + DB | `npm run migrate:status` / `npm run migrate` on a bootstrapped DB | New migrations apply, and `down` reverts them. **Always undo by name** (see "Rolling back a migration" below) |
 | Backend lint | `cd GG/Backend && npm run lint` | ESLint (`eslint.config.js`). Currently 7 inherited errors, see Known issues. New code must not add errors or warnings |
 | Backend smoke | `npm run diagnose` | Node version + Sequelize can connect |
 | Frontend | `cd GG/Frontend && npm run verify` | production `vite build`, then `tsc --noEmit` (currently fails on the v5 baseline; see Known issues. New code must not add errors) |
 | Frontend lint | `cd GG/Frontend && npm run lint` | ESLint with TypeScript + React Hooks rules. 0 errors (7 warnings) on the v5 baseline, so it's **blocking** in CI |
 | CI | `.github/workflows/ci.yml` | Runs all of the above (with a MySQL service) on every push to `main` and every PR |
 | Manual | Run both servers, exercise the feature in the browser (both UI languages, 360 px width) | Behavior / UI |
+
+### Rolling back a migration: always name it
+
+**Never run a bare `db:migrate:undo`.** sequelize-cli undoes the migration whose file name sorts **last alphabetically**, not the one you just applied. The unnumbered legacy files (`add-xp-level-to-users.cjs`, `add-friend-request-status.cjs`, …) sort after every `NN…` file, so a bare undo reverts one of them instead. `add-xp-level-to-users.cjs` drops `useraccount.xp` and `level`, which wipes every user's XP and level. This has hit the local dev DB several times (last on 2026-11-02 while testing migration 28).
+
+```bash
+cd GG/Backend
+npx sequelize-cli db:migrate:undo --name 28seed-ProfileInterests.cjs --config src/config/sequelize.config.cjs
+npm run migrate        # re-apply it
+```
+
+- Check the exact file name with `npm run migrate:status` first.
+- Never use `db:migrate:undo:all`. It runs every legacy `down`, including the destructive ones.
+- Your local dev DB is also the test DB, so a wrong undo destroys real local data. If it happens, re-import `database-import-all-in-one.sql` and run `npm run migrate`.
 
 ### Writing tests
 
