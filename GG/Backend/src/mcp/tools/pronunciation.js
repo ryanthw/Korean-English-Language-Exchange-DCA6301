@@ -5,19 +5,9 @@ import db from "../../models/index.js";
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash-lite" });
 
-async function getRatingsByUserId(userId) {
-  const ratings = await db.PronunciationRatings.findAll({
-    where: { userId },
-    attributes: ['rating', 'time'],
-    order: [['time', 'DESC']],
-  });
-
-  return ratings;
-}
-
 export async function addRating(userId, rating) {
   try {
-    const newRating = await db.PronunciationRating.create({
+    await db.PronunciationRating.create({
       userId,
       rating,
       // time will be set automatically via defaultValue

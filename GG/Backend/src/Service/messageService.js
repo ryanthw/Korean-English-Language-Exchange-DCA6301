@@ -25,63 +25,41 @@ async function recordMessageEvent(messageModel) {
     }
 }
 
-let handleMessageModel = (chatId, senderId, text) => {
-     return new Promise(async (resolve, reject) => {
-            try{
-                let message = {};
-                let messageModel = await db.MessageModel.create({
-                    chatId: chatId,
-                    senderId: senderId,
-                    text: text,
-                    createdAt: new Date(),
-                    updatedAt: new Date()
-                });
-                // Chat counts toward the sender's streak and trends (task 021). Non-fatal: never fails the send.
-                await recordActivity(Number(senderId), { chatMessages: 1 });
-                await recordMessageEvent(messageModel);
-                message.errMessage = 'Successfully Added!';
-                message.data = messageModel;
-                resolve(message);
-            }catch(e){
-                reject(e)
-            }
-        })
+let handleMessageModel = async (chatId, senderId, text) => {
+    let message = {};
+    let messageModel = await db.MessageModel.create({
+        chatId: chatId,
+        senderId: senderId,
+        text: text,
+        createdAt: new Date(),
+        updatedAt: new Date()
+    });
+    // Chat counts toward the sender's streak and trends (task 021). Non-fatal: never fails the send.
+    await recordActivity(Number(senderId), { chatMessages: 1 });
+    await recordMessageEvent(messageModel);
+    message.errMessage = 'Successfully Added!';
+    message.data = messageModel;
+    return message;
 }
 
-let handleFindMessage = (chatId) => {
-    return new Promise(async (resolve, reject) => {
-        try{
-            let messageData = {};
-            let messageModel = await db.MessageModel.findOne({
-                    where: {chatId: chatId}
-            });
-            messageData.errMessage = 'Find message from a sender';
-            messageData.data = messageModel;
-            resolve(messageData);
-            }
-
-        catch(e){
-            reject(e)
-        }
-    })
+let handleFindMessage = async (chatId) => {
+    let messageData = {};
+    let messageModel = await db.MessageModel.findOne({
+            where: {chatId: chatId}
+    });
+    messageData.errMessage = 'Find message from a sender';
+    messageData.data = messageModel;
+    return messageData;
 }
 
-let handleFindMessages = (chatId) => {
-    return new Promise(async (resolve, reject) => {
-        try{
-            let messageData = {};
-            let messageModel = await db.MessageModel.findAll({
-                    where: {chatId: chatId}
-            });
-            messageData.errMessage = 'Find message from a sender';
-            messageData.data = messageModel;
-            resolve(messageData);
-            }
-
-        catch(e){
-            reject(e)
-        }
-    })
+let handleFindMessages = async (chatId) => {
+    let messageData = {};
+    let messageModel = await db.MessageModel.findAll({
+            where: {chatId: chatId}
+    });
+    messageData.errMessage = 'Find message from a sender';
+    messageData.data = messageModel;
+    return messageData;
 }
 
 

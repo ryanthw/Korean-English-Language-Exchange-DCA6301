@@ -1,9 +1,8 @@
 import { GoogleGenerativeAI } from "@google/generative-ai";
-import { assertParticipant, assertAIAllowed, isAiAccessAllowed } from "../Service/privacyService.js";
+import { isAiAccessAllowed } from "../Service/privacyService.js";
 import aiAssistantService from "../Service/aiAssistantService.js";
-import { callPartnerMatching, callSummarizePracticeSession, callScheduleMeeting, createMcpClient, callPronunciationHelp } from "../mcp/client.js";
+import { callPartnerMatching, callSummarizePracticeSession, callScheduleMeeting, callPronunciationHelp } from "../mcp/client.js";
 import dotenv from "dotenv";
-import fs from "fs";
 dotenv.config();
 
 const GEMINI_KEY = process.env.GEMINI_API_KEY;
@@ -105,7 +104,7 @@ function formatToolResponse(toolName, result) {
   }
 
   if (toolName == "pronunciationHelp") {
-    const { success, numericalRating, qualitativeResponse, savedToDb } = result;
+    const { success, numericalRating, qualitativeResponse } = result;
     if (!success) {
       return "I'm sorry, something went wrong.";
     }
@@ -303,28 +302,6 @@ function formatHistory(messages) {
     }));
 }
 
-/**
- * Extract chatId from user message
- */
-async function extractChatId(userMessage) {
-  const extractPrompt = `
-    Extract any numeric chat ID or conversation ID from this message.
-    Respond with ONLY the number, or "null" if no ID is found.
-    
-    User message: "${userMessage}"
-  `;
-
-  try {
-      const response = await model.generateContent(extractPrompt);
-      const text = response.response.text().trim();
-      const chatId = parseInt(text);
-      return isNaN(chatId) ? null : chatId;
-  } catch (error) {
-      console.error("Error extracting chatId:", error);
-      return null;
-  }
-}
-
 export async function chatWithAssistant(req, res) {
   try {
     if (!GEMINI_KEY || GEMINI_KEY === "your_gemini_api_key_here") {
@@ -454,11 +431,6 @@ export async function chatWithAssistant(req, res) {
         }
     } else {
       // Regular conversational response
-      const chatHistory = conversation.messages
-        .slice(-10) // Last 10 messages for context
-        .map((msg) => `${msg.role === "user" ? "User" : "Assistant"}: ${msg.content}`)
-        .join("\n");
-        
       const systemInstruction = `You are a helpful AI assistant for a language exchange app, where students learning a foreign language are able to practice speaking with students who are native speakers, and both students are able to learn from each other. Help users find practice partners, answer questions about language learning, summarize their practice sessions, and assist with translation.
 
 When giving longer responses, use markdown formatting for clarity: use **bold** for emphasis, and bullet points (- item) for lists. Keep responses concise but friendly.`;
@@ -594,7 +566,6 @@ export async function getConversation(req, res) {
 
     if (!userId) {
       return res.status(400).json({ error: "Missing userId" });
-            console.log(result);
     }
 
     // Ensure userId is a number

@@ -225,7 +225,7 @@ export function AppShell() {
     return () => {
       cancelled = true;
     };
-  }, [location.pathname, userId]);
+  }, [location.pathname, userId, loadNotifications]);
 
   const navItems = [
     { path: '/home', icon: Home, label: t('Home', '홈'), notifCount: 0 },

@@ -160,7 +160,7 @@ let deleteUser = async (req, res) => { // DELETE function
         return res.status(200).json({ message: 'ok' });
     } catch (err) {
         if (conn) {
-            try { await conn.rollback(); } catch {}
+            try { await conn.rollback(); } catch { /* the original error is what matters */ }
         }
         console.error('deleteUser failed:', err);
         return res.status(500).json({

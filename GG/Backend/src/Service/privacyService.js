@@ -1,5 +1,4 @@
 import db from '../models/index.js';
-import { Op } from 'sequelize';
 
 /**
  * Ensures a user is a participant of chatId.

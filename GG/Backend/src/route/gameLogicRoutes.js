@@ -320,7 +320,7 @@ router.post('/term-matching/submit', self('body.userId'), async (req, res) => {
     if (result.score === 100) await incrementGameStat(userId, 'perfect_score');
 
     const xpResult = await awardXp(userId, xpEarned, { recordXp: false });
-    const [questUpdates, teamQuestUpdates] = await Promise.all([
+    const [questUpdates] = await Promise.all([
       incrementQuests(userId, 'term-matching'),
       incrementTeamQuests(userId, 'term-matching'),
     ]);
@@ -377,7 +377,7 @@ router.post('/grammar-quiz/submit', self('body.userId'), async (req, res) => {
     if (result.score === 100) await incrementGameStat(userId, 'perfect_score');
 
     const xpResult = await awardXp(userId, xpEarned, { recordXp: false });
-    const [questUpdates, teamQuestUpdates] = await Promise.all([
+    const [questUpdates] = await Promise.all([
       incrementQuests(userId, 'grammar-quiz'),
       incrementTeamQuests(userId, 'grammar-quiz'),
     ]);
@@ -435,7 +435,7 @@ router.post('/pronunciation-drill/submit', self('body.userId'), async (req, res)
     if (score === 100) await incrementGameStat(userId, 'perfect_score');
 
     const xpResult = await awardXp(userId, xpEarned, { recordXp: false });
-    const [questUpdates, teamQuestUpdates] = await Promise.all([
+    const [questUpdates] = await Promise.all([
       incrementQuests(userId, 'pronunciation-drill'),
       incrementTeamQuests(userId, 'pronunciation-drill'),
     ]);

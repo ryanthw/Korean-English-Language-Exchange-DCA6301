@@ -1,15 +1,11 @@
 import fs from "fs";
 import path from "path";
-import { fileURLToPath } from "url";
 import ffmpeg from "fluent-ffmpeg";
 import { promisify } from "util";
 import { createRequire } from "module";
 
 import db from '../models/index.js';
 
-// ES modules don't have __dirname, so we need to create it
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 
 // Use createRequire to load the native addon (it doesn't support ES modules)
 const require = createRequire(import.meta.url);
@@ -157,23 +153,21 @@ function formatLists(lists) {
 }
 
 
-let handleGenerateTranscript = (filename, sessionId, userIds, aiAccess) => {
-    return new Promise(async (resolve, reject) => {
-        try {
-            const result = await transcribeAudio(filename);
-            let message = {};
-            message.errMessage = 'Transcript successfully created';
-            message.data = formatLists(result.transcription);
-            
-            // Store it
-            storeTranscript(sessionId, message.data, userIds, aiAccess);
+let handleGenerateTranscript = async (filename, sessionId, userIds, aiAccess) => {
+    try {
+        const result = await transcribeAudio(filename);
+        let message = {};
+        message.errMessage = 'Transcript successfully created';
+        message.data = formatLists(result.transcription);
 
-            resolve(message);
-        } catch (e) {
-            console.error(`Error generating transcript from video with filename ${filename}`, e);
-            reject(e);
-        }
-    });
+        // Store it
+        storeTranscript(sessionId, message.data, userIds, aiAccess);
+
+        return message;
+    } catch (e) {
+        console.error(`Error generating transcript from video with filename ${filename}`, e);
+        throw e;
+    }
 }
 
 export { handleGenerateTranscript };
@@ -203,20 +197,18 @@ export async function getTranscriptsByUserAccountId(userAccountId) {
   }
 }
 
-let handleGetTranscripts = (userId) => {
-    return new Promise(async (resolve, reject) => {
-        try {
-            const result = await getTranscriptsByUserAccountId(userId);
-            let message = {};
-            message.errMessage = 'Transcripts retrieved';
-            message.data = result;
+let handleGetTranscripts = async (userId) => {
+    try {
+        const result = await getTranscriptsByUserAccountId(userId);
+        let message = {};
+        message.errMessage = 'Transcripts retrieved';
+        message.data = result;
 
-            resolve(message);
-        } catch (e) {
-            console.error(`Error retrieving transcripts for userId ${userId}`, e);
-            reject(e);
-        }
-    });
+        return message;
+    } catch (e) {
+        console.error(`Error retrieving transcripts for userId ${userId}`, e);
+        throw e;
+    }
 }
 
 export { handleGetTranscripts };

@@ -244,7 +244,7 @@ let handleDataPopulation = async (req, res) => {
         let mbti = mbtis[Math.floor(Math.random() * 16)];
         let visibility = visibilities[Math.floor(Math.random() * 2)];
         let proficiency = proficiencies[Math.floor(Math.random() * 5)];
-        let userData = await userService.handleDataPopulation(fName, lName, email, pass, native, target, age, gender, proficiency, profession, mbti, zodiac, default_time_zone, visibility)
+        await userService.handleDataPopulation(fName, lName, email, pass, native, target, age, gender, proficiency, profession, mbti, zodiac, default_time_zone, visibility)
     }
 }
 

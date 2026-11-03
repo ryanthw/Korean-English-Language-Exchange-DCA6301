@@ -323,7 +323,6 @@ export function Profile() {
     );
   }
 
-  const saveLabel = hasProfile ? t('Save changes', '변경 저장') : t('Create profile', '프로필 만들기');
   const saveDisabled = saving || interests.filter((n) => n.trim()).length === 0;
   const fullName = [firstName, lastName].filter(Boolean).join(' ').trim();
   const photoSrc = publicAssetUrl(profileImage);

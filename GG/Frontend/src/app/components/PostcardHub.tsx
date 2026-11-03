@@ -43,7 +43,6 @@ import {
   getSticker,
   MAX_STICKERS,
   MAX_MESSAGE_LENGTH,
-  SEND_WINDOW_HOURS,
   LIMIT_ENABLED,
 } from '@/lib/postcardAssets';
 

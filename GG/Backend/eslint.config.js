@@ -17,7 +17,7 @@ export default [
   },
   {
     rules: {
-      'no-unused-vars': ['warn', { args: 'none', caughtErrors: 'none' }],
+      'no-unused-vars': ['warn', { args: 'none', caughtErrors: 'none', ignoreRestSiblings: true }],
       'no-empty': 'warn',
       'no-useless-escape': 'warn',
       'no-prototype-builtins': 'warn',

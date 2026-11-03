@@ -51,9 +51,21 @@ export async function declineCallInvite(inviteId: number, userId: string): Promi
   }
 }
 
-export async function cancelCallInvite(inviteId: number, userId: string): Promise<boolean> {
+/**
+ * `keepalive` sends the request with fetch keepalive so it still reaches the server while the
+ * page is closing (pagehide); a normal XHR is usually dropped then.
+ */
+export async function cancelCallInvite(
+  inviteId: number,
+  userId: string,
+  opts: { keepalive?: boolean } = {}
+): Promise<boolean> {
   try {
-    await http.post(`/api/v1/call-invite/${inviteId}/cancel`, { userId: Number(userId) });
+    await http.post(
+      `/api/v1/call-invite/${inviteId}/cancel`,
+      { userId: Number(userId) },
+      opts.keepalive ? { adapter: 'fetch', fetchOptions: { keepalive: true } } : undefined
+    );
     return true;
   } catch {
     return false;

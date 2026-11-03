@@ -1,17 +1,20 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { useLocation, useNavigate, useParams } from 'react-router';
 import AgoraRTC, { IAgoraRTCClient, ICameraVideoTrack, IMicrophoneAudioTrack, IRemoteUser } from 'agora-rtc-sdk-ng';
 import { Loader2, Mic, MicOff, PhoneOff, RefreshCw, Video, VideoOff } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { createAgoraTokenApi } from '@/api/meetingsApi';
+import { cancelCallInvite } from '@/api/callInviteApi';
 
 export function AgoraCall() {
   const { t } = useLanguage();
   const navigate = useNavigate();
   const { userId } = useAuth();
   const { meetingId } = useParams();
+  const location = useLocation();
+  const inviteId = (location.state as { inviteId?: number | null } | null)?.inviteId ?? null;
   const [loading, setLoading] = useState(true);
   const [joined, setJoined] = useState(false);
   const [muted, setMuted] = useState(false);
@@ -30,9 +33,30 @@ export function AgoraCall() {
 
   const channelName = useMemo(() => `meeting-${meetingId || 'unknown'}`, [meetingId]);
   const uidNum = useMemo(() => Number(userId || 0) || 0, [userId]);
+  // Stop the partner's ringing when the caller leaves. Harmless after they accepted: the server
+  // only cancels an invite that is still ringing. Sent at most once per page.
+  const inviteCancelledRef = useRef(false);
+  const cancelInviteRef = useRef<(opts?: { keepalive?: boolean }) => void>(() => {});
+  cancelInviteRef.current = (opts) => {
+    if (inviteId == null || !userId || inviteCancelledRef.current) return;
+    inviteCancelledRef.current = true;
+    void cancelCallInvite(inviteId, userId, opts);
+  };
   const goBack = () => {
+    cancelInviteRef.current();
     navigate(-1);
   };
+
+  // Cancel on leaving the page only: real unmount (in-app navigation) or the tab closing.
+  // Not in the Agora effect's cleanup, which also runs when the camera or language changes.
+  useEffect(() => {
+    const onPageHide = () => cancelInviteRef.current({ keepalive: true });
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      window.removeEventListener('pagehide', onPageHide);
+      cancelInviteRef.current();
+    };
+  }, []);
 
   useEffect(() => {
     let disposed = false;

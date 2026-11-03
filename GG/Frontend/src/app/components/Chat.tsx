@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useMemo } from 'react';
+import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import { motion } from 'motion/react';
 import { ArrowLeft, Video, Send, Loader2, Sparkles } from 'lucide-react';
@@ -29,6 +29,7 @@ export function Chat() {
   const [newMessage, setNewMessage] = useState('');
   const [partner, setPartner] = useState<ChatPartner | null>(null);
   const [loadingPartner, setLoadingPartner] = useState(true);
+  const [startingCall, setStartingCall] = useState(false);
   const [loadingMessages, setLoadingMessages] = useState(true);
   const [sendingMessage, setSendingMessage] = useState(false);
   const [chatId, setChatId] = useState<number | null>(null);
@@ -49,7 +50,7 @@ export function Chat() {
     navigate(-1);
   };
 
-  const markChatSeen = (targetChatId: number, seenAt: Date) => {
+  const markChatSeen = useCallback((targetChatId: number, seenAt: Date) => {
     if (!userId) return;
     try {
       const key = `chatSeenAt:${userId}`;
@@ -60,7 +61,7 @@ export function Chat() {
     } catch {
       // Ignore localStorage failures.
     }
-  };
+  }, [userId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -176,7 +177,7 @@ export function Chat() {
     return () => {
       cancelled = true;
     };
-  }, [userId, partnerId]);
+  }, [userId, partnerId, markChatSeen]);
 
   useEffect(() => {
     if (!chatId) return;
@@ -210,7 +211,7 @@ export function Chat() {
       cancelled = true;
       window.clearInterval(intervalId);
     };
-  }, [chatId]);
+  }, [chatId, markChatSeen]);
 
   useEffect(() => {
     let cancelled = false;
@@ -341,15 +342,18 @@ export function Chat() {
               navigate('/schedule');
               return;
             }
-            // Fire-and-forget: ring the partner. Caller continues to the call regardless.
-            void createCallInvite(userId, String(partnerId), directCallId);
-            navigate(`/call/${directCallId}`);
+            // Ring the partner. The call opens even if the invite fails; the id lets the call page
+            // cancel the ring if the caller leaves before the partner accepts.
+            setStartingCall(true);
+            const invite = await createCallInvite(userId, String(partnerId), directCallId);
+            navigate(`/call/${directCallId}`, { state: { inviteId: invite?.id ?? null } });
           }}
-          className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-blue-600 text-white hover:bg-blue-700"
+          disabled={startingCall}
+          className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-60"
           aria-label={t('Start video call', '영상 통화 시작')}
           title={t('Start video call', '영상 통화 시작')}
         >
-          <Video className="w-4 h-4" />
+          {startingCall ? <Loader2 className="w-4 h-4 animate-spin" /> : <Video className="w-4 h-4" />}
         </button>
       </div>
 

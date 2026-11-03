@@ -37,10 +37,8 @@ jobs:
           cache-dependency-path: GG/Backend/package-lock.json
       - run: npm ci
       - run: npm run check:syntax
-      # 7 pre-existing lint errors in v5 controllers (docs/development.md → Known issues).
-      # Reported but non-blocking until those are fixed; remove continue-on-error then.
+      # Blocking since the inherited v5 lint errors were fixed (D6KELE-53 cleanup, 2026-11-02).
       - run: npm run lint
-        continue-on-error: true
       # Migrations cannot build an empty DB (v5 ordering bug, see docs/development.md),
       # so bootstrap from the bundled dump first, exactly like local setup.
       - run: mysql -h 127.0.0.1 -u root languageexchangematchmaker < ../../database-import-all-in-one.sql

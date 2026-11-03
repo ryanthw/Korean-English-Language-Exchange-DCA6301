@@ -1,69 +1,47 @@
 import db from '../models/index.js';
 import { Op } from "sequelize";
 
-let handleChatModel = (senderId, receiverId) => {
-    return new Promise(async (resolve, reject) => {
-        try{
-            let message = {};
-            console.log("Check chatService");
+let handleChatModel = async (senderId, receiverId) => {
+    let message = {};
+    console.log("Check chatService");
 
-            let chatModel = await db.ChatModel.create({
-                senderId: senderId,
-                receiverId: receiverId
-            });
-            message.errMessage = 'Chat Successfully Created!';
-            message.data = chatModel;
-            resolve(message);
-        }catch(e){
-            reject(e)
-        }
-    })
+    let chatModel = await db.ChatModel.create({
+        senderId: senderId,
+        receiverId: receiverId
+    });
+    message.errMessage = 'Chat Successfully Created!';
+    message.data = chatModel;
+    return message;
 }
 
 
-let handleFindChats = (userId) => {
-    return new Promise(async (resolve, reject) => {
-        try{
-            let messageData = {};
+let handleFindChats = async (userId) => {
+    let messageData = {};
 
-            let chatModels = await db.ChatModel.findAll({
-                    where: {[Op.or]: [{senderId : userId}, {receiverId : userId}]
-                    }
-            });
-            messageData.errMessage = 'Chats found!';
-            messageData.data = chatModels;
-            resolve(messageData);
+    let chatModels = await db.ChatModel.findAll({
+            where: {[Op.or]: [{senderId : userId}, {receiverId : userId}]
             }
-
-        catch(e){
-            reject(e)
-        }
-    })
+    });
+    messageData.errMessage = 'Chats found!';
+    messageData.data = chatModels;
+    return messageData;
 }
 
-let handleFindChat = (senderId, receiverId) => {
-    return new Promise(async (resolve, reject) => {
-        try{
-            let messageData = {};
+let handleFindChat = async (senderId, receiverId) => {
+    let messageData = {};
 
-            let chatModels = await db.ChatModel.findAll({
-                    where: {
-                        [Op.and]: [
-                          { senderId: senderId },
-                          { receiverId: receiverId }
-                        ]
-                    }
-            });
-            console.log(chatModels)
-            messageData.errMessage = 'Find chats of a specific sender & receiver';
-            messageData.data = chatModels;
-            resolve(messageData);
+    let chatModels = await db.ChatModel.findAll({
+            where: {
+                [Op.and]: [
+                  { senderId: senderId },
+                  { receiverId: receiverId }
+                ]
             }
-
-        catch(e){
-            reject(e)
-        }
-    })
+    });
+    console.log(chatModels)
+    messageData.errMessage = 'Find chats of a specific sender & receiver';
+    messageData.data = chatModels;
+    return messageData;
 }
 
 

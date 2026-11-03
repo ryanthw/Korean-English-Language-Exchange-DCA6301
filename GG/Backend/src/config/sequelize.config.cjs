@@ -79,10 +79,6 @@ const hasExplicitDbUser =
       (process.env.DB_USER && String(process.env.DB_USER).trim()) ||
       (process.env.MYSQL_USER && String(process.env.MYSQL_USER).trim())
   );
-const hasExplicitPassword =
-  (fromUrl && fromUrl.password !== undefined) ||
-  process.env.DB_PASSWORD !== undefined ||
-  process.env.MYSQL_PASSWORD !== undefined;
 
 if (
   !fromUrl &&
