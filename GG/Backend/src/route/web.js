@@ -1,12 +1,9 @@
 import express from "express";
 import homeController from '../controller/homeController.js';
-import multer from 'multer';
-import path from 'path';
 import userController from '../controller/userController.js';
 import messageController from '../controller/messageController.js';
 import chatController from '../controller/chatController.js';
 import matchingController from '../controller/matchingController.js';
-import appRoot from 'app-root-path';
 import { requireAuth, self } from '../middleware/auth.js';
 let router = express.Router();
 

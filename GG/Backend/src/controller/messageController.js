@@ -1,4 +1,3 @@
-import MessageModel from'../models/MessageModel.js';
 import messageService from'../Service/messageService.js';
 import { assertParticipant } from '../Service/privacyService.js';
 

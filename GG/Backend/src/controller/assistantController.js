@@ -11,7 +11,7 @@ export async function parseConversation(req, res) {
     await assertAIAllowed(chatId);
 
     // Fetch messages and (in your real code) send to an LLM.
-    const msgs = await messageService.handleFindMessages(chatId);
+    await messageService.handleFindMessages(chatId);
     // ... call AI here ...
     return res.status(200).json({ message: 'OK', data: { /* aiResult */ } });
   } catch (e) {

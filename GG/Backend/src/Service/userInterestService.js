@@ -1,28 +1,26 @@
 import db from '../models/index.js';
 
-let getUserInterests = (user_id) => {
-    return new Promise(async (resolve, reject) => {
-        try {
-            const userInterests = await db.UserInterest.findAll({
-                where: { user_id },
-                include: [
-                    {
-                        model: db.Interest,
-                        attributes: ['id', 'interest_name']
-                    }
-                ]
-            });
+let getUserInterests = async (user_id) => {
+    try {
+        const userInterests = await db.UserInterest.findAll({
+            where: { user_id },
+            include: [
+                {
+                    model: db.Interest,
+                    attributes: ['id', 'interest_name']
+                }
+            ]
+        });
 
-            const interests = userInterests
-                .map((ui) => ui.Interest)
-                .filter(Boolean);
+        const interests = userInterests
+            .map((ui) => ui.Interest)
+            .filter(Boolean);
 
-            resolve(interests);
-        } catch (e) {
-            console.error('Error in getUserInterests service:', e);
-            reject(e);
-        }
-    });
+        return interests;
+    } catch (e) {
+        console.error('Error in getUserInterests service:', e);
+        throw e;
+    }
 };
 
 let addUserInterest = async (user_id, interest_name_or_id) => {

@@ -92,8 +92,8 @@ export async function up(queryInterface, Sequelize) {
   }
 
   // Add indexes for faster queries
-  try { await queryInterface.addIndex('TranscriptUsers', ['transcriptId']); } catch {}
-  try { await queryInterface.addIndex('TranscriptUsers', ['userAccountId']); } catch {}
+  try { await queryInterface.addIndex('TranscriptUsers', ['transcriptId']); } catch { /* index already exists */ }
+  try { await queryInterface.addIndex('TranscriptUsers', ['userAccountId']); } catch { /* index already exists */ }
 }
 
 export async function down(queryInterface, Sequelize) {

@@ -6,7 +6,6 @@ import userService from '../Service/userService.js';
     let id = req.params.userId
     let userNative = req.params.userNative
     let userTarget = req.params.userTarget
-    let arrayOfName = {}
 
    // Call handleUserLogin to have the value of userData
    console.log("Sixth Check")
@@ -20,9 +19,6 @@ import userService from '../Service/userService.js';
     return arrayOfName  */
     console.log(userData)
     return res.send(userData)
-
-
-   return res.send(arrayOfName)
 }
 
 let handleGetUser = async (req, res) => {
@@ -38,34 +34,8 @@ let handleGetUser = async (req, res) => {
 }
 
 
-let handleGetUserFirstName = async (req, res) => {
-  const userId = req.params.userId
-  const arrayOfName = {}
-  
-  // let userData = userService.getUserInfoById(userId)
-  // arrayOfName.push(userData.firstName)
-  // return arrayOfName
-  // return res.send(userData.firstName)
-
-
-  let userData = await matchingService.checkFriends(id, userNative, userTarget)
-  let userName = userService.handleGetUser(userId)
-  console.log(userData)
-  console.log(userName)
-  // userData.forEach(stat => {
-
-  for (let i = 0; i < 4; i++) {
-    userName = userService.getUserInfoById(userData[i].id)
-    arrayOfName.push(userName)
-  }
-  return res.send(arrayOfName)
-}
-
-
-
 const matchingController = {
   handleMatchingFriends: handleMatchingFriends,
-  handleGetUser: handleGetUser,
-  handleGetUserFirstName: handleGetUserFirstName
+  handleGetUser: handleGetUser
 };
 export default matchingController;

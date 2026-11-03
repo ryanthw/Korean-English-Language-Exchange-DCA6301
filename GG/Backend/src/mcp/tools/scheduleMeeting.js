@@ -1,7 +1,6 @@
 import dotenv from 'dotenv';
 dotenv.config();
 import db from "../../models/index.js";
-import { Op } from "sequelize";
 import { pool } from "../../config/connectDB.js";
 import availabilityService from "../../Service/availabilityService.js";
 import { recordEvent } from "../../Service/activityFeedService.js";
@@ -407,16 +406,6 @@ function getTimezoneOffset(timezone) {
   try {
     // Use a reference date (today) to get the current offset
     const now = new Date();
-    
-    // Create formatter for the timezone
-    const formatter = new Intl.DateTimeFormat('en', {
-      timeZone: timezone,
-      timeZoneName: 'short'
-    });
-    
-    // Get the offset by comparing UTC and timezone representations
-    // Create two dates: one interpreted as UTC, one as the timezone
-    const utcTime = now.getTime();
     
     // Format the same UTC time in the target timezone and parse it back
     // This gives us the offset
