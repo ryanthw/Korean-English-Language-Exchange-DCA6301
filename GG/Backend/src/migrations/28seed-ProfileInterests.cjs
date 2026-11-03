@@ -37,4 +37,7 @@ module.exports = {
       { replacements: [PROFILE_INTEREST_LABELS.filter((l) => !ORIGINAL_LABELS.includes(l))] }
     );
   },
+
+  // Not used by sequelize-cli; test/profileInterests.test.js checks it against the UI list.
+  PROFILE_INTEREST_LABELS,
 };

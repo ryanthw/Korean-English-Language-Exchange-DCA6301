@@ -27,10 +27,11 @@ export async function fetchInterestCatalog(): Promise<InterestDto[]> {
 export async function resolveInterestIds(names: string[]): Promise<number[]> {
   const unique = [...new Set(names.map((n) => n.trim()).filter(Boolean))];
   const catalog = await fetchInterestCatalog();
-  const byName = new Map(catalog.map((i) => [i.interest_name, i.id]));
+  // Case-insensitive, like the column's collation: a production row spelled `K-Pop` still matches `K-pop`.
+  const byName = new Map(catalog.map((i) => [i.interest_name.toLowerCase(), i.id]));
   const ids: number[] = [];
   for (const name of unique) {
-    const id = byName.get(name);
+    const id = byName.get(name.toLowerCase());
     if (id == null) throw new Error(`Unknown interest: ${name}`);
     ids.push(id);
   }
