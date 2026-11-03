@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useMemo } from 'react';
+import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import { motion } from 'motion/react';
 import { ArrowLeft, Video, Send, Loader2, Sparkles } from 'lucide-react';
@@ -50,7 +50,7 @@ export function Chat() {
     navigate(-1);
   };
 
-  const markChatSeen = (targetChatId: number, seenAt: Date) => {
+  const markChatSeen = useCallback((targetChatId: number, seenAt: Date) => {
     if (!userId) return;
     try {
       const key = `chatSeenAt:${userId}`;
@@ -61,7 +61,7 @@ export function Chat() {
     } catch {
       // Ignore localStorage failures.
     }
-  };
+  }, [userId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -177,7 +177,7 @@ export function Chat() {
     return () => {
       cancelled = true;
     };
-  }, [userId, partnerId]);
+  }, [userId, partnerId, markChatSeen]);
 
   useEffect(() => {
     if (!chatId) return;
@@ -211,7 +211,7 @@ export function Chat() {
       cancelled = true;
       window.clearInterval(intervalId);
     };
-  }, [chatId]);
+  }, [chatId, markChatSeen]);
 
   useEffect(() => {
     let cancelled = false;

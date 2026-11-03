@@ -8,7 +8,6 @@ import { publicAssetUrl } from '../utils/profileImage';
 import {
   createProfile,
   deleteUserAccount,
-  fetchUserGameStats,
   fetchProfileOptions,
   fetchUserAccount,
   fetchUserProfilePayload,
@@ -162,14 +161,6 @@ export function EditProfile() {
   const [visibility, setVisibility] = useState('Show');
   const [interests, setInterests] = useState<string[]>([]);
 
-  const [gameStats, setGameStats] = useState<{
-    gamesPlayed: number;
-    termMatching: number;
-    grammarQuiz: number;
-    pronunciation: number;
-    perfectRounds: number;
-  } | null>(null);
-
   const warnedBioColumnRef = useRef(false);
 
   const optionSet = new Set<string>([...PROFILE_INTEREST_OPTIONS]);
@@ -190,26 +181,14 @@ export function EditProfile() {
     setLoading(true);
     let profile: ProfileRow | null = null;
     try {
-      const [account, profileRow, statsRes, options, interestNames] = await Promise.all([
+      const [account, profileRow, options, interestNames] = await Promise.all([
         fetchUserAccount(userId),
         fetchUserProfilePayload(userId),
-        fetchUserGameStats(userId),
         fetchProfileOptions(),
         fetchUserInterestNames(userId).catch(() => [] as string[]),
       ]);
       profile = profileRow;
       setOpts(options);
-      setGameStats(
-        statsRes?.gameActivity
-          ? {
-              gamesPlayed: statsRes.gameActivity.gamesPlayed || 0,
-              termMatching: statsRes.gameActivity.termMatching || 0,
-              grammarQuiz: statsRes.gameActivity.grammarQuiz || 0,
-              pronunciation: statsRes.gameActivity.pronunciation || 0,
-              perfectRounds: statsRes.gameActivity.perfectRounds || 0,
-            }
-          : null
-      );
       if (account) {
         setFirstName(account.firstName || '');
         setLastName(account.lastName || '');

@@ -20,7 +20,6 @@ import {
 import { toast } from 'sonner';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
-import { initialMatches } from '../data/mockData';
 import {
   acceptTeamInvite,
   createTeam,
