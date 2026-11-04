@@ -10,7 +10,7 @@ Source: DDD "Data Design → Database Use", Figures 2–6, Tables 5–6. The ERD
 
 ## Schema-change rules
 
-1. **Every schema change is a migration** in `GG/Backend/src/migrations/`, named `NN<verb>-<Thing>.cjs` with the next free number (currently **24**). Use CommonJS `.cjs`, because `sequelize-cli` loads it with `require`. Ignore the legacy `.mjs` files.
+1. **Every schema change is a migration** in `GG/Backend/src/migrations/`, named `NN<verb>-<Thing>.cjs` with the next free number (currently **32**). Use CommonJS `.cjs`, because `sequelize-cli` loads it with `require`. Ignore the legacy `.mjs` files.
 2. Every migration needs a working `down`.
 3. Add the matching model in `src/models/` (ESM). Declare associations in the model's `associate`.
 4. Don't depend on `sequelize.sync()` (run at startup in `server.js`) to create tables. Production runs `npm run migrate` from the Plesk panel.
@@ -32,19 +32,19 @@ Full columns: DDD Figures 2–5 and `DATABASE_OVERVIEW.md`.
 
 ## New tables (Planned) — DDD Figure 6
 
-### `TutorScenario` — catalog, seeded by the team
+### `TutorScenario` — catalog, seeded by a migration (task 026)
 | Column | Type | Notes |
 |---|---|---|
 | id | INT PK | |
 | slug | VARCHAR UK | e.g. `cafe-order` |
 | title_en, title_ko | VARCHAR | Both required (bilingual UI) |
-| description | TEXT | Shown to learner |
+| description_en, description_ko | TEXT | Shown to the learner in their UI language (G1, decided in task 026, D3). Both required |
 | targetLanguage | VARCHAR | `Korean` or `English` (same strings as `UserProfile.target_language`) |
 | difficulty | VARCHAR | `Beginner` / `Intermediate` / `Advanced` (same values as games) |
 | systemPrompt | TEXT | Role-play instructions for the AI. **Never sent to the browser.** |
 | isActive | BOOL | Inactive scenarios are hidden |
 
-Seeder: `src/seeders/seeder-TutorScenario.cjs`. Starter list (team decision 2026-10-11), one row **per target language** (14 rows): `cafe-order` (Beginner), `asking-directions` (Beginner), `meeting-new-friend` (Beginner), `weekend-plans` (Beginner), `shopping` (Intermediate), `campus-small-talk` (Intermediate), `job-interview` (Advanced). Slugs get a language suffix to stay unique (e.g. `cafe-order-ko`, `cafe-order-en`). Dr. Kim reviews the Korean prompts.
+Seed: migration `31seed-TutorScenario.cjs` upserts the rows of `src/data/tutorScenarios.cjs` by `slug` (task 026, D2: production runs migrations, not seeders). After a prompt is edited there, add a new migration that calls `upsertTutorScenarios` again. Scenarios are deactivated (`isActive = false`), never deleted: `TutorSession.scenarioId` is `RESTRICT`. Starter list (team decision 2026-10-11), one row **per target language** (14 rows): `cafe-order` (Beginner), `asking-directions` (Beginner), `meeting-new-friend` (Beginner), `weekend-plans` (Beginner), `shopping` (Intermediate), `campus-small-talk` (Intermediate), `job-interview` (Advanced). Slugs get a language suffix to stay unique (e.g. `cafe-order-ko`, `cafe-order-en`). Dr. Kim reviews the Korean prompts.
 
 ### `TutorSession` — one practice session
 | Column | Type | Notes |
@@ -55,7 +55,8 @@ Seeder: `src/seeders/seeder-TutorScenario.cjs`. Starter list (team decision 2026
 | targetLanguage, proficiencyLevel | VARCHAR | **Copied** from `UserProfile` at session start |
 | status | ENUM `active`,`completed`,`abandoned` | |
 | messageCount, xpEarned | INT | Cached; updated in the same transaction as message insert |
-| summary | TEXT | AI end-of-session recap |
+| summary | TEXT | AI end-of-session recap (JSON text, research/tutor-scenarios.md section 5; written by D6KELE-32) |
+| contextSummary | TEXT nullable | Running summary of turns older than the last 12 (G4, task 026 D4). Written by the model when the window is full; **internal, never sent to the browser** |
 | saveHistory | BOOL default true | If false, delete the session's `TutorMessage` rows when it ends; keep the counts |
 | voiceEnabled | BOOL | TTS replies on/off |
 | startedAt, endedAt | DATETIME | |
@@ -90,6 +91,7 @@ Seeder: `src/seeders/seeder-TutorScenario.cjs`. Starter list (team decision 2026
 | userId | INT PK, FK, CASCADE | Composite PK (`userId`, `activityDate`) |
 | activityDate | DATE PK | In the user's `UserProfile.default_time_zone`. UTC if unset. |
 | xpEarned, gamesCompleted, tutorMessages, tutorSessions, chatMessages, speakingSeconds, callMinutes, callsCompleted | INT default 0 | Incremented (upsert) when XP is earned, a game finishes, a tutor message is sent, a chat message is sent, or a call ends. Added beyond DDD Figure 6: `chatMessages` (the Iteration Plan counts chat toward the streak), and `tutorSessions` (1 per tutor session with ≥ 1 learner message) and `callsCompleted` (1 per call/meeting that connected), so the dashboard can count activities per session (task 003, D6) |
+| aiOtherCalls, tutorXpEarned | INT default 0 | Added by task 026 (migration 29, D8): AI calls other than tutor messages (tutor session start/end) for the per-user daily limit, and today's tutor XP for the 100-a-day cap. Neither counts as practice for streaks or trends |
 
 ### `ActivityEvent` — dashboard feed
 | Column | Type | Notes |
