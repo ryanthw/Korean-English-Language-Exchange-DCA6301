@@ -27,6 +27,7 @@ import { submitFeedback } from '../controller/feedbackController.js';
 import postcardController from '../controller/postcardController.js';
 import callInviteRoutes from './callInviteRoutes.js';
 import dashboardRoutes from './dashboardRoutes.js';
+import tutorRoutes from './tutorRoutes.js';
 import { devOnly, self, selfAny } from '../middleware/auth.js';
 
 // ES module equivalent of __dirname
@@ -163,6 +164,7 @@ const initAPIRoute = (app) => {
           dbHealth: '/api/db-health',
           discoverUsers: 'GET /api/v1/discover-users?requesterId=',
           dashboard: 'GET /api/dashboard/summary?range=7d|30d|all',
+          tutor: 'GET /api/tutor/scenarios, /api/tutor/sessions',
           chats: 'GET /api/v1/chats/:userId',
           conversation: 'GET /api/v1/conversation/:senderId/:receiverId',
           messages: 'GET /api/v1/messages/:chatId',
@@ -198,6 +200,7 @@ const initAPIRoute = (app) => {
     app.use('/api/challenges', challengeRoutes);
     app.use('/api/upload', uploadRoutes);
     app.use('/api/dashboard', dashboardRoutes);
+    app.use('/api/tutor', tutorRoutes);
 
     app.use('/api/v1/call-invite', callInviteRoutes);
     return app.use('/api/v1/', router)
