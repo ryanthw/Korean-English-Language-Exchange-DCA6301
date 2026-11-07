@@ -180,3 +180,83 @@ describe('with MySQL: create, update and own read', { skip: hasDb ? false : 'DB_
     assert.equal(await storedValue('B'), null);
   });
 });
+
+describe('with MySQL: another user never sees it', { skip: hasDb ? false : 'DB_HOST not set; runs in CI' }, () => {
+  const stamp = `${Date.now()}-${process.pid}`;
+  const users = {};
+  const FIELD = 'preferred_partner_gender';
+
+  const registerWithProfile = async (label, profile) => {
+    const reg = await callApi('POST', '/api/v1/register', {
+      body: { firstName: `Priv${label}`, lastName: 'Test', email: `pref-privacy-${label}-${stamp}@example.test`, password: 'Test-password-1' },
+    });
+    const regBody = await reg.json();
+    assert.equal(regBody.errorCode, 0, regBody.message);
+    users[label] = { id: regBody.id, cookie: cookieFrom(reg) };
+    const res = await callApi('POST', '/api/v1/create-profile', {
+      cookie: users[label].cookie,
+      body: {
+        id: users[label].id,
+        target_language_proficiency: 'Beginner',
+        age: 25,
+        gender: 'Other',
+        profession: 'Student',
+        default_time_zone: 'UTC',
+        visibility: 'Show',
+        learning_goal: cfg.learningGoals[0],
+        communication_style: cfg.communicationStyles[0],
+        commitment_level: 3,
+        ...profile,
+      },
+    });
+    assert.equal((await res.json()).errorCode, 0);
+  };
+
+  /** GET as the viewer (V), parsed. */
+  const getAsViewer = async (path) => {
+    const res = await callApi('GET', path, { cookie: users.V.cookie });
+    assert.equal(res.status, 200, path);
+    return res.json();
+  };
+
+  before(async () => {
+    // O (owner) has a preference; V (viewer) is a matching partner for O.
+    await registerWithProfile('O', { native_language: 'English', target_language: 'Korean', [FIELD]: 'Female' });
+    await registerWithProfile('V', { native_language: 'Korean', target_language: 'English' });
+  });
+
+  after(async () => {
+    for (const u of Object.values(users)) {
+      await callApi('DELETE', `/api/v1/delete-user/${u.id}`, { cookie: u.cookie });
+    }
+  });
+
+  test('the owner\'s own getUserProfile includes it', async () => {
+    const res = await callApi('GET', `/api/v1/getUserProfile/${users.O.id}`, { cookie: users.O.cookie });
+    assert.equal((await res.json()).data[FIELD], 'Female');
+  });
+
+  test('GET /api/v1/getUserProfile/:id of another user omits it (other fields still there)', async () => {
+    const { data } = await getAsViewer(`/api/v1/getUserProfile/${users.O.id}`);
+    assert.equal(data.native_language, 'English');
+    assert.equal(FIELD in data, false);
+  });
+
+  test('GET /api/getProfile/:id of another user omits it', async () => {
+    const data = await getAsViewer(`/api/getProfile/${users.O.id}`);
+    assert.equal(data.id, users.O.id);
+    assert.equal(FIELD in data, false);
+  });
+
+  test('GET /api/v1/user-preferences omits it from every row', async () => {
+    const { data } = await getAsViewer('/api/v1/user-preferences');
+    assert.ok(data.some((r) => r.id === users.O.id), 'O is listed');
+    for (const r of data) assert.equal(FIELD in r, false, `row ${r.id}`);
+  });
+
+  test('GET /api/v1/discover-users never includes it', async () => {
+    const { data } = await getAsViewer(`/api/v1/discover-users?requesterId=${users.V.id}`);
+    assert.ok(data.some((r) => r.id === users.O.id), 'O is discoverable');
+    for (const r of data) assert.equal(FIELD in r, false, `row ${r.id}`);
+  });
+});

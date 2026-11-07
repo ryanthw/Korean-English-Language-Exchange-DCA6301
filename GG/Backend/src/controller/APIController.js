@@ -10,6 +10,7 @@ import db from '../models/index.js';
 import { endUserSession } from '../config/session.js';
 import { createZoomMeeting, hasZoomConfig } from '../Service/zoomService.js';
 import { recordEvent } from '../Service/activityFeedService.js';
+import { forViewer, withoutPrivateFields } from '../Service/profilePrivacy.js';
 import agoraToken from 'agora-token';
 
 const { RtcTokenBuilder, RtcRole } = agoraToken;
@@ -176,7 +177,7 @@ const getUserPreferences = async (req , res) => {
     const [userPreferences] = await pool.execute(`SELECT * FROM UserProfile`); 
     res.status(200).json({
       message: 'ok',
-      data: userPreferences
+      data: userPreferences.map(withoutPrivateFields)
     });
   } catch (error) {
     console.error('Error retrieving user names:', error); // Log error details
@@ -499,7 +500,7 @@ let getUserProfile = async (req, res) => {
         if (rows.length > 0) {
             return res.status(200).json({
                 message: 'ok',
-                data: rows[0]
+                data: forViewer(rows[0], req.user?.id)
             });
         } else {
             return res.status(404).json({

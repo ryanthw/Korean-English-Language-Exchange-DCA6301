@@ -1,6 +1,7 @@
 import userService from '../Service/userService.js';
 import { validateProfileCustomizationFields, validatePreferredPartnerGender } from '../Service/profileValidation.js';
 import { startUserSession, endUserSession } from '../config/session.js';
+import { forViewer } from '../Service/profilePrivacy.js';
 
 let handleLogin = async (req, res) => {
     try {
@@ -271,7 +272,7 @@ let handleGetProfile = async (req, res) => {
     const userId = req.params.userId
     if (userId) {
         let userData = await userService.getProfileById(userId)
-        return res.send(userData)
+        return res.send(forViewer(userData, req.user?.id))
 
     }else {
         return res.send("User not found !");
