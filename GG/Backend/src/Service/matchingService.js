@@ -73,26 +73,45 @@ function parseSlotTime(value) {
   return parseTime(value);
 }
 
-/** The slots as [start, end) ms on the UTC weekly clock, merged so overlaps count once. */
-export function weeklyIntervals(slots, timeZone, at = new Date()) {
+/**
+ * The slots as [start, end) ms on the UTC weekly clock, merged so overlaps count once.
+ * `cache` (a Map) reuses zone conversions across calls: they're the slow part (Intl), and
+ * availability slots repeat a lot (the Schedule grid uses whole hours).
+ */
+export function weeklyIntervals(slots, timeZone, at = new Date(), cache = new Map()) {
   const zone = normalizeTimeZone(timeZone);
-  const today = localDateFor(at, zone);
+  // Weekday index → its local date within today − 3 … today + 3 (any seven consecutive days work).
+  const daysKey = `${zone}|days|${at.getTime()}`;
+  let dateOfWeekday = cache.get(daysKey);
+  if (!dateOfWeekday) {
+    const today = localDateFor(at, zone);
+    dateOfWeekday = new Array(7);
+    for (let offset = -3; offset <= 3; offset += 1) {
+      const date = addDays(today, offset);
+      dateOfWeekday[new Date(`${date}T00:00:00Z`).getUTCDay()] = date;
+    }
+    cache.set(daysKey, dateOfWeekday);
+  }
+  const instantMs = (date, seconds) => {
+    const key = `${zone}|${date}|${seconds}`;
+    let ms = cache.get(key);
+    if (ms === undefined) {
+      ms = localToInstant(date, seconds, zone).getTime();
+      cache.set(key, ms);
+    }
+    return ms;
+  };
   const raw = [];
   for (const slot of Array.isArray(slots) ? slots : []) {
     const day = parseDay(slot?.day_of_week);
     const start = parseSlotTime(slot?.start_time);
     const end = parseSlotTime(slot?.end_time);
     if (day === null || start === null || end === null || start === end || start >= DAY_SECONDS) continue;
-    // The slot's weekday within today − 3 … today + 3 (any seven consecutive days work).
-    let date = null;
-    for (let offset = -3; offset <= 3; offset += 1) {
-      const candidate = addDays(today, offset);
-      if (new Date(`${candidate}T00:00:00Z`).getUTCDay() === day) date = candidate;
-    }
+    const date = dateOfWeekday[day];
     // end ≤ start runs past midnight; '24:00' ends at the next midnight.
-    const startMs = localToInstant(date, start, zone).getTime();
+    const startMs = instantMs(date, start);
     const endDate = end > start && end < DAY_SECONDS ? date : addDays(date, 1);
-    const endMs = localToInstant(endDate, end % DAY_SECONDS, zone).getTime();
+    const endMs = instantMs(endDate, end % DAY_SECONDS);
     const length = endMs - startMs;
     if (length <= 0) continue;
     const from = ((startMs % WEEK_MS) + WEEK_MS) % WEEK_MS;
@@ -151,6 +170,7 @@ const toNumber = (value) => (value === null || value === undefined || value === 
  * { native_language, target_language, learning_goal, communication_style, commitment_level,
  *   mbti, zodiac, gender, preferred_partner_gender (viewer), default_time_zone,
  *   interestIds: Set|Array, availability: [{ day_of_week, start_time, end_time }] }.
+ * `week` (weeklyIntervals of the availability), when present, is used instead of recomputing it.
  *
  * Every factor is always applied except availability (only when both users have some) and
  * gender preference (only when the viewer has one). score = earned / max of the applied
@@ -207,8 +227,9 @@ export function scorePair(viewer, candidate, weights = MATCHING_WEIGHTS, { at = 
     add('commitment', 0, weights.commitmentMax);
   }
 
-  const myWeek = weeklyIntervals(viewer.availability, viewer.default_time_zone, at);
-  const theirWeek = weeklyIntervals(candidate.availability, candidate.default_time_zone, at);
+  const weekOf = (person) => person.week ?? weeklyIntervals(person.availability, person.default_time_zone, at);
+  const myWeek = weekOf(viewer);
+  const theirWeek = weekOf(candidate);
   if (myWeek.length > 0 && theirWeek.length > 0) {
     const hours = overlapHours(myWeek, theirWeek);
     const counts = hours >= weights.availabilityMinHours;
@@ -385,10 +406,11 @@ export async function findMatches(
     rowsByUser('SELECT user_id, interest_id FROM UserInterest WHERE user_id IN (?)', userIds),
     rowsByUser('SELECT user_id, day_of_week, start_time, end_time FROM UserAvailability WHERE user_id IN (?)', userIds),
   ]);
+  const zoneCache = new Map();
   const withExtras = (row) => ({
     ...row,
     interestIds: (interests.get(Number(row.id)) ?? []).map((r) => Number(r.interest_id)),
-    availability: availability.get(Number(row.id)) ?? [],
+    week: weeklyIntervals(availability.get(Number(row.id)) ?? [], row.default_time_zone, at, zoneCache),
   });
 
   const scoringViewer = withExtras(viewer);
