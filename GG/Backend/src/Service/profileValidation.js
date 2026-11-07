@@ -74,6 +74,36 @@ export function validateProfileCustomizationFields(
   return { ok: errors.length === 0, errors };
 }
 
+/** What the dropdown sends for "no preference". Stored as NULL, never as this string. */
+export const NO_PARTNER_GENDER_PREFERENCE = 'No preference';
+
+const isNoPreference = (value) =>
+  value === null ||
+  (typeof value === 'string' && (value.trim() === '' || value.trim() === NO_PARTNER_GENDER_PREFERENCE));
+
+/**
+ * `preferred_partner_gender` (task 027): omitted, null, '' or "No preference", or one of
+ * `genderOptions` in config/profile-matching.json (exact match after trimming).
+ */
+export function validatePreferredPartnerGender(value) {
+  if (value === undefined || isNoPreference(value)) return { ok: true, errors: [] };
+  if (typeof value === 'string' && loadConfig().genderOptions.includes(value.trim())) {
+    return { ok: true, errors: [] };
+  }
+  return { ok: false, errors: ['preferred_partner_gender must be one of the allowed values'] };
+}
+
+/**
+ * The value to store for a validated `preferred_partner_gender`.
+ * Omitted (undefined) keeps `current`: pass null on create, the stored value on update, so a
+ * partial update doesn't wipe it. null, '' and "No preference" clear it (NULL).
+ */
+export function normalizePreferredPartnerGender(value, current = null) {
+  if (value === undefined) return current ?? null;
+  if (isNoPreference(value)) return null;
+  return String(value).trim();
+}
+
 export function normalizeCommitmentLevel(raw, fallback) {
   const cfg = loadConfig();
   if (raw === undefined || raw === null || raw === '') return fallback ?? cfg.commitmentLevel.default;

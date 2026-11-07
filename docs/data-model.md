@@ -113,7 +113,7 @@ Seeder: `src/seeders/seeder-TutorScenario.cjs`. Starter list (team decision 2026
 
 | Table.column | Type | Notes |
 |---|---|---|
-| `UserProfile.preferred_partner_gender` | VARCHAR, nullable | `NULL` = no preference. Used as a minor matching score factor, never a filter (features/matching.md) |
+| `UserProfile.preferred_partner_gender` | VARCHAR(32), nullable | Migration `32add-preferred-partner-gender-to-UserProfile.cjs` (task 027). `NULL` = no preference; otherwise one of `genderOptions` in `config/profile-matching.json`. Used as a minor matching score factor, never a filter (features/matching.md). **Private:** only the owner sees it (security.md) |
 
 Index suggestions: `ActivityEvent(recipientId, createdAt)`, `TutorSession(userId, status)`, `TutorMessage(sessionId, id)`.
 

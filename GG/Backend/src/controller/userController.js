@@ -1,6 +1,7 @@
 import userService from '../Service/userService.js';
-import { validateProfileCustomizationFields } from '../Service/profileValidation.js';
+import { validateProfileCustomizationFields, validatePreferredPartnerGender } from '../Service/profileValidation.js';
 import { startUserSession, endUserSession } from '../config/session.js';
+import { forViewer } from '../Service/profilePrivacy.js';
 
 let handleLogin = async (req, res) => {
     try {
@@ -100,6 +101,7 @@ let handleProfileCreation = async (req, res) => {
         let learning_goal = req.body.learning_goal;
         let communication_style = req.body.communication_style;
         let commitment_level = req.body.commitment_level;
+        let preferred_partner_gender = req.body.preferred_partner_gender;
         let bio = req.body.bio;
         let id = req.body.id;
         if (bio != null && String(bio).length > 2000) {
@@ -113,11 +115,12 @@ let handleProfileCreation = async (req, res) => {
             { learning_goal, communication_style, commitment_level },
             { requireAll: true }
         );
-        if (!pv.ok) {
+        const validationErrors = [...pv.errors, ...validatePreferredPartnerGender(preferred_partner_gender).errors];
+        if (validationErrors.length > 0) {
             return res.status(400).json({
                 errorCode: 2,
-                message: pv.errors.join(' '),
-                validationErrors: pv.errors,
+                message: validationErrors.join(' '),
+                validationErrors,
             });
         }
         let save = true;
@@ -137,7 +140,8 @@ let handleProfileCreation = async (req, res) => {
             communication_style,
             commitment_level,
             bio,
-            save
+            save,
+            preferred_partner_gender
         );
         return res.status(200).json({
             errorCode: userData.errCode,
@@ -168,6 +172,7 @@ let handleProfileUpdate = async (req, res) => {
         let learning_goal = req.body.learning_goal;
         let communication_style = req.body.communication_style;
         let commitment_level = req.body.commitment_level;
+        let preferred_partner_gender = req.body.preferred_partner_gender;
         let bio = req.body.bio;
         let first_name = req.body.first_name;
         let last_name = req.body.last_name;
@@ -180,11 +185,12 @@ let handleProfileUpdate = async (req, res) => {
             });
         }
         const pv = validateProfileCustomizationFields({ learning_goal, communication_style, commitment_level });
-        if (!pv.ok) {
+        const validationErrors = [...pv.errors, ...validatePreferredPartnerGender(preferred_partner_gender).errors];
+        if (validationErrors.length > 0) {
             return res.status(400).json({
                 errorCode: 2,
-                message: pv.errors.join(' '),
-                validationErrors: pv.errors,
+                message: validationErrors.join(' '),
+                validationErrors,
             });
         }
         let userData = await userService.handleProfileUpdate(
@@ -204,7 +210,8 @@ let handleProfileUpdate = async (req, res) => {
             commitment_level,
             bio,
             first_name,
-            last_name
+            last_name,
+            preferred_partner_gender
         );
         return res.status(200).json({
             errorCode: userData.errCode,
@@ -265,7 +272,7 @@ let handleGetProfile = async (req, res) => {
     const userId = req.params.userId
     if (userId) {
         let userData = await userService.getProfileById(userId)
-        return res.send(userData)
+        return res.send(forViewer(userData, req.user?.id))
 
     }else {
         return res.send("User not found !");

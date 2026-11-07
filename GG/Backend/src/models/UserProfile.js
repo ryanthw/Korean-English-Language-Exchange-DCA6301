@@ -59,6 +59,11 @@ export default (sequelize, DataTypes) => {
       allowNull: true,
       defaultValue: 3,
     },
+    // NULL = no preference. Private: never returned for another user (Service/profilePrivacy.js).
+    preferred_partner_gender: {
+      type: DataTypes.STRING(32),
+      allowNull: true,
+    },
     visibility: DataTypes.STRING
   }, {
     sequelize,

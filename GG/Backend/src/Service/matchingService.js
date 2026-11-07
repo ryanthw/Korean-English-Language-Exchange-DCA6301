@@ -1,4 +1,5 @@
 import db from '../models/index.js';
+import { withoutPrivateFields } from './profilePrivacy.js';
 
 let checkFriends = async (user_native, user_target, user_id) => {
     console.log("seventh check")
@@ -55,7 +56,7 @@ let checkFriends = async (user_native, user_target, user_id) => {
     for (let j = 4; j>= 0; j--) {
         let index = scores.indexOf(bestscores[j]);
         let fullName = accounts[index].firstName + " " + accounts[index].lastName;
-        matches.push([fullName, profiles[index].dataValues]);
+        matches.push([fullName, withoutPrivateFields(profiles[index].dataValues)]);
     }
     //return (user)
     //console.log(matches)

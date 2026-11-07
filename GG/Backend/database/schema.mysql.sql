@@ -57,6 +57,7 @@ CREATE TABLE `UserProfile` (
   `bio` TEXT DEFAULT NULL,
   `communication_style` VARCHAR(255) DEFAULT NULL,
   `commitment_level` INT DEFAULT 3,
+  `preferred_partner_gender` VARCHAR(32) DEFAULT NULL,
   `visibility` VARCHAR(255) DEFAULT NULL,
   `friends_list` JSON DEFAULT NULL,
   `createdAt` DATETIME NOT NULL,

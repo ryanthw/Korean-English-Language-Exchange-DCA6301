@@ -23,7 +23,7 @@ It does **not** consider availability overlap, and it doesn't explain scores.
 
 ## Team decisions (2026-10-11)
 
-- **Gender preference: a score factor only.** Nobody is hidden. ⚠️ v5 has **no** preference field (the v5 release notes claim one, but only the user's own `gender` is stored). Add a nullable `UserProfile.preferred_partner_gender` (`No preference` default, plus the existing gender options) via migration, and add a dropdown to `CreateProfile`/`EditProfile`. The bonus applies only when the viewer has a preference and the candidate matches it.
+- **Gender preference: a score factor only.** Nobody is hidden. v5 had **no** preference field (the v5 release notes claim one, but only the user's own `gender` was stored). **Stored since task 027 (D6KELE-26):** nullable `UserProfile.preferred_partner_gender` (migration 32; `NULL` = no preference, otherwise one of `genderOptions` in `profile-matching.json`). It's private to its owner. The dropdown in `CreateProfile`/`EditProfile` is D6KELE-28. The bonus applies only when the viewer has a preference and the candidate matches it.
 - **MBTI and zodiac:** keep as minor factors.
 - **Availability overlap:** compute weekly overlap in UTC from both users' `UserAvailability`. **< 1 h/week = 0 points.** Points scale linearly from 1 h up to a cap at **5 h/week**. If either user has no availability set, the factor is skipped (no penalty) and the score is normalized over the remaining factors.
 
