@@ -117,8 +117,21 @@ Final checks: `cd GG/Backend && npm run verify && npm run lint` (no new warnings
 
 ## Changes during implementation
 
-(Filled in during implementation.)
+1. **Performance: zone conversions are cached per request.** The first version of step 5 made Discover ~10× slower on 201 candidates (median 15.5 ms → 145 ms). `Intl`-based zone conversion ran several times per availability slot, and the viewer's slots were recomputed for every pair. Now `weeklyIntervals` takes a per-request cache (zone + date + time → instant, and weekday → local date), and `findMatches` computes each user's weekly intervals once (`week`, which `scorePair` uses when present). Result: the same median as v5 (see Results).
+2. **`findMatches` uses the mysql2 `pool`, not Sequelize**, because the two read DATETIMEs differently (the pool in the server's local zone, Sequelize as UTC): switching would have shifted Discover's `createdAt`/`updatedAt` by the server's offset. Because rule 5 now reaches the pool, `recommendationService.db.test.js` closes it in `after` (its process otherwise never exited).
+3. **Cooldown compared with `NOW()`**, not a bound `at`: `blockedUntil` is written with the DB clock (`DATE_ADD(NOW(), …)`), so comparing with the DB clock avoids time-zone skew. `at` is only used for the availability week.
+4. **`'24:00'` end times** (valid in MySQL `TIME`) are read as the next midnight. The Schedule grid only produces whole hours 09:00–21:00, so this is defensive.
+5. **The fallback reason needs a native language.** A candidate with no `native_language` and no other reason gets `reasons: []`. D6KELE-66's AC3 already makes the card handle a missing/empty `reasons`.
+6. **The MCP tool description** (`mcp/server.js`) now says criteria put partners "first" instead of "filter".
+7. Found while testing (not changed): the dump's `FriendsModel` has no `createdAt`/`updatedAt` columns, although `schema.mysql.sql` lists them. The Schedule page shows a partner's availability without converting between the two users' time zones.
 
 ## Results
 
-(Commands run and their output, filled in at the end.)
+Run 2026-11-07 on macOS, Node 22, MySQL 8 (Docker).
+
+- **Full suite on a freshly bootstrapped + migrated scratch DB** (`lm_scratch_028`: dump import + `npm run migrate`, 13 migrations incl. 32 from PR #33): **594 tests, 593 pass, 0 fail, 1 skipped** (the existing identity-guard case that needs two unrelated profiles, which the fresh sample data doesn't have).
+- On the local dev DB: one full run failed `questRewards` "a team quest adds its XP to the team once" (500), which passed 3/3 alone and in two more full runs (594/594): the known flaky test, **D6KELE-56**.
+- `npm run check:syntax`: 212/212 files OK. `npm run lint`: no errors or warnings.
+- **New/changed tests:** `matchingService.test.js` (weights 5, overlap 9, scoring 12 incl. a 500-pair equivalence check against the v5 SQL formula, criteria re-rank 1), `matchingService.db.test.js` (10: eligibility, batching, filters/paging, a fixed 4 queries, the assistant tool's same scores, rule 5's name and its failure path), `discoverUsers.http.test.js` (5), `recommendationService.test.js` (+1), `preferredPartnerGender.http.test.js` (+1 assertion: no `weights` in the options response).
+- **Discover timing (AC7)**, 201 synthetic candidates with interests and 9 availability slots each, 30 requests after 5 warm-ups: v5 median 15.5 ms (p90 16.3); task 028 first version 145 ms; **final 15.2–15.9 ms (p90 16.3–17.9)**.
+- Not applicable: no frontend change (Discover UI is D6KELE-66) and no migration.
