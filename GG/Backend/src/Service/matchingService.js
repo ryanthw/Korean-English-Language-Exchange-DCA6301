@@ -2,6 +2,7 @@
 // Discover, the AI Assistant's partnerMatching tool and the dashboard's find-partner card.
 // The weights come from config/profile-matching.json → weights; the code only has fallbacks.
 import db from '../models/index.js';
+import { pool } from '../config/connectDB.js';
 import { withoutPrivateFields } from './profilePrivacy.js';
 import { getProfileCustomizationOptions } from './profileValidation.js';
 import { normalizeTimeZone, localDateFor, addDays } from './localDate.js';
@@ -261,6 +262,141 @@ export function rankMatches(matches, sort = 'best_match') {
   const list = [...matches];
   if (sort === 'name') return list.sort(byName);
   return list.sort((a, b) => b.score - a.score || byName(a, b));
+}
+
+// ── Candidates (DB) ───────────────────────────────────────────────────────────────────────
+
+/** The viewer fields scorePair needs, plus what the callers check (profile completeness). */
+const VIEWER_SQL = `
+  SELECT id, native_language, target_language, target_language_proficiency, age, gender, profession,
+         mbti, zodiac, default_time_zone, learning_goal, communication_style, commitment_level,
+         preferred_partner_gender, visibility
+    FROM UserProfile
+   WHERE id = ?`;
+
+/**
+ * Who may be suggested to the viewer (matching.md → Target): `Show` profiles (NULL/'' count as
+ * Show, as in v5), not the viewer, no pending or accepted FriendRequest, no legacy FriendsModel
+ * friendship, and not a removed pair still in its re-add cooldown (blockedUntil, written with
+ * the DB clock, so compared with NOW()).
+ */
+const ELIGIBLE_SQL = `
+      ua.id <> ?
+  AND (up.visibility IS NULL OR up.visibility = '' OR up.visibility = 'Show')
+  AND NOT EXISTS (
+    SELECT 1 FROM FriendRequest fr
+     WHERE fr.pairUser1Id = LEAST(ua.id, ?) AND fr.pairUser2Id = GREATEST(ua.id, ?)
+       AND (fr.status IN ('pending', 'accepted') OR (fr.status = 'removed' AND fr.blockedUntil > NOW()))
+  )
+  AND NOT EXISTS (
+    SELECT 1 FROM FriendsModel f
+     WHERE ((f.user1_ID = ua.id AND f.user2_ID = ?) OR (f.user2_ID = ua.id AND f.user1_ID = ?))
+       AND (f.status IS NULL OR f.status = 'accepted')
+  )`;
+
+/** Discover's columns (unchanged from v5, plus nothing private: no preferred_partner_gender). */
+const CANDIDATE_COLUMNS = `
+  ua.id, ua.email, ua.firstName, ua.lastName, ua.createdAt, ua.updatedAt, ua.loggedIn, ua.gameStats, ua.xp, ua.level, ua.profileImage,
+  up.native_language, up.target_language, up.target_language_proficiency, up.age, up.gender, up.profession, up.mbti, up.zodiac, up.visibility,
+  up.default_time_zone, up.rating, up.learning_goal, up.communication_style, up.commitment_level, up.bio,
+  COALESCE(badge_counts.cnt, 0) AS badgeCount,
+  badge_strip.icons AS badgeIcons,
+  (
+    SELECT GROUP_CONCAT(DISTINCT i.interest_name ORDER BY i.interest_name SEPARATOR '||')
+      FROM UserInterest ui
+      INNER JOIN Interest i ON i.id = ui.interest_id
+     WHERE ui.user_id = ua.id
+  ) AS interestNames`;
+
+const CANDIDATE_JOINS = `
+  FROM useraccount ua
+  INNER JOIN UserProfile up ON up.id = ua.id
+  LEFT JOIN (SELECT userId, COUNT(*) AS cnt FROM UserBadge GROUP BY userId) badge_counts ON badge_counts.userId = ua.id
+  LEFT JOIN (
+    SELECT ub.userId, SUBSTRING(GROUP_CONCAT(b.icon ORDER BY ub.earnedAt DESC SEPARATOR ' '), 1, 64) AS icons
+      FROM UserBadge ub
+      INNER JOIN Badge b ON b.id = ub.badgeId
+     GROUP BY ub.userId
+  ) badge_strip ON badge_strip.userId = ua.id`;
+
+/** Discover's optional filters as SQL (already validated by the caller). */
+function filterSql({ learningGoal, communicationStyle, commitmentLevel, commitmentFlex = 0, search } = {}) {
+  let sql = '';
+  const params = [];
+  if (learningGoal) {
+    sql += ' AND up.learning_goal = ?';
+    params.push(learningGoal);
+  }
+  if (communicationStyle) {
+    sql += ' AND up.communication_style = ?';
+    params.push(communicationStyle);
+  }
+  if (Number.isInteger(commitmentLevel)) {
+    if (!commitmentFlex) {
+      sql += ' AND up.commitment_level = ?';
+      params.push(commitmentLevel);
+    } else {
+      sql += ' AND up.commitment_level IS NOT NULL AND ABS(up.commitment_level - ?) <= ?';
+      params.push(commitmentLevel, commitmentFlex);
+    }
+  }
+  const term = typeof search === 'string' ? search.trim().slice(0, 120) : '';
+  if (term) {
+    const pattern = `%${term.replace(/\\/g, '\\\\').replace(/%/g, '\\%').replace(/_/g, '\\_')}%`;
+    sql += ` AND (ua.firstName LIKE ? OR ua.lastName LIKE ? OR ua.email LIKE ?
+                  OR CONCAT(COALESCE(ua.firstName, ''), ' ', COALESCE(ua.lastName, '')) LIKE ?)`;
+    params.push(pattern, pattern, pattern, pattern);
+  }
+  return { sql, params };
+}
+
+/** Rows of `table` for these user ids, grouped by user_id (one query). */
+async function rowsByUser(sql, userIds) {
+  const grouped = new Map(userIds.map((id) => [Number(id), []]));
+  if (userIds.length === 0) return grouped;
+  const [rows] = await pool.query(sql, [userIds]);
+  for (const row of rows) grouped.get(Number(row.user_id))?.push(row);
+  return grouped;
+}
+
+/**
+ * Ranked partner suggestions for `viewerId` (task 028). A fixed number of queries whatever the
+ * candidate count: the viewer, the candidates, everyone's interests, everyone's availability.
+ * Returns { viewer, matches }: viewer = the viewer's profile row (null without a profile, and
+ * then no matches); matches = candidate rows (Discover's columns) + { score, reasons }.
+ */
+export async function findMatches(
+  viewerId,
+  { filters = {}, sort = 'best_match', limit, offset = 0, at = new Date(), weights = MATCHING_WEIGHTS } = {}
+) {
+  const id = Number(viewerId);
+  const [viewerRows] = await pool.execute(VIEWER_SQL, [id]);
+  const viewer = viewerRows[0] ?? null;
+  if (!viewer) return { viewer: null, matches: [] };
+
+  const filter = filterSql(filters);
+  const [candidates] = await pool.execute(
+    `SELECT ${CANDIDATE_COLUMNS} ${CANDIDATE_JOINS} WHERE ${ELIGIBLE_SQL} ${filter.sql}`,
+    [id, id, id, id, id, ...filter.params]
+  );
+
+  const userIds = [id, ...candidates.map((c) => Number(c.id))];
+  const [interests, availability] = await Promise.all([
+    rowsByUser('SELECT user_id, interest_id FROM UserInterest WHERE user_id IN (?)', userIds),
+    rowsByUser('SELECT user_id, day_of_week, start_time, end_time FROM UserAvailability WHERE user_id IN (?)', userIds),
+  ]);
+  const withExtras = (row) => ({
+    ...row,
+    interestIds: (interests.get(Number(row.id)) ?? []).map((r) => Number(r.interest_id)),
+    availability: availability.get(Number(row.id)) ?? [],
+  });
+
+  const scoringViewer = withExtras(viewer);
+  const scored = candidates.map((row) => ({ ...row, ...scorePair(scoringViewer, withExtras(row), weights, { at }) }));
+  const ranked = rankMatches(scored, sort);
+  const start = Math.max(0, Number(offset) || 0);
+  const matches = limit === undefined ? ranked.slice(start) : ranked.slice(start, start + Math.max(0, Number(limit) || 0));
+  return { viewer, matches };
 }
 
 /** @deprecated Legacy GET /api/findMatch only (no caller). D6KELE-73 removes or replaces it. */
