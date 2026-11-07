@@ -85,3 +85,73 @@ test('the profile options sent to the browser don\'t include the weights', () =>
   assert.ok(Array.isArray(options.learningGoals));
   assert.ok('weights' in getProfileCustomizationOptions(), 'the cached config itself is unchanged');
 });
+
+// Weekly availability overlap (task 028).
+
+const { weeklyOverlapHours, weeklyIntervals } = await import('../src/Service/matchingService.js');
+
+const slot = (day_of_week, start_time, end_time) => ({ day_of_week, start_time, end_time });
+const AT = new Date('2026-11-09T12:00:00Z'); // a Monday, after the US and EU DST changes
+
+test('overlap: same zone, partial, full and none', () => {
+  const a = [slot('Monday', '09:00:00', '12:00:00')];
+  assert.equal(weeklyOverlapHours(a, 'UTC', [slot('Monday', '11:30:00', '13:00:00')], 'UTC', AT), 0.5);
+  assert.equal(weeklyOverlapHours(a, 'UTC', [slot('Monday', '09:00:00', '12:00:00')], 'UTC', AT), 3);
+  assert.equal(weeklyOverlapHours(a, 'UTC', [slot('Tuesday', '09:00:00', '12:00:00')], 'UTC', AT), 0);
+});
+
+test('overlap sums several days (8 h)', () => {
+  const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday'];
+  const a = days.map((d) => slot(d, '18:00', '20:00'));
+  assert.equal(weeklyOverlapHours(a, 'UTC', a, 'UTC', AT), 8);
+});
+
+test('no availability (or only invalid slots) → 0', () => {
+  const a = [slot('Monday', '09:00', '12:00')];
+  assert.equal(weeklyOverlapHours([], 'UTC', a, 'UTC', AT), 0);
+  assert.equal(weeklyOverlapHours(undefined, 'UTC', a, 'UTC', AT), 0);
+  const invalid = [slot('Funday', '09:00', '12:00'), slot('Monday', '9am', '12:00'), slot('Monday', '10:00', '10:00')];
+  assert.deepEqual(weeklyIntervals(invalid, 'UTC', AT), []);
+});
+
+test('one user\'s overlapping slots are counted once', () => {
+  const a = [slot('Monday', '09:00', '11:00'), slot('Monday', '10:00', '12:00'), slot('Monday', '11:00', '12:00')];
+  assert.equal(weeklyOverlapHours(a, 'UTC', [slot('Monday', '00:00', '23:00')], 'UTC', AT), 3);
+});
+
+test('different zones: a Seoul morning crosses midnight in UTC and meets a New York evening', () => {
+  // Seoul Mon 07:00–10:00 (UTC+9) = Sun 22:00 – Mon 01:00 UTC. New York Sun 17:00–21:00 (UTC−5) = Sun 22:00 – Mon 02:00 UTC.
+  const seoul = [slot('Monday', '07:00', '10:00')];
+  const newYork = [slot('Sunday', '17:00', '21:00')];
+  assert.equal(weeklyOverlapHours(seoul, 'Asia/Seoul', newYork, 'America/New_York', AT), 3);
+  // The same wall-clock times read in the wrong zones don't meet.
+  assert.equal(weeklyOverlapHours(seoul, 'UTC', newYork, 'UTC', AT), 0);
+});
+
+test('a slot that runs past midnight (end before start) and one ending at 24:00', () => {
+  const late = [slot('Sunday', '23:00', '01:00')];
+  assert.equal(weeklyOverlapHours(late, 'UTC', [slot('Monday', '00:00', '02:00')], 'UTC', AT), 1);
+  const toMidnight = [slot('Sunday', '22:00', '24:00:00')];
+  assert.equal(weeklyOverlapHours(toMidnight, 'UTC', [slot('Sunday', '23:00', '23:59:59')], 'UTC', AT), 59 / 60 + 59 / 3600);
+});
+
+test('a slot crossing the weekly clock\'s wrap point still overlaps', () => {
+  // The weekly clock starts at Thursday 00:00 UTC (epoch 0), so Wed 23:00 – Thu 01:00 wraps.
+  const wrap = [slot('Wednesday', '23:00', '01:00')];
+  assert.equal(weeklyOverlapHours(wrap, 'UTC', [slot('Thursday', '00:00', '03:00')], 'UTC', AT), 1);
+  assert.equal(weeklyOverlapHours(wrap, 'UTC', [slot('Wednesday', '22:00', '23:30')], 'UTC', AT), 0.5);
+  assert.equal(weeklyOverlapHours(wrap, 'UTC', wrap, 'UTC', AT), 2);
+});
+
+test('DST is read from the week of `at`', () => {
+  // New York 09:00 is 14:00 UTC in winter (EST) and 13:00 UTC in summer (EDT).
+  const ny = [slot('Monday', '09:00', '10:00')];
+  const utc13 = [slot('Monday', '13:00', '14:00')];
+  assert.equal(weeklyOverlapHours(ny, 'America/New_York', utc13, 'UTC', AT), 0);
+  assert.equal(weeklyOverlapHours(ny, 'America/New_York', utc13, 'UTC', new Date('2026-07-06T12:00:00Z')), 1);
+});
+
+test('an unknown time zone falls back to UTC', () => {
+  const a = [slot('Monday', '09:00', '10:00')];
+  assert.equal(weeklyOverlapHours(a, 'Not/AZone', a, 'UTC', AT), 1);
+});

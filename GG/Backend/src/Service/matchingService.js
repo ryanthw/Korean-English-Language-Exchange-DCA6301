@@ -4,6 +4,8 @@
 import db from '../models/index.js';
 import { withoutPrivateFields } from './profilePrivacy.js';
 import { getProfileCustomizationOptions } from './profileValidation.js';
+import { normalizeTimeZone, localDateFor, addDays } from './localDate.js';
+import { localToInstant, parseDay, parseTime } from './meetingSchedule.js';
 
 /** Fallbacks for config/profile-matching.json → weights (the matching.md starting values). */
 export const DEFAULT_WEIGHTS = Object.freeze({
@@ -53,6 +55,81 @@ export function readMatchingWeights(block, { warn = console.warn } = {}) {
 
 /** The live weights, read once at startup. */
 export const MATCHING_WEIGHTS = readMatchingWeights(getProfileCustomizationOptions().weights);
+
+// ── Weekly availability overlap ──────────────────────────────────────────────────────────
+// A UserAvailability slot is a day name plus wall-clock times in the owner's
+// UserProfile.default_time_zone (as meetingSchedule.js and the Schedule page read it). Each
+// slot becomes an interval on a UTC weekly clock (ms modulo one week), using the offsets of
+// the week around `at`, so the overlap follows DST.
+
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_SECONDS = 24 * 60 * 60;
+const WEEK_MS = 7 * 24 * HOUR_MS;
+
+/** Seconds after midnight; '24:00' (a valid MySQL TIME) is midnight at the end of the day. */
+function parseSlotTime(value) {
+  if (typeof value === 'string' && /^24:00(:00)?$/.test(value.trim())) return DAY_SECONDS;
+  return parseTime(value);
+}
+
+/** The slots as [start, end) ms on the UTC weekly clock, merged so overlaps count once. */
+export function weeklyIntervals(slots, timeZone, at = new Date()) {
+  const zone = normalizeTimeZone(timeZone);
+  const today = localDateFor(at, zone);
+  const raw = [];
+  for (const slot of Array.isArray(slots) ? slots : []) {
+    const day = parseDay(slot?.day_of_week);
+    const start = parseSlotTime(slot?.start_time);
+    const end = parseSlotTime(slot?.end_time);
+    if (day === null || start === null || end === null || start === end || start >= DAY_SECONDS) continue;
+    // The slot's weekday within today − 3 … today + 3 (any seven consecutive days work).
+    let date = null;
+    for (let offset = -3; offset <= 3; offset += 1) {
+      const candidate = addDays(today, offset);
+      if (new Date(`${candidate}T00:00:00Z`).getUTCDay() === day) date = candidate;
+    }
+    // end ≤ start runs past midnight; '24:00' ends at the next midnight.
+    const startMs = localToInstant(date, start, zone).getTime();
+    const endDate = end > start && end < DAY_SECONDS ? date : addDays(date, 1);
+    const endMs = localToInstant(endDate, end % DAY_SECONDS, zone).getTime();
+    const length = endMs - startMs;
+    if (length <= 0) continue;
+    const from = ((startMs % WEEK_MS) + WEEK_MS) % WEEK_MS;
+    if (from + length <= WEEK_MS) {
+      raw.push([from, from + length]);
+    } else {
+      raw.push([from, WEEK_MS], [0, from + length - WEEK_MS]);
+    }
+  }
+  raw.sort((a, b) => a[0] - b[0]);
+  const merged = [];
+  for (const [s, e] of raw) {
+    const last = merged[merged.length - 1];
+    if (last && s <= last[1]) last[1] = Math.max(last[1], e);
+    else merged.push([s, e]);
+  }
+  return merged;
+}
+
+/** Hours per week that two sets of merged weekly intervals have in common. */
+export function overlapHours(intervalsA, intervalsB) {
+  let i = 0;
+  let j = 0;
+  let total = 0;
+  while (i < intervalsA.length && j < intervalsB.length) {
+    const [aStart, aEnd] = intervalsA[i];
+    const [bStart, bEnd] = intervalsB[j];
+    total += Math.max(0, Math.min(aEnd, bEnd) - Math.max(aStart, bStart));
+    if (aEnd < bEnd) i += 1;
+    else j += 1;
+  }
+  return total / HOUR_MS;
+}
+
+/** Weekly overlap in hours of two users' availability, each read in its own time zone. */
+export function weeklyOverlapHours(slotsA, zoneA, slotsB, zoneB, at = new Date()) {
+  return overlapHours(weeklyIntervals(slotsA, zoneA, at), weeklyIntervals(slotsB, zoneB, at));
+}
 
 /** @deprecated Legacy GET /api/findMatch only (no caller). D6KELE-73 removes or replaces it. */
 let checkFriends = async (user_native, user_target, user_id) => {
