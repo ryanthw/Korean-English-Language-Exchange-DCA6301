@@ -12,6 +12,7 @@ describe('matchingService.findMatches', { skip: !hasDb && 'DB_HOST not set' }, (
   let db;
   let pool;
   let findMatches;
+  let partnerMatching;
   const stamp = `Mx${crypto.randomUUID().slice(0, 8)}`;
   const users = {};
   let interestIds = [];
@@ -59,6 +60,7 @@ describe('matchingService.findMatches', { skip: !hasDb && 'DB_HOST not set' }, (
     ({ default: db } = await import('../src/models/index.js'));
     ({ pool } = await import('../src/config/connectDB.js'));
     ({ findMatches } = await import('../src/Service/matchingService.js'));
+    ({ partnerMatching } = await import('../src/mcp/tools/partnerMatching.js'));
 
     const [rows] = await db.sequelize.query('SELECT id FROM Interest ORDER BY id LIMIT 3');
     interestIds = rows.map((r) => r.id);
@@ -68,7 +70,7 @@ describe('matchingService.findMatches', { skip: !hasDb && 'DB_HOST not set' }, (
       native_language: 'Korean', target_language: 'English', default_time_zone: 'Asia/Seoul',
       learning_goal: 'Travel preparation', preferred_partner_gender: 'Female',
     });
-    await createUser('show', { gender: 'Female', learning_goal: 'Travel preparation', default_time_zone: 'America/New_York' });
+    await createUser('show', { gender: 'Female', learning_goal: 'Travel preparation', default_time_zone: 'America/New_York', zodiac: 'Leo' });
     await createUser('nullvis', { visibility: null });
     await createUser('hidden', { visibility: 'Hide' });
     await createUser('friend');
@@ -177,5 +179,31 @@ describe('matchingService.findMatches', { skip: !hasDb && 'DB_HOST not set' }, (
 
   test('a viewer without a profile gets no matches', async () => {
     assert.deepEqual(await findMatches(999999999), { viewer: null, matches: [] });
+  });
+
+  test('the assistant tool gives the same score and reasons as Discover, from the same candidates (AC1)', async () => {
+    const result = await partnerMatching({ userId: users.viewer.id, criteria: { zodiac: 'leo' } });
+    assert.equal(result.success, true);
+    const { matches: all } = await findMatches(users.viewer.id);
+    const byId = new Map(all.map((m) => [m.id, m]));
+    assert.ok(result.matches.length > 0 && result.matches.length <= 10);
+    assert.equal(result.totalMatches, all.length);
+    for (const m of result.matches) {
+      assert.ok(byId.has(m.userId), `${m.userId} is an eligible candidate`);
+      assert.equal(m.compatibilityScore, byId.get(m.userId).score);
+      assert.deepEqual(m.reasons, byId.get(m.userId).reasons);
+    }
+    // The criterion puts the Leo first without changing scores; hidden profiles and friends never appear.
+    assert.equal(result.matches[0].userId, users.show.id);
+    assert.equal(result.matches[0].sharedInterests.length, 2);
+    const ids = result.matches.map((m) => m.userId);
+    for (const label of ['hidden', 'friend', 'pending', 'cooling', 'legacy', 'viewer']) {
+      assert.equal(ids.includes(users[label].id), false, label);
+    }
+  });
+
+  test('the assistant tool still reports a missing profile', async () => {
+    assert.equal((await partnerMatching({ userId: 999999999 })).error, 'User profile not found');
+    assert.equal((await partnerMatching({})).error, 'userId is required');
   });
 });

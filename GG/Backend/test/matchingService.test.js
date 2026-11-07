@@ -346,3 +346,21 @@ test('rankMatches: best_match by score then name; name by first, last, id', () =
   assert.deepEqual(rankMatches(list, 'name').map((m) => m.id), [1, 4, 3, 2]);
   assert.deepEqual(list.map((m) => m.id), [3, 1, 2, 4], 'input not mutated');
 });
+
+// partnerMatching's criteria re-rank (task 028, plan D6).
+
+const { rankByCriteria } = await import('../src/mcp/tools/partnerMatching.js');
+
+test('rankByCriteria puts criteria matches first, keeps score order within groups, drops nobody', () => {
+  const list = [
+    { id: 1, score: 90, zodiac: 'Aries', mbti: 'INFJ' },
+    { id: 2, score: 80, zodiac: 'Leo', mbti: 'ENTP' },
+    { id: 3, score: 70, zodiac: 'leo', mbti: 'INFJ' },
+    { id: 4, score: 60, zodiac: null, mbti: null },
+  ];
+  assert.deepEqual(rankByCriteria(list, { zodiac: 'Leo' }).map((m) => m.id), [2, 3, 1, 4]);
+  assert.deepEqual(rankByCriteria(list, { zodiac: 'Leo', mbti: 'infj' }).map((m) => m.id), [3, 1, 2, 4]);
+  assert.deepEqual(rankByCriteria(list, {}).map((m) => m.id), [1, 2, 3, 4]);
+  assert.deepEqual(rankByCriteria(list, { zodiac: '  ' }).map((m) => m.id), [1, 2, 3, 4]);
+  assert.deepEqual(rankByCriteria(list, { mbti: 'XXXX' }).map((m) => m.id), [1, 2, 3, 4]);
+});
