@@ -155,3 +155,194 @@ test('an unknown time zone falls back to UTC', () => {
   const a = [slot('Monday', '09:00', '10:00')];
   assert.equal(weeklyOverlapHours(a, 'Not/AZone', a, 'UTC', AT), 1);
 });
+
+// scorePair, reasons and ranking (task 028).
+
+const { scorePair, rankMatches } = await import('../src/Service/matchingService.js');
+
+const W = DEFAULT_WEIGHTS;
+const base = (extra = {}) => ({
+  native_language: 'English',
+  target_language: 'Korean',
+  learning_goal: null,
+  communication_style: null,
+  commitment_level: null,
+  mbti: null,
+  zodiac: null,
+  gender: null,
+  preferred_partner_gender: null,
+  default_time_zone: 'UTC',
+  interestIds: [],
+  availability: [],
+  ...extra,
+});
+const korean = (extra = {}) => base({ native_language: 'Korean', target_language: 'English', ...extra });
+const keys = (r) => r.reasons.map((x) => x.key);
+
+/** The v5 Discover SQL score (APIController before task 028), transcribed for the equivalence test. */
+function v5Score(viewer, cand) {
+  const t = (v) => (v == null ? '' : String(v).trim());
+  const lower = (v) => t(v).toLowerCase();
+  let raw = 0;
+  if (t(cand.native_language) && t(viewer.native_language) && t(cand.target_language) && t(viewer.target_language) &&
+      lower(cand.native_language) === lower(viewer.target_language) && lower(cand.target_language) === lower(viewer.native_language)) raw += 50;
+  else if ((lower(cand.native_language) === lower(viewer.target_language) && t(viewer.target_language)) ||
+           (lower(cand.target_language) === lower(viewer.native_language) && t(viewer.native_language))) raw += 25;
+  if (t(viewer.learning_goal) && cand.learning_goal === viewer.learning_goal) raw += 40;
+  if (t(viewer.communication_style) && cand.communication_style === viewer.communication_style) raw += 40;
+  if (cand.commitment_level != null && viewer.commitment_level != null) raw += Math.max(0, 25 - 5 * Math.abs(cand.commitment_level - viewer.commitment_level));
+  if (t(cand.mbti) && t(viewer.mbti) && t(cand.mbti).toUpperCase() === t(viewer.mbti).toUpperCase()) raw += 15;
+  if (t(cand.zodiac) && t(viewer.zodiac) && lower(cand.zodiac) === lower(viewer.zodiac)) raw += 15;
+  const mine = new Set(viewer.interestIds);
+  raw += Math.min(25, 5 * cand.interestIds.filter((id) => mine.has(id)).length);
+  return Math.min(100, Math.max(0, Math.round((100 * raw) / 210)));
+}
+
+test('without availability or a gender preference, scores equal the v5 Discover SQL (500 generated pairs)', () => {
+  let seed = 7;
+  const rand = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
+  const pick = (list) => list[rand(list.length)];
+  const langs = ['English', 'Korean', 'korean ', '', null];
+  const person = () => base({
+    native_language: pick(langs),
+    target_language: pick(langs),
+    learning_goal: pick(['Travel preparation', 'Academic study', null]),
+    communication_style: pick(['Mixed', 'Text-heavy', null]),
+    commitment_level: pick([1, 2, 3, 4, 5, null]),
+    mbti: pick(['INFJ', 'infj', 'ENTP', null]),
+    zodiac: pick(['Leo', 'leo', 'Aries', null]),
+    interestIds: [1, 2, 3, 4, 5, 6, 7].filter(() => rand(2) === 0),
+  });
+  for (let i = 0; i < 500; i += 1) {
+    const viewer = person();
+    const cand = person();
+    assert.equal(scorePair(viewer, cand, W).score, v5Score(viewer, cand), JSON.stringify({ viewer, cand }));
+  }
+});
+
+test('language: swap, one way, none', () => {
+  assert.deepEqual(scorePair(base(), korean(), W).reasons[0], { key: 'languageSwap' });
+  assert.equal(scorePair(base(), korean(), W).score, Math.round((100 * 50) / 210));
+  const oneWay = scorePair(base(), korean({ target_language: 'Japanese' }), W);
+  assert.deepEqual(oneWay.reasons[0], { key: 'languageOneWay' });
+  assert.equal(oneWay.score, Math.round((100 * 25) / 210));
+  assert.equal(scorePair(base(), base(), W).score, 0);
+});
+
+test('each other factor earns its weight and its reason', () => {
+  const both = (extra) => scorePair(base(extra), base(extra), W);
+  assert.deepEqual(keys(both({ learning_goal: 'Academic study' })), ['learningGoal']);
+  assert.deepEqual(keys(both({ communication_style: 'Mixed' })), ['communicationStyle']);
+  assert.deepEqual(keys(both({ mbti: 'INFJ' })), ['sameMbti']);
+  assert.deepEqual(keys(both({ zodiac: 'Leo' })), ['sameZodiac']);
+  assert.equal(both({ mbti: 'INFJ' }).score, Math.round((100 * 15) / 210));
+  const interests = scorePair(base({ interestIds: [1, 2, 3, 9] }), base({ interestIds: [3, 2, 1, 8] }), W);
+  assert.deepEqual(interests.reasons, [{ key: 'sharedInterests', params: { count: 3 } }]);
+  assert.equal(interests.score, Math.round((100 * 15) / 210));
+  const capped = scorePair(base({ interestIds: [1, 2, 3, 4, 5, 6, 7] }), base({ interestIds: [1, 2, 3, 4, 5, 6, 7] }), W);
+  assert.equal(capped.score, Math.round((100 * 25) / 210), 'interests cap at 25');
+});
+
+test('commitment: closeness points; the reason only within one step', () => {
+  const pair = (a, b) => scorePair(base({ commitment_level: a }), base({ commitment_level: b }), W);
+  assert.equal(pair(3, 3).score, Math.round((100 * 25) / 210));
+  assert.deepEqual(keys(pair(3, 4)), ['similarCommitment']);
+  assert.equal(pair(3, 4).score, Math.round((100 * 20) / 210));
+  assert.deepEqual(keys(pair(1, 4)), ['speaks'], 'points but no reason → the fallback');
+  assert.equal(pair(1, 4).score, Math.round((100 * 10) / 210));
+  assert.equal(pair('2', '2').score, pair(2, 2).score, 'string levels from MySQL work');
+  assert.equal(pair(null, 3).score, 0);
+});
+
+test('availability: 0.5 h → 0 points, 3 h → partial, 8 h → capped (out of 235)', () => {
+  const hoursOn = (n) => Array.from({ length: n * 2 }, (_, i) => slot('Monday', `${String(8 + Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`, `${String(8 + Math.floor((i + 1) / 2)).padStart(2, '0')}:${(i + 1) % 2 ? '30' : '00'}`));
+  const viewer = base({ availability: [slot('Monday', '08:00', '20:00')] });
+  const half = scorePair(viewer, base({ availability: [slot('Monday', '09:00', '09:30')] }), W);
+  assert.equal(half.score, 0);
+  assert.deepEqual(keys(half), ['speaks'], 'no availability reason under 1 h');
+  const three = scorePair(viewer, base({ availability: hoursOn(3) }), W);
+  assert.equal(three.score, Math.round((100 * 15) / 235));
+  assert.deepEqual(three.reasons, [{ key: 'availabilityOverlap', params: { hours: 3 } }]);
+  const eight = scorePair(viewer, base({ availability: hoursOn(8) }), W);
+  assert.equal(eight.score, Math.round((100 * 25) / 235));
+  assert.deepEqual(eight.reasons, [{ key: 'availabilityOverlap', params: { hours: 8 } }]);
+  const one = scorePair(viewer, base({ availability: [slot('Monday', '09:00', '10:00')] }), W);
+  assert.equal(one.score, Math.round((100 * 5) / 235), '1 h earns max × 1/5');
+});
+
+test('availability is skipped (not a penalty) when either user has none', () => {
+  const viewer = korean({ learning_goal: 'Travel preparation' });
+  const cand = base({ learning_goal: 'Travel preparation' });
+  const without = scorePair(viewer, cand, W).score;
+  assert.equal(without, Math.round((100 * 90) / 210));
+  assert.equal(scorePair({ ...viewer, availability: [slot('Monday', '09:00', '12:00')] }, cand, W).score, without);
+  assert.equal(scorePair(viewer, { ...cand, availability: [slot('Monday', '09:00', '12:00')] }, W).score, without);
+  // Both have availability but no overlap: the factor applies and earns 0.
+  const apart = scorePair(
+    { ...viewer, availability: [slot('Monday', '09:00', '12:00')] },
+    { ...cand, availability: [slot('Friday', '09:00', '12:00')] },
+    W
+  ).score;
+  assert.equal(apart, Math.round((100 * 90) / 235));
+});
+
+test('gender preference raises a matching candidate and never removes anyone', () => {
+  const viewer = korean({ preferred_partner_gender: 'Female' });
+  const female = scorePair(viewer, base({ gender: 'Female' }), W);
+  const male = scorePair(viewer, base({ gender: 'Male' }), W);
+  const unset = scorePair(viewer, base({ gender: null }), W);
+  assert.equal(female.score, Math.round((100 * 60) / 220));
+  assert.equal(male.score, Math.round((100 * 50) / 220));
+  assert.ok(female.score > male.score);
+  assert.ok(keys(female).includes('genderPreference'));
+  assert.equal(keys(male).includes('genderPreference'), false);
+  assert.equal(unset.score, male.score);
+  // Without a preference the factor is skipped entirely.
+  assert.equal(scorePair(korean(), base({ gender: 'Female' }), W).score, Math.round((100 * 50) / 210));
+  // Ranking keeps everyone.
+  const ranked = rankMatches([{ id: 1, firstName: 'A', ...male }, { id: 2, firstName: 'B', ...female }]);
+  assert.deepEqual(ranked.map((m) => m.id), [2, 1]);
+});
+
+test('reasons are ordered strongest first', () => {
+  const viewer = korean({ learning_goal: 'Travel preparation', interestIds: [1, 2], zodiac: 'Leo' });
+  const cand = base({ learning_goal: 'Travel preparation', interestIds: [1, 2], zodiac: 'leo' });
+  assert.deepEqual(keys(scorePair(viewer, cand, W)), ['languageSwap', 'learningGoal', 'sameZodiac', 'sharedInterests']);
+});
+
+test('the fallback reason names the candidate\'s native language', () => {
+  const r = scorePair(base(), base({ native_language: ' English ' }), W);
+  assert.equal(r.score, 0);
+  assert.deepEqual(r.reasons, [{ key: 'speaks', params: { language: 'English' } }]);
+  assert.deepEqual(scorePair(base(), base({ native_language: null }), W).reasons, []);
+});
+
+test('a zero weight turns a factor off (no points, no reason, not in the maximum)', () => {
+  const noMbti = { ...W, mbti: 0 };
+  const r = scorePair(korean({ mbti: 'INFJ' }), base({ mbti: 'INFJ' }), noMbti);
+  assert.equal(r.score, Math.round((100 * 50) / 195));
+  assert.equal(keys(r).includes('sameMbti'), false);
+});
+
+test('changing a weight in the config changes the ranking without code edits (AC2)', () => {
+  const viewer = korean({ learning_goal: 'Travel preparation', interestIds: [1, 2, 3, 4, 5] });
+  const sameGoal = { id: 1, firstName: 'Goal', ...base({ native_language: 'Japanese', learning_goal: 'Travel preparation' }) };
+  const sharedInterests = { id: 2, firstName: 'Interests', ...base({ native_language: 'Japanese', interestIds: [1, 2, 3, 4, 5] }) };
+  const rank = (weights) =>
+    rankMatches([sameGoal, sharedInterests].map((c) => ({ ...c, ...scorePair(viewer, c, weights) }))).map((m) => m.id);
+  const configured = (block) => readMatchingWeights(block, { warn: () => {} });
+  assert.deepEqual(rank(configured({ ...W })), [1, 2], 'default: goal 40 beats interests 25');
+  assert.deepEqual(rank(configured({ ...W, learningGoal: 10 })), [2, 1], 'goal weight lowered in config');
+});
+
+test('rankMatches: best_match by score then name; name by first, last, id', () => {
+  const list = [
+    { id: 3, firstName: 'Bo', lastName: 'Kim', score: 50 },
+    { id: 1, firstName: 'Ana', lastName: 'Lee', score: 50 },
+    { id: 2, firstName: 'Cy', lastName: 'Park', score: 90 },
+    { id: 4, firstName: 'Ana', lastName: 'Lee', score: 10 },
+  ];
+  assert.deepEqual(rankMatches(list).map((m) => m.id), [2, 1, 3, 4]);
+  assert.deepEqual(rankMatches(list, 'name').map((m) => m.id), [1, 4, 3, 2]);
+  assert.deepEqual(list.map((m) => m.id), [3, 1, 2, 4], 'input not mutated');
+});

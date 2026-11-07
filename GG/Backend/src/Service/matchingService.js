@@ -131,6 +131,138 @@ export function weeklyOverlapHours(slotsA, zoneA, slotsB, zoneB, at = new Date()
   return overlapHours(weeklyIntervals(slotsA, zoneA, at), weeklyIntervals(slotsB, zoneB, at));
 }
 
+// ── Scoring ───────────────────────────────────────────────────────────────────────────────
+
+const text = (value) => (value === null || value === undefined ? '' : String(value).trim());
+
+/** Both set and equal after trimming; `caseInsensitive` as the v5 Discover SQL compared them. */
+function same(a, b, caseInsensitive = false) {
+  const x = text(a);
+  const y = text(b);
+  if (!x || !y) return false;
+  return caseInsensitive ? x.toLowerCase() === y.toLowerCase() : x === y;
+}
+
+const toNumber = (value) => (value === null || value === undefined || value === '' ? null : Number(value));
+
+/**
+ * Score `candidate` for `viewer` (task 028, matching.md). Both are plain objects:
+ * { native_language, target_language, learning_goal, communication_style, commitment_level,
+ *   mbti, zodiac, gender, preferred_partner_gender (viewer), default_time_zone,
+ *   interestIds: Set|Array, availability: [{ day_of_week, start_time, end_time }] }.
+ *
+ * Every factor is always applied except availability (only when both users have some) and
+ * gender preference (only when the viewer has one). score = earned / max of the applied
+ * factors × 100, rounded. reasons = [{ key, params? }], strongest first, never empty when the
+ * candidate has a native language (the `speaks` fallback).
+ */
+export function scorePair(viewer, candidate, weights = MATCHING_WEIGHTS, { at = new Date() } = {}) {
+  const factors = [];
+  const add = (key, earned, max, reason = null) => factors.push({ key, earned, max, reason });
+
+  // Language pair: a full swap, or one side of it.
+  const theyTeachMe = same(candidate.native_language, viewer.target_language, true);
+  const iTeachThem = same(candidate.target_language, viewer.native_language, true);
+  const languageMax = Math.max(weights.languageSwap, weights.languageOneWay);
+  if (theyTeachMe && iTeachThem) {
+    add('language', weights.languageSwap, languageMax, { key: 'languageSwap' });
+  } else if (theyTeachMe || iTeachThem) {
+    add('language', weights.languageOneWay, languageMax, { key: 'languageOneWay' });
+  } else {
+    add('language', 0, languageMax);
+  }
+
+  const mine = new Set(viewer.interestIds ?? []);
+  const shared = [...new Set(candidate.interestIds ?? [])].filter((id) => mine.has(id)).length;
+  add(
+    'interests',
+    Math.min(weights.interestCap, weights.interestEach * shared),
+    weights.interestCap,
+    shared > 0 ? { key: 'sharedInterests', params: { count: shared } } : null
+  );
+
+  const goal = same(viewer.learning_goal, candidate.learning_goal);
+  add('learningGoal', goal ? weights.learningGoal : 0, weights.learningGoal, goal ? { key: 'learningGoal' } : null);
+
+  const style = same(viewer.communication_style, candidate.communication_style);
+  add(
+    'communicationStyle',
+    style ? weights.communicationStyle : 0,
+    weights.communicationStyle,
+    style ? { key: 'communicationStyle' } : null
+  );
+
+  const mineCommitment = toNumber(viewer.commitment_level);
+  const theirCommitment = toNumber(candidate.commitment_level);
+  if (Number.isFinite(mineCommitment) && Number.isFinite(theirCommitment)) {
+    const gap = Math.abs(mineCommitment - theirCommitment);
+    add(
+      'commitment',
+      Math.max(0, weights.commitmentMax - weights.commitmentStepPenalty * gap),
+      weights.commitmentMax,
+      gap <= 1 ? { key: 'similarCommitment' } : null
+    );
+  } else {
+    add('commitment', 0, weights.commitmentMax);
+  }
+
+  const myWeek = weeklyIntervals(viewer.availability, viewer.default_time_zone, at);
+  const theirWeek = weeklyIntervals(candidate.availability, candidate.default_time_zone, at);
+  if (myWeek.length > 0 && theirWeek.length > 0) {
+    const hours = overlapHours(myWeek, theirWeek);
+    const counts = hours >= weights.availabilityMinHours;
+    add(
+      'availability',
+      counts ? (weights.availabilityMax * Math.min(hours, weights.availabilityCapHours)) / weights.availabilityCapHours : 0,
+      weights.availabilityMax,
+      counts ? { key: 'availabilityOverlap', params: { hours: Math.max(1, Math.round(hours)) } } : null
+    );
+  }
+
+  const mbti = same(viewer.mbti, candidate.mbti, true);
+  add('mbti', mbti ? weights.mbti : 0, weights.mbti, mbti ? { key: 'sameMbti' } : null);
+
+  const zodiac = same(viewer.zodiac, candidate.zodiac, true);
+  add('zodiac', zodiac ? weights.zodiac : 0, weights.zodiac, zodiac ? { key: 'sameZodiac' } : null);
+
+  if (text(viewer.preferred_partner_gender)) {
+    const preferred = same(viewer.preferred_partner_gender, candidate.gender, true);
+    add(
+      'genderPreference',
+      preferred ? weights.genderPreference : 0,
+      weights.genderPreference,
+      preferred ? { key: 'genderPreference' } : null
+    );
+  }
+
+  const earned = factors.reduce((sum, f) => sum + f.earned, 0);
+  const max = factors.reduce((sum, f) => sum + f.max, 0);
+  // The epsilon keeps x.5 from rounding down through float error.
+  const score = max > 0 ? Math.min(100, Math.max(0, Math.round((100 * earned) / max + 1e-9))) : 0;
+
+  // Strongest first; ties keep the factor order above (Array.prototype.sort is stable).
+  const reasons = factors
+    .filter((f) => f.reason && f.earned > 0)
+    .sort((a, b) => b.earned - a.earned)
+    .map((f) => f.reason);
+  const native = text(candidate.native_language);
+  if (reasons.length === 0 && native) reasons.push({ key: 'speaks', params: { language: native } });
+
+  return { score, reasons };
+}
+
+const byName = (a, b) =>
+  text(a.firstName).localeCompare(text(b.firstName)) ||
+  text(a.lastName).localeCompare(text(b.lastName)) ||
+  Number(a.id) - Number(b.id);
+
+/** A sorted copy: `best_match` = score, then name; `name` = first name, last name, id. */
+export function rankMatches(matches, sort = 'best_match') {
+  const list = [...matches];
+  if (sort === 'name') return list.sort(byName);
+  return list.sort((a, b) => b.score - a.score || byName(a, b));
+}
+
 /** @deprecated Legacy GET /api/findMatch only (no caller). D6KELE-73 removes or replaces it. */
 let checkFriends = async (user_native, user_target, user_id) => {
     console.log("seventh check")
