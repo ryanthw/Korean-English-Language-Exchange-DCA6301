@@ -1,6 +1,6 @@
 import db, { sequelize } from '../models/index.js';
 import bcrypt from 'bcryptjs';
-import { normalizeCommitmentLevel } from './profileValidation.js';
+import { normalizeCommitmentLevel, normalizePreferredPartnerGender } from './profileValidation.js';
 
 let user_id = null
 const errorMessage = "Invalid username or password!";
@@ -143,7 +143,7 @@ let checkUserEmail = async (userEmail) => {
     }
 }
 
-let handleProfileCreation = async (id, native_language, target_language, target_language_proficiency, age, gender, profession, mbti, zodiac, default_time_zone, visibility, learning_goal, communication_style, commitment_level, bio, save) => {
+let handleProfileCreation = async (id, native_language, target_language, target_language_proficiency, age, gender, profession, mbti, zodiac, default_time_zone, visibility, learning_goal, communication_style, commitment_level, bio, save, preferred_partner_gender) => {
     let userData = {};
     console.log("id passed to user service is: ", id)
     const lg = learning_goal != null && String(learning_goal).trim() !== '' ? String(learning_goal).trim() : null;
@@ -175,6 +175,11 @@ let handleProfileCreation = async (id, native_language, target_language, target_
         delete profileFields.bio;
     }
     let userProfile = await db.UserProfile.findByPk(id);
+    // Omitted: NULL for a new profile, unchanged if the profile already exists (task 027).
+    profileFields.preferred_partner_gender = normalizePreferredPartnerGender(
+        preferred_partner_gender,
+        userProfile?.preferred_partner_gender ?? null
+    );
     if (save) {
         try {
             if (userProfile) {
@@ -203,7 +208,7 @@ let handleProfileCreation = async (id, native_language, target_language, target_
     return userData;
 }
 
-let handleProfileUpdate = async (id, native_language, target_language, target_language_proficiency, age, gender, profession, mbti, zodiac, default_time_zone, visibility, learning_goal, communication_style, commitment_level, bio, first_name, last_name) => {
+let handleProfileUpdate = async (id, native_language, target_language, target_language_proficiency, age, gender, profession, mbti, zodiac, default_time_zone, visibility, learning_goal, communication_style, commitment_level, bio, first_name, last_name, preferred_partner_gender) => {
     let userData = {};
     console.log("Updating profile for user ID:", id);
     const existing = await db.UserProfile.findOne({ where: { id } });
@@ -247,6 +252,11 @@ let handleProfileUpdate = async (id, native_language, target_language, target_la
         commitment_level:
             nextCommitment ??
             normalizeCommitmentLevel(null, 3),
+        // Omitted keeps the stored value; null, '' or "No preference" clears it (task 027).
+        preferred_partner_gender: normalizePreferredPartnerGender(
+            preferred_partner_gender,
+            existing?.preferred_partner_gender ?? null
+        ),
         bio:
             bio === undefined || bio === null
                 ? existing?.bio
