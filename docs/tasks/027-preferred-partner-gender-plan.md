@@ -71,8 +71,18 @@ Final checks: `cd GG/Backend && npm run verify && npm run lint` (no new warnings
 
 ## Changes during implementation
 
-(Filled in during implementation.)
+1. **Re-running create-profile keeps the stored value when the field is omitted.** The plan said "create: omitted → NULL". `create-profile` also updates an existing profile (v5 upserts), so the same reasoning as D2 applies: omitted is `NULL` for a **new** profile and "unchanged" for an existing one. HTTP test: "re-running create-profile without the field keeps the stored value".
+2. **Legacy `findMatch` is covered by a unit test with stubbed models** (`test/matchingService.test.js`), not an HTTP test. `checkFriends` crashes when fewer than six candidates exist or an `age` is missing (its top-5 slicing and `indexOf(NaN)`), so an HTTP test would depend on whatever rows the DB holds. Pre-existing; D6KELE-73 removes or replaces that endpoint.
+3. **Every local DB needs `npm run migrate`.** The model now has the column, so any whole-row `UserProfile` read fails with `Unknown column 'preferred_partner_gender'` on a DB without migration 32. CI and the D6KELE-68 runbook already migrate before running.
+4. Commit `729b8b8` has two transient `no-unused-vars` warnings in the new test file (helpers used by the next commit). The branch head has none.
 
 ## Results
 
-(Commands run and their output, filled in at the end.)
+Run 2026-11-07 on macOS, Node 22, MySQL 8 (Docker).
+
+- **Migration** on a freshly bootstrapped scratch DB (`lm_scratch_027`: `database-import-all-in-one.sql`, then `npm run migrate` with `DATABASE_URL` pointing at it, so the dev DB was untouched): 24–28 and 32 migrated; the column is `varchar(32) NULL DEFAULT NULL` and existing rows are `NULL`. `db:migrate:undo --name 32add-preferred-partner-gender-to-UserProfile.cjs` reverted it (XP/level untouched), and `npm run migrate` re-applied it.
+- **Full suite against the migrated scratch DB** (as CI runs it: `DB_HOST=127.0.0.1 DB_USER=root DB_PASSWORD= DB_NAME=lm_scratch_027 npm test`): **551 tests, 551 pass, 0 fail.**
+- **New tests:** `profileValidation.test.js` (+6), `profilePrivacy.test.js` (6), `matchingService.test.js` (1), `preferredPartnerGender.http.test.js` (14: 1 without DB, 13 with DB). With the privacy changes stashed, the three leaking HTTP cases and the `findMatch` case fail, so the tests catch the leak.
+- `npm run check:syntax`: 210/210 files parsed OK. `npm run lint`: no errors or warnings.
+- `npm run verify` against the **unmigrated** local dev DB: 8 failures, all `Unknown column 'preferred_partner_gender'` (change 3). Passes once the DB is migrated.
+- Not applicable: no frontend changes (the dropdown is D6KELE-28).

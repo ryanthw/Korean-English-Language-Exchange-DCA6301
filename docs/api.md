@@ -35,6 +35,12 @@ Note for Plesk: only paths under `/api` and `/uploads` reliably reach Node in pr
 - **JSON naming:** camelCase in new endpoints. v5 profile fields stay snake_case (`target_language`, …) because the frontend already depends on them.
 - **Times:** ISO-8601 with offset. The server converts to the user's `default_time_zone` where the DDD says so (dashboard meetings, daily activity).
 
+## Changed v5 endpoints — Profile (task 027)
+
+- `GET /api/v1/profile-customization-options`: `data` also has `genderOptions` (`["Male", "Female", "Other"]`, from `config/profile-matching.json`). The frontend builds the preferred-partner-gender dropdown from it and adds "No preference" itself.
+- `POST /api/v1/create-profile` and `PUT /api/v1/update-profile` (and the legacy `/CreateProfile`, `/UpdateProfile`) accept an optional `preferred_partner_gender`: one of `genderOptions`, or `null` / `""` / `"No preference"` (stored as `NULL`). Omitted means `NULL` for a new profile and "unchanged" otherwise. Anything else → 400 `{ errorCode: 2, message, validationErrors: ["preferred_partner_gender must be one of the allowed values"] }` (the existing v5 shape of these endpoints).
+- The field is **private**: `GET /api/v1/getUserProfile/:userId` and `GET /api/getProfile/:userId` return it only to the owner. `GET /api/v1/user-preferences` and `GET /api/findMatch/...` never return it, and Discover doesn't select it (`src/Service/profilePrivacy.js`).
+
 ## New endpoints — AI Tutor
 
 DDD gives the message contract (example in DDD p.29). The other routes were proposed to deliver features/ai-tutor.md and **approved by the team on 2026-10-11**.

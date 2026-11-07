@@ -39,6 +39,8 @@ Source: DDD "Security and Privacy Considerations" (System Architecture) and "Sec
 
 **Public profile fields** (what other users may see): `id, firstName, profileImage, native_language, target_language, target_language_proficiency, bio, interests, matchScore`. Showing `age, gender, profession, mbti, zodiac` on Discover cards is a v5 product decision; keep it. **Email is never public.** v5 `getDiscoverUsers` currently returns `ua.email`; remove it in task 002.
 
+**Private profile fields** (owner only, never in another user's response): `preferred_partner_gender` (task 027). Endpoints that return whole profile rows strip them through `src/Service/profilePrivacy.js` (a deny-list). ⚠️ Those endpoints (`getUserProfile`, `getProfile`, `user-preferences`, legacy `findMatch`) still return every other column and ignore `visibility = Hide`; moving them to the public allow-list above is **D6KELE-73**.
+
 ## AI and voice privacy
 
 - **Only the LLM Gateway** (`src/Service/llmGateway.js`) holds the Gemini key and calls Gemini.
