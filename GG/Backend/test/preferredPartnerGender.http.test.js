@@ -62,6 +62,7 @@ test('GET /api/v1/profile-customization-options returns the gender options from 
   assert.equal(res.status, 200);
   const body = await res.json();
   assert.deepEqual(body.data.genderOptions, cfg.genderOptions);
+  assert.equal('weights' in body.data, false, 'matching weights stay on the server (task 028)');
 });
 
 const cookieFrom = (res) => {

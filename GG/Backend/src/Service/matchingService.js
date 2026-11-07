@@ -1,6 +1,60 @@
+// Matchmaking Service (task 028, D6KELE-30; docs/features/matching.md). One scoring for
+// Discover, the AI Assistant's partnerMatching tool and the dashboard's find-partner card.
+// The weights come from config/profile-matching.json → weights; the code only has fallbacks.
 import db from '../models/index.js';
 import { withoutPrivateFields } from './profilePrivacy.js';
+import { getProfileCustomizationOptions } from './profileValidation.js';
 
+/** Fallbacks for config/profile-matching.json → weights (the matching.md starting values). */
+export const DEFAULT_WEIGHTS = Object.freeze({
+  languageSwap: 50,
+  languageOneWay: 25,
+  learningGoal: 40,
+  communicationStyle: 40,
+  commitmentMax: 25,
+  commitmentStepPenalty: 5,
+  interestEach: 5,
+  interestCap: 25,
+  mbti: 15,
+  zodiac: 15,
+  availabilityMax: 25,
+  availabilityMinHours: 1,
+  availabilityCapHours: 5,
+  genderPreference: 10,
+});
+
+const MUST_BE_POSITIVE = new Set(['interestCap', 'availabilityCapHours']);
+
+/**
+ * The `weights` block, checked key by key: each must be a finite number ≥ 0 (`interestCap` and
+ * `availabilityCapHours` > 0, and the cap above `availabilityMinHours`). A missing or invalid
+ * key falls back to its default, with one warning per key through `warn`.
+ */
+export function readMatchingWeights(block, { warn = console.warn } = {}) {
+  const source = block !== null && typeof block === 'object' ? block : {};
+  const weights = {};
+  for (const [key, fallback] of Object.entries(DEFAULT_WEIGHTS)) {
+    const raw = source[key];
+    const ok =
+      typeof raw === 'number' && Number.isFinite(raw) && (MUST_BE_POSITIVE.has(key) ? raw > 0 : raw >= 0);
+    if (!ok) warn(`[matching] weights.${key} is missing or invalid (${JSON.stringify(raw)}); using ${fallback}`);
+    weights[key] = ok ? raw : fallback;
+  }
+  if (weights.availabilityCapHours <= weights.availabilityMinHours) {
+    warn(
+      `[matching] weights.availabilityCapHours (${weights.availabilityCapHours}) must be above availabilityMinHours ` +
+        `(${weights.availabilityMinHours}); using ${DEFAULT_WEIGHTS.availabilityMinHours}–${DEFAULT_WEIGHTS.availabilityCapHours}`
+    );
+    weights.availabilityMinHours = DEFAULT_WEIGHTS.availabilityMinHours;
+    weights.availabilityCapHours = DEFAULT_WEIGHTS.availabilityCapHours;
+  }
+  return Object.freeze(weights);
+}
+
+/** The live weights, read once at startup. */
+export const MATCHING_WEIGHTS = readMatchingWeights(getProfileCustomizationOptions().weights);
+
+/** @deprecated Legacy GET /api/findMatch only (no caller). D6KELE-73 removes or replaces it. */
 let checkFriends = async (user_native, user_target, user_id) => {
     console.log("seventh check")
     console.log("user_native: ", user_native)

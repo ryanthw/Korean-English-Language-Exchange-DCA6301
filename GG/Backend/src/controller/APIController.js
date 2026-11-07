@@ -1,7 +1,7 @@
 import dotenv from 'dotenv';
 dotenv.config();
 import {
-  getProfileCustomizationOptions as loadProfileCustomizationConfig,
+  getProfileOptionsForClient,
   validateProfileCustomizationFields,
 } from '../Service/profileValidation.js';
 import { pool } from '../config/connectDB.js'; //TOWNSHEND: this was formally connected to sequelize...
@@ -62,7 +62,7 @@ const isMissingBioColumnDbError = (error) => {
 
 const getProfileCustomizationOptions = (req, res) => {
   try {
-    return res.status(200).json({ message: 'ok', data: loadProfileCustomizationConfig() });
+    return res.status(200).json({ message: 'ok', data: getProfileOptionsForClient() });
   } catch (error) {
     return res.status(500).json({ message: error.message });
   }

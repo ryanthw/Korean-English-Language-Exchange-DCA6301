@@ -24,3 +24,64 @@ test('checkFriends never returns another user\'s preferred_partner_gender', asyn
     assert.equal('preferred_partner_gender' in profile, false);
   }
 });
+
+// Weights config (task 028).
+
+const { DEFAULT_WEIGHTS, MATCHING_WEIGHTS, readMatchingWeights } = await import('../src/Service/matchingService.js');
+const { getProfileCustomizationOptions, getProfileOptionsForClient } = await import('../src/Service/profileValidation.js');
+
+/** readMatchingWeights with the warnings collected instead of printed. */
+const readQuietly = (block) => {
+  const warnings = [];
+  const weights = readMatchingWeights(block, { warn: (m) => warnings.push(m) });
+  return { weights, warnings };
+};
+
+test('the config file has every weight, with valid values (no fallbacks used)', () => {
+  const { weights, warnings } = readQuietly(getProfileCustomizationOptions().weights);
+  assert.deepEqual(warnings, []);
+  assert.deepEqual(Object.keys(weights).sort(), Object.keys(DEFAULT_WEIGHTS).sort());
+  assert.deepEqual({ ...MATCHING_WEIGHTS }, { ...weights });
+});
+
+test('a missing weights block falls back to the defaults, with one warning per key', () => {
+  for (const block of [undefined, null, 'oops', []]) {
+    const { weights, warnings } = readQuietly(block);
+    assert.deepEqual({ ...weights }, { ...DEFAULT_WEIGHTS });
+    assert.equal(warnings.length, Object.keys(DEFAULT_WEIGHTS).length);
+  }
+});
+
+test('invalid values fall back per key; valid overrides are kept', () => {
+  const { weights, warnings } = readQuietly({
+    ...DEFAULT_WEIGHTS,
+    languageSwap: 80,
+    mbti: 0,
+    zodiac: -1,
+    learningGoal: '40',
+    communicationStyle: Number.NaN,
+    interestCap: 0,
+  });
+  assert.equal(weights.languageSwap, 80);
+  assert.equal(weights.mbti, 0, '0 turns a factor off');
+  assert.equal(weights.zodiac, DEFAULT_WEIGHTS.zodiac);
+  assert.equal(weights.learningGoal, DEFAULT_WEIGHTS.learningGoal);
+  assert.equal(weights.communicationStyle, DEFAULT_WEIGHTS.communicationStyle);
+  assert.equal(weights.interestCap, DEFAULT_WEIGHTS.interestCap);
+  assert.equal(warnings.length, 4);
+  assert.ok(warnings.every((w) => w.startsWith('[matching] weights.')));
+});
+
+test('an availability cap at or below the minimum restores both defaults', () => {
+  const { weights, warnings } = readQuietly({ ...DEFAULT_WEIGHTS, availabilityMinHours: 3, availabilityCapHours: 2 });
+  assert.equal(weights.availabilityMinHours, DEFAULT_WEIGHTS.availabilityMinHours);
+  assert.equal(weights.availabilityCapHours, DEFAULT_WEIGHTS.availabilityCapHours);
+  assert.equal(warnings.length, 1);
+});
+
+test('the profile options sent to the browser don\'t include the weights', () => {
+  const options = getProfileOptionsForClient();
+  assert.equal('weights' in options, false);
+  assert.ok(Array.isArray(options.learningGoals));
+  assert.ok('weights' in getProfileCustomizationOptions(), 'the cached config itself is unchanged');
+});
