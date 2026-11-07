@@ -4,6 +4,9 @@ import {
   validateProfileCustomizationFields,
   normalizeCommitmentLevel,
   getProfileCustomizationOptions,
+  validatePreferredPartnerGender,
+  normalizePreferredPartnerGender,
+  NO_PARTNER_GENDER_PREFERENCE,
 } from '../src/Service/profileValidation.js';
 
 const cfg = getProfileCustomizationOptions();
@@ -43,4 +46,41 @@ test('rejects out-of-range and non-integer commitment levels', () => {
 test('normalizeCommitmentLevel falls back to the configured default', () => {
   assert.equal(normalizeCommitmentLevel(undefined), cfg.commitmentLevel.default);
   assert.equal(normalizeCommitmentLevel('', 2), 2);
+});
+
+// preferred_partner_gender (task 027)
+
+test('the config lists the gender options', () => {
+  assert.deepEqual(cfg.genderOptions, ['Male', 'Female', 'Other']);
+});
+
+test('accepts every configured gender option and the no-preference forms', () => {
+  for (const v of cfg.genderOptions) assert.equal(validatePreferredPartnerGender(v).ok, true, v);
+  for (const v of [undefined, null, '', '  ', NO_PARTNER_GENDER_PREFERENCE, ` ${cfg.genderOptions[1]} `]) {
+    assert.equal(validatePreferredPartnerGender(v).ok, true, String(v));
+  }
+});
+
+test('rejects unknown values, wrong case and non-strings', () => {
+  for (const v of ['Robot', 'female', 'no preference', 5, true, ['Female'], { v: 'Female' }]) {
+    const r = validatePreferredPartnerGender(v);
+    assert.equal(r.ok, false, JSON.stringify(v));
+    assert.deepEqual(r.errors, ['preferred_partner_gender must be one of the allowed values']);
+  }
+});
+
+test('normalizePreferredPartnerGender: no preference is stored as NULL', () => {
+  for (const v of [null, '', '  ', NO_PARTNER_GENDER_PREFERENCE]) {
+    assert.equal(normalizePreferredPartnerGender(v, 'Female'), null, String(v));
+  }
+});
+
+test('normalizePreferredPartnerGender: omitted is NULL on create and keeps the value on update', () => {
+  assert.equal(normalizePreferredPartnerGender(undefined), null);
+  assert.equal(normalizePreferredPartnerGender(undefined, null), null);
+  assert.equal(normalizePreferredPartnerGender(undefined, 'Male'), 'Male');
+});
+
+test('normalizePreferredPartnerGender: a valid value is trimmed', () => {
+  assert.equal(normalizePreferredPartnerGender(' Other ', 'Male'), 'Other');
 });
