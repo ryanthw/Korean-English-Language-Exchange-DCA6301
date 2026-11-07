@@ -65,6 +65,7 @@ npm run migrate        # re-apply it
 - Check the exact file name with `npm run migrate:status` first.
 - Never use `db:migrate:undo:all`. It runs every legacy `down`, including the destructive ones.
 - Your local dev DB is also the test DB, so a wrong undo destroys real local data. If it happens, re-import `database-import-all-in-one.sql` and run `npm run migrate`.
+- **Never undo `28seed-ProfileInterests.cjs` in production.** Production already had all ten labels before 28 ran (it inserted nothing), but its `down` deletes any of them that no user has picked, including rows that existed before the migration.
 
 ### Writing tests
 
@@ -114,10 +115,34 @@ Convention set 2026-10-22 (Ryan Walker, with task 003).
 
 ## Build and deploy (Plesk)
 
-1. `cd GG/Frontend && npm run build`. Copy `build/*` into `GG/Backend/src/public/`.
-2. Upload/pull to Plesk. Run `npm install` and `npm run migrate` from the Plesk Node.js panel (`npm run migrate:check` diagnoses env problems).
-3. Set env vars in the Plesk Node.js panel (never upload `.env` with real secrets to git). `SESSION_SECRET` is required in production: the server refuses to start without it, with the `.env.example` placeholder, or with fewer than 32 characters. The first deploy with sessions (task 001a) logs everyone out once.
-4. Restart the app. Check `/api/health` and `/api/db-health`.
+Production is a Node app on Georgia Tech Plesk (`web-plesk62.oit.gatech.edu:8443`, Georgia Tech VPN required), serving `https://languagematchmaker.modlangs.gatech.edu`. The full checklist, with backups, pre-checks, the smoke test and rollback, is the deploy ticket in Jira (Sprint 2: D6KELE-68; the Sprint 1 record is the 2026-11-04 comment on D6KELE-54). This section is the short version and the facts the checklist depends on.
+
+**How production is set up** (verified 2026-11-04):
+
+| Item | Value |
+|---|---|
+| Plesk Git | This repo (`git@github.com:ryanthw/Korean-English-Language-Exchange-DCA6301.git`), branch `main`, **manual** deploy to `/httpdocs` (the repo root maps to `/httpdocs`), read-only GitHub deploy key, no post-deploy actions |
+| App | Node.js panel: app root `/httpdocs/GG/Backend`, startup file `app.cjs`, Node 22, Passenger |
+| Document root | `/httpdocs/GG/Backend/src/public`. The built frontend goes here, and git doesn't track it. The `index.html`/`assets` in the `/httpdocs` root are stale leftovers from v5 |
+| Env vars in the Node.js panel | `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `NODE_ENV`, `GEMINI_API_KEY`, `SESSION_SECRET`, `DB_SYNC_MODE=off` |
+| `GG/Backend/.env` on the server | `AGORA_APP_ID`, `AGORA_APP_CERTIFICATE`, and a copy of the real `DB_*` (see "Migrations" below). Not reachable over the web |
+| Running npm scripts | Node.js panel → **Run Node.js commands**. The box already starts with `npm`, so type `run migrate:status`. The Plesk **SSH Terminal** is a chroot with no `node`, `npm` or `git`, so don't use it for this |
+
+**Steps**
+
+1. **Build locally:** `cd GG/Backend && npm ci && npm run verify && npm run lint`; `cd GG/Frontend && npm ci && npm run lint && npm run build`. Zip the **contents** of `GG/Frontend/build/` (`index.html`, `config.js`, `assets/`). `config.js` keeps `API_BASE_URL: ''` (same origin).
+2. **Back up:** a DB dump (Databases → Export Dump) and an archive of `GG/Backend/src/uploads`, `GG/Backend/src/public` and `GG/Backend/.env`. Keep both private, outside the repo.
+3. **Pre-check pending migrations** in phpMyAdmin (`SELECT name FROM SequelizeMeta ORDER BY name;`), and check whatever each pending migration assumes (table names are case-sensitive: `lower_case_table_names = 0`).
+4. **Disable the app** in the Node.js panel. The Node.js tile disappears while it's disabled; find it again through the Plesk search bar ("Node.js").
+5. **Deploy:** Git → **Pull now** → **Deploy now**. Then upload the frontend zip to `GG/Backend/src/public/` and **Extract** it, overwriting.
+6. **Env vars:** add any new ones in the Node.js panel (never commit real values). `SESSION_SECRET` is required in production: the server refuses to start without it, with the `.env.example` placeholder, or with fewer than 32 characters. Changing it logs everyone out.
+7. **NPM install** (Node.js panel button). Don't run `npm audit fix` on the server.
+8. **Migrate** (Run Node.js commands): `run migrate:check` → `run migrate:status` → `run migrate` → `run migrate:status`. If a migration fails, stop with the app still disabled.
+9. **Enable** and **Restart App**. Check `/api/health`, `/api/db-health`, and that a logged-out `/api/auth/me` returns 401. Then run the smoke test from the deploy ticket.
+
+**Migrations: credentials.** "Run Node.js commands" does **not** receive the panel's custom env vars, and `src/config/sequelize.config.cjs` loads `GG/Backend/.env` with `override: true`. So the migration CLI only sees the `.env`. If its `DB_*` lines are wrong (v5 left `root` and an empty password), migrations fail with `Access denied for user 'root'@'localhost'`. Keep the real `DB_*` in the server's `.env`. The running app loads `.env` without override, so the panel values still win there. `npm run migrate:check` shows which values the CLI sees (lengths only, never secrets).
+
+**Migrations: order.** Run them while the app is **disabled**. If new code boots first and `DB_SYNC_MODE` isn't `off`, `sequelize.sync()` creates the new tables without their migration, so the seed or backfill never runs, and `npm run migrate` then fails with "table already exists".
 
 ## Repository hygiene
 
