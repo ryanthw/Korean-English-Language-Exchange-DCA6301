@@ -13,6 +13,7 @@ describe('matchingService.findMatches', { skip: !hasDb && 'DB_HOST not set' }, (
   let pool;
   let findMatches;
   let partnerMatching;
+  let loadFacts;
   const stamp = `Mx${crypto.randomUUID().slice(0, 8)}`;
   const users = {};
   let interestIds = [];
@@ -61,6 +62,7 @@ describe('matchingService.findMatches', { skip: !hasDb && 'DB_HOST not set' }, (
     ({ pool } = await import('../src/config/connectDB.js'));
     ({ findMatches } = await import('../src/Service/matchingService.js'));
     ({ partnerMatching } = await import('../src/mcp/tools/partnerMatching.js'));
+    ({ loadFacts } = await import('../src/Service/recommendationService.js'));
 
     const [rows] = await db.sequelize.query('SELECT id FROM Interest ORDER BY id LIMIT 3');
     interestIds = rows.map((r) => r.id);
@@ -205,5 +207,21 @@ describe('matchingService.findMatches', { skip: !hasDb && 'DB_HOST not set' }, (
   test('the assistant tool still reports a missing profile', async () => {
     assert.equal((await partnerMatching({ userId: 999999999 })).error, 'User profile not found');
     assert.equal((await partnerMatching({})).error, 'userId is required');
+  });
+
+  test('the dashboard\'s find-partner card names the same top match Discover ranks first (AC1)', async () => {
+    const { matches } = await findMatches(users.viewer.id);
+    const facts = await loadFacts(users.viewer.id, { social: { friends: 0 } });
+    assert.equal(facts.topMatchName, matches[0].firstName);
+    const withFriends = await loadFacts(users.viewer.id, { social: { friends: 2 } });
+    assert.equal(withFriends.topMatchName, null, 'not looked up when the user has friends');
+  });
+
+  test('a failing match lookup leaves the card without a name instead of failing the dashboard', async (t) => {
+    t.mock.method(pool, 'execute', async () => { throw new Error('boom'); });
+    t.mock.method(console, 'warn', () => {});
+    const facts = await loadFacts(users.viewer.id, { social: { friends: 0 } });
+    assert.equal(facts.topMatchName, null);
+    assert.equal(facts.friendsCount, 0);
   });
 });
