@@ -95,3 +95,25 @@ The long TTS texts (~40 s in each language) are on the spike page and are not re
 ## Appendix B. Raw results
 
 Pasted from the spike page's "Copy results" button, one block per device and browser.
+
+### Windows PC — Chrome 156 (partial run 1, 2026-11-08) — tester DL
+
+Device/version fields were left blank on the page; filled from the user agent. 4 STT runs, no TTS runs yet.
+
+```
+userAgent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36
+secureContext: true · SpeechRecognition: true · webkitSpeechRecognition: true · speechSynthesis: true
+location: http://localhost:5500 · micPermission: granted
+voices: 23 total, ko: 2, en: 6 (first available after 60 ms)
+ko-KR: Microsoft Heami - Korean (Korean) [ko-KR, local]; Google 한국의 [ko-KR, network]
+en-US: Microsoft David [local, default]; Microsoft Mark [local]; Microsoft Zira [local]; Google US English [network]; Google UK English Female/Male [en-GB, network]
+```
+
+| # | sentence | lang | interim | continuous | transcript | conf | first interim (ms) | speechend→final (ms) | speechend→end (ms) | interims | stopped by | errors |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | K1 | ko-KR | true | false | (empty) | | | | 49 | 0 | stop() | |
+| 2 | E1 | en-US | true | false | nice to meet you my name is Alex | 0.99 | 1835 | 60 | 66 | 13 | browser | |
+| 3 | K1 | ko-KR | true | false | 안녕하세요 | 0.87 | 1718 | 29 | 54 | 2 | browser | |
+| 4 | K1 | ko-KR | true | false | 안녕하세요 | 0.87 | 1699 | 11 | 12 | 2 | browser | |
+
+**First observation:** with `continuous = false`, Chrome ended recognition at the pause after the comma in K1 (runs 3–4: only "안녕하세요" of "안녕하세요, 만나서 반가워요."). Re-run K1 with `continuous = true` to compare.
