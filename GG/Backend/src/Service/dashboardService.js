@@ -76,28 +76,55 @@ export const SECTION_LOADERS = Object.freeze({
 // Everything except recommendations, which needs the finished sections.
 const INDEPENDENT_SECTIONS = ['profile', 'learning', 'social', 'streak', 'trends', 'milestones', 'upcoming', 'activity'];
 
-/** Runs one section; a stub, a throw or a missing value gives `undefined` (→ its empty shape). */
-async function loadSection(name, load) {
+// A section that hangs (stuck query, lock wait) must not hold up the whole response.
+// Sections run in parallel, then recommendations, so the budget caps the sum (AC6: under 2 s).
+export const SECTION_TIMEOUT_MS = 1500;
+export const SUMMARY_BUDGET_MS = 1900;
+
+const TIMED_OUT = Symbol('timed out');
+
+/**
+ * Runs one section; a stub, a throw, a timeout or a missing value gives `undefined` (→ its
+ * empty shape). A timed-out query keeps running on its DB connection; this only stops it from
+ * blocking the response.
+ */
+async function loadSection(name, load, timeoutMs) {
   if (!load) return undefined;
+  let timer;
   try {
-    return (await load()) ?? undefined;
+    const timeout = new Promise((resolve) => {
+      timer = setTimeout(() => resolve(TIMED_OUT), Math.max(0, timeoutMs));
+    });
+    const value = await Promise.race([Promise.resolve().then(load), timeout]);
+    if (value === TIMED_OUT) {
+      console.error(`[dashboard] ${name} timed out`);
+      return undefined;
+    }
+    return value ?? undefined;
   } catch (err) {
     console.error(`[dashboard] ${name} failed:`, err?.message || err);
     return undefined;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
 /**
  * `GET /api/dashboard/summary` for the session user. Runs the independent sections in
  * parallel, then recommendations with the finished sections and the same `at`. A section
- * that fails is logged and replaced by its empty shape, so the dashboard still loads.
+ * that fails or exceeds `timeoutMs` is logged and replaced by its empty shape, so the dashboard
+ * still loads. Recommendations get whatever is left of `budgetMs`. Both are injectable for tests.
  */
-export async function getSummary(userId, { range, at = new Date(), loaders = SECTION_LOADERS } = {}) {
+export async function getSummary(userId, {
+  range, at = new Date(), loaders = SECTION_LOADERS,
+  timeoutMs = SECTION_TIMEOUT_MS, budgetMs = SUMMARY_BUDGET_MS,
+} = {}) {
+  const startedAt = Date.now();
   const r = normalizeRange(range);
   const options = { range: r, at };
 
   const loaded = await Promise.all(
-    INDEPENDENT_SECTIONS.map((name) => loadSection(name, loaders[name] && (() => loaders[name](userId, options))))
+    INDEPENDENT_SECTIONS.map((name) => loadSection(name, loaders[name] && (() => loaders[name](userId, options)), timeoutMs))
   );
   const s = Object.fromEntries(INDEPENDENT_SECTIONS.map((name, i) => [name, loaded[i]]));
   for (const name of INDEPENDENT_SECTIONS) {
@@ -109,7 +136,8 @@ export async function getSummary(userId, { range, at = new Date(), loaders = SEC
 
   const { profile, learning, streak, social, milestones, upcoming } = s;
   const recommendations = (await loadSection('recommendations', loaders.recommendations
-    && (() => loaders.recommendations(userId, { profile, learning, streak, social, milestones, upcoming }, { at }))))
+    && (() => loaders.recommendations(userId, { profile, learning, streak, social, milestones, upcoming }, { at })),
+    Math.min(timeoutMs, budgetMs - (Date.now() - startedAt))))
     ?? EMPTY_SECTIONS.recommendations();
 
   // Key order follows the contract's DashboardSummary.
