@@ -31,7 +31,7 @@ Let learners practice a natural conversation in their target language **when no 
 
 ## LLM Gateway contract (server)
 
-The tutor's system instruction is built by `src/Service/tutorPrompts.js` (`buildSystemPrompt`) from the text in `src/data/tutorPromptText.js` and the scenario's `systemPrompt`, both copied from research/tutor-scenarios.md (tests check they stay in sync). `src/Service/tutorService.js` runs sessions and messages (task 026, D6KELE-12).
+The tutor's system instruction is built by `src/Service/tutorPrompts.js` (`buildSystemPrompt`) from the text in `src/data/tutorPromptText.js` and the scenario's `systemPrompt`, both copied from research/tutor-scenarios.md (tests check they stay in sync). `src/Service/tutorService.js` runs sessions and messages (task 026, D6KELE-12), plus vocabulary, end of session, the recap and the bonus XP (task 031, D6KELE-32).
 
 `src/Service/llmGateway.js` (task 025, D6KELE-8). This is the only module importing `@google/genai` (a test enforces it). Callers use the default export `llmGateway` (tests stub its methods). `createLlmGateway({ client, env, … })` builds one with a fake client for the gateway's own tests.
 
@@ -48,7 +48,7 @@ The tutor's system instruction is built by `src/Service/tutorPrompts.js` (`build
     - `contextSummary`: the updated running summary, only when `summarizeOlder` was true, otherwise `null`.
     - `tokenCount`: Gemini's `totalTokenCount`, including a retried attempt, for `TutorMessage.tokenCount`.
     - `model`: the model that answered.
-- **`generateSessionSummary({ targetLanguage, level, nativeLanguage, feedbackItems })`** → `{ commonMistakes, tips, tokenCount, model }`. This is only the AI-written part of the recap (tutor-scenarios.md 5.1). The gateway holds the 5.3 instruction and sends only `type, original, suggestion, note` of each feedback item. D6KELE-32 builds the rest of the recap from the database and makes no call for an empty session (G7).
+- **`generateSessionSummary({ targetLanguage, level, nativeLanguage, feedbackItems })`** → `{ commonMistakes, tips, tokenCount, model }`. This is only the AI-written part of the recap (tutor-scenarios.md 5.1). The gateway holds the 5.3 instruction and sends only `type, original, suggestion, note` of each feedback item. `tutorService.endSession` builds the rest of the recap from the database and makes no call for an empty session (G7) or a session with no corrections.
 - Uses Gemini **structured JSON output** (`responseJsonSchema`, generated from the zod schemas). Validates the parsed result with zod. Invalid, empty or blocked output is retried once, then the call fails with 503 `AI_UNAVAILABLE`.
 - **Models:** `GEMINI_MODEL` (default `gemini-3.5-flash-lite`), then `GEMINI_FALLBACK_MODEL` (default `gemini-3.1-flash-lite`), which has its own quota (research/llm-options.md sections 3–4).
 - **Time budget:** 10 s for the whole call, including retries and the fallback. Each attempt is aborted when the budget runs out. A timeout → 503 `AI_UNAVAILABLE`, with no fallback.

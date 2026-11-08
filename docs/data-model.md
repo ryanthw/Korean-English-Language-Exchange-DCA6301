@@ -55,7 +55,7 @@ Seed: migration `31seed-TutorScenario.cjs` upserts the rows of `src/data/tutorSc
 | targetLanguage, proficiencyLevel | VARCHAR | **Copied** from `UserProfile` at session start |
 | status | ENUM `active`,`completed`,`abandoned` | |
 | messageCount, xpEarned | INT | Cached; updated in the same transaction as message insert |
-| summary | TEXT | AI end-of-session recap (JSON text, research/tutor-scenarios.md section 5; written by D6KELE-32) |
+| summary | TEXT | AI end-of-session recap (JSON text, research/tutor-scenarios.md section 5; written by `POST /api/tutor/sessions/:id/end`, task 031) |
 | contextSummary | TEXT nullable | Running summary of turns older than the last 12 (G4, task 026 D4). Written by the model when the window is full; **internal, never sent to the browser** |
 | saveHistory | BOOL default true | If false, delete the session's `TutorMessage` rows when it ends; keep the counts |
 | voiceEnabled | BOOL | TTS replies on/off |
