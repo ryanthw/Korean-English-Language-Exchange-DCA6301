@@ -30,6 +30,24 @@ cancelSpeech(): void
 onSilence(cb: () => void): void   // fires when recognition ends on its own (learner stopped speaking)
 ```
 
+Additions (task 033, D6KELE-20), exported from `src/lib/voice/index.ts`:
+
+```ts
+isTtsSupported(lang: SpeechLang): Promise<boolean>   // speechSynthesis exists and has a voice for lang (voices load async)
+speechLangFor(targetLanguage: string | null): SpeechLang | null   // 'Korean' → 'ko-KR', 'English' → 'en-US'
+primeSpeech(): void   // call in the mic tap handler: iOS Safari speaks only after speech was started from a gesture
+onError(cb: (e: VoiceError) => void): () => void   // listening failed; onSilence also returns an unsubscribe function
+class VoiceError extends Error { code: 'unsupported' | 'permission-denied' | 'no-speech' | 'audio-capture' | 'network' | 'aborted' }
+```
+
+How it behaves (task 033 plan D3–D8):
+
+- **End of speech:** recognition runs with `continuous = true`, and the module stops it **1.5 s after the last recognized words**, then fires `onSilence`; the caller gets the result with `stopListening()`. The browser's own end-of-speech is not used: with `continuous = false`, Chrome ended Korean recognition at the first pause (a comma), cutting the sentence (research/voice-browser-support.md). The 1.5 s is part of the ≈ 5 s budget below. Nothing heard for 8 s → `no-speech`.
+- `durationMs` runs from the start of speech to the last recognized words (the silence wait isn't counted).
+- `stopListening()` resolves `{ transcript: '', durationMs: 0 }` when nothing was listening, and rejects with a `VoiceError` only when listening failed and nothing was recognized. Nothing in the module throws; `startListening` in an unsupported browser reports `unsupported` through `onError`.
+- `startListening` cancels any reply being spoken; starting again replaces the current session.
+- `speak()` splits the reply into sentences (short ones joined, long ones split at ≤ 200 characters) and speaks them one after another, so long replies aren't cut off (Chrome stops a single utterance after about 15 s). It picks the voice for the language, preferring natural-sounding voices (`Natural`, `Online`, `Google`, `Premium`, `Enhanced` in the name), then local ones. No voice for the language → `isTtsSupported` is false and `speak()` resolves without speaking.
+
 ## Requirements
 
 | Requirement | Target |

@@ -1,6 +1,6 @@
 # Task 033 plan — Voice I/O module and speaking time
 
-Status: **agent-proposed, waiting for review by the ticket owner (Daniel Lim).** No code written yet. D1–D8 need a decision; the recommendation is marked.
+Status: **approved by the ticket owner (Daniel Lim), 2026-11-08: all recommendations (D1–D8) as written.** Part 1 (frontend module) implemented on `task/033-voice-module`; part 2 (backend) after PR #31 merges.
 
 Task: [033-voice-module.md](033-voice-module.md) · Jira D6KELE-20
 
