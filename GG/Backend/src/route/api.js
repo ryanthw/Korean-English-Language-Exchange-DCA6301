@@ -13,7 +13,7 @@ import * as assistantController from "../controller/assistantController.js";
 import * as aiAssistantController from "../controller/aiAssistantController.js";
 import { translate } from "../controller/translateController.js";
 import recordingController from "../controller/recordingController.js"; // Add this
-import { getMeetingsForUser } from "../controller/meetingController.js";
+import { getMeetingsForUser, reportMeetingConnected } from "../controller/meetingController.js";
 import fs from "fs";
 import gameRoutes from './gameRoutes.js';
 import gameLogicRoutes from './gameLogicRoutes.js';
@@ -110,6 +110,7 @@ const initAPIRoute = (app) => {
     router.put('/friendRequests/:requestId/accept', self('body.userId'), APIController.acceptFriendRequest);
     router.put('/friendRequests/:requestId/reject', self('body.userId'), APIController.rejectFriendRequest);
 
+    router.post('/meetings/:meetingId/connected', reportMeetingConnected);
     router.post('/createMeeting', self('body.user1_id'), APIController.createMeeting);
     router.post('/zoom/create-meeting', APIController.createZoomMeetingLink);
     router.post('/agora/token', APIController.createAgoraRtcToken);
