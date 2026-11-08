@@ -1,6 +1,6 @@
 # Task 032 plan — Voice: browser support for speech-to-text and text-to-speech (research)
 
-Status: **agent-proposed, waiting for review by the ticket owner (Daniel Lim).** No spike page or doc written yet. D1–D7 need a decision; the recommendation is marked. **D1 needs your answer (which devices you can use).**
+Status: **approved by the ticket owner (Daniel Lim), 2026-11-08: D2–D7 as recommended. D1: Daniel runs the Windows PC (Chrome, Edge, Firefox) and a Mac (Safari, Chrome); Safari iOS and Chrome Android go to teammates.**
 
 Task: [032-voice-browser-support.md](032-voice-browser-support.md) · Jira D6KELE-9
 
