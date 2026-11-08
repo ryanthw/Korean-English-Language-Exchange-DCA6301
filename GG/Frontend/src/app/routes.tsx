@@ -17,6 +17,8 @@ import { AgoraCall } from './components/AgoraCall';
 import { Login } from './components/Login';
 import { Register } from './components/Register';
 import { IndexRedirect } from './components/IndexRedirect';
+import { TutorSummary } from './components/tutor/TutorSummary';
+import { TutorVocabulary } from './components/tutor/TutorVocabulary';
 
 export const router = createBrowserRouter([
   {
@@ -45,6 +47,8 @@ export const router = createBrowserRouter([
               { path: 'call/:meetingId', Component: AgoraCall },
               { path: 'chat/:partnerId', Component: Chat },
               { path: 'postcards', Component: PostcardHub },
+              { path: 'tutor/vocabulary', Component: TutorVocabulary },
+              { path: 'tutor/:sessionId/summary', Component: TutorSummary },
             ],
           },
         ],
