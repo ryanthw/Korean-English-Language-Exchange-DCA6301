@@ -16,6 +16,7 @@ const { default: db } = await import('../src/models/index.js');
 const { pool } = await import('../src/config/connectDB.js');
 const { default: llmGateway, LlmError, MAX_HISTORY_TURNS } = await import('../src/Service/llmGateway.js');
 const { localDateFor } = await import('../src/Service/localDate.js');
+const { FIXED_TIPS } = await import('../src/Service/tutorService.js');
 
 const TIME_ZONE = 'Asia/Seoul';
 const FORBIDDEN_KEYS = ['systemPrompt', 'contextSummary', 'tokenCount', 'userId', 'You are Nuri'];
@@ -27,6 +28,8 @@ describe('AI Tutor API', () => {
   const users = {}; // name → { account, cookie }
   let gatewayCalls = [];
   let gatewayImpl;
+  let summaryCalls = [];
+  let summaryImpl;
 
   const seedSession = async (userId) => {
     const sid = crypto.randomUUID();
@@ -64,6 +67,13 @@ describe('AI Tutor API', () => {
     model: 'fake-model',
   });
 
+  const defaultSummary = () => ({
+    commonMistakes: [{ type: 'grammar', pattern: 'Counters', example: { original: '하나 잔', suggestion: '한 잔' }, note: 'Use 한 before counters.' }],
+    tips: ['Practice counters.', 'Ask a question next time.'],
+    tokenCount: 80,
+    model: 'fake-model',
+  });
+
   const todayRow = async (userId) =>
     db.UserDailyActivity.findOne({ where: { userId, activityDate: localDateFor(new Date(), TIME_ZONE) }, raw: true });
 
@@ -94,6 +104,10 @@ describe('AI Tutor API', () => {
       gatewayCalls.push(structuredClone(input));
       return (gatewayImpl ?? defaultTurn)(input);
     });
+    mock.method(llmGateway, 'generateSessionSummary', async (input) => {
+      summaryCalls.push(structuredClone(input));
+      return (summaryImpl ?? defaultSummary)(input);
+    });
 
     if (!hasDb) return;
     await makeUser('ko', { native_language: 'English', target_language: 'Korean', target_language_proficiency: 'Beginner' });
@@ -105,6 +119,8 @@ describe('AI Tutor API', () => {
   beforeEach(() => {
     gatewayCalls = [];
     gatewayImpl = undefined;
+    summaryCalls = [];
+    summaryImpl = undefined;
   });
 
   after(async () => {
@@ -123,6 +139,7 @@ describe('AI Tutor API', () => {
     for (const [method, path] of [
       ['GET', '/scenarios'], ['GET', '/sessions'], ['POST', '/sessions'], ['GET', '/sessions/1'],
       ['PATCH', '/sessions/1'], ['DELETE', '/sessions/1'], ['POST', '/sessions/1/messages'],
+      ['POST', '/sessions/1/end'], ['GET', '/vocabulary'],
     ]) {
       const res = await api(method, path, { body: method === 'GET' || method === 'DELETE' ? undefined : {} });
       assert.equal(res.status, 401, `${method} ${path}`);
@@ -436,6 +453,601 @@ describe('AI Tutor API', () => {
       const page2 = await api('GET', `/sessions?limit=2&before=${page1.body.at(-1).id}`, { as: 'ko' });
       assert.deepEqual(page1.body.map((s) => s.id), ids.slice(0, 2));
       assert.deepEqual(page2.body.map((s) => s.id), ids.slice(2, 4));
+    });
+
+    // -----------------------------------------------------------------------------------------
+    // Task 031 (D6KELE-32): vocabulary, end of session, recap and bonus XP.
+
+    describe('vocabulary and end of session (task 031)', () => {
+      const GRAMMAR = { type: 'grammar', original: '하나 잔', suggestion: '한 잔', note: 'Counters.' };
+      let counter = 0;
+
+      /** A fresh user, so each case starts with an empty vocabulary and today's counters at zero. */
+      const freshUser = async (profile = {}) => {
+        counter += 1;
+        const name = `t31-${counter}`;
+        await makeUser(name, { native_language: 'English', target_language: 'Korean', target_language_proficiency: 'Beginner', ...profile });
+        return { name, id: users[name].account.id };
+      };
+
+      const start = async (name, body = {}) => (await api('POST', '/sessions', { as: name, body })).body.session;
+
+      /** One learner message; `turn` overrides fields of the stubbed gateway's answer. */
+      const say = async (name, sessionId, turn = {}) => {
+        gatewayImpl = (input) => ({ ...defaultTurn(input), ...turn });
+        const res = await api('POST', `/sessions/${sessionId}/messages`, { as: name, body: { content: '안녕하세요', inputMode: 'text' } });
+        assert.equal(res.status, 200, res.text);
+        return res;
+      };
+
+      const sayTimes = async (name, sessionId, times, turn) => {
+        for (let i = 0; i < times; i += 1) await say(name, sessionId, turn);
+      };
+
+      const end = (name, sessionId) => api('POST', `/sessions/${sessionId}/end`, { as: name });
+      const wordsOf = (userId) => db.TutorVocabulary.findAll({ where: { userId }, order: [['id', 'ASC']], raw: true });
+      const accountOf = (userId) => db.UserAccount.findByPk(userId, { raw: true });
+
+      describe('vocabulary on each turn', () => {
+        it('the same term seen twice is one row with timesSeen = 2 and its first session (AC1)', async () => {
+          const { name, id } = await freshUser();
+          const first = await start(name);
+          const second = await start(name);
+          await say(name, first.id, { newVocabulary: [{ term: '잔', translation: 'cup' }] });
+          await say(name, second.id, { newVocabulary: [{ term: '잔', translation: 'a different meaning' }] });
+
+          const rows = await wordsOf(id);
+          assert.equal(rows.length, 1);
+          assert.equal(rows[0].timesSeen, 2);
+          assert.equal(rows[0].sessionId, first.id, 'the session where it was first seen');
+          assert.equal(rows[0].translation, 'cup', 'the first translation stays');
+          assert.equal(rows[0].language, 'Korean');
+          assert.equal(Boolean(rows[0].mastered), false);
+        });
+
+        it('a term in usedVocabulary on a later turn becomes mastered (AC1)', async () => {
+          const { name, id } = await freshUser();
+          const session = await start(name);
+          await say(name, session.id, { newVocabulary: [{ term: '잔', translation: 'cup' }] });
+          await say(name, session.id, { usedVocabulary: ['잔'] });
+          assert.equal(Boolean((await wordsOf(id))[0].mastered), true);
+
+          await say(name, session.id, { newVocabulary: [{ term: '잔', translation: 'cup' }] });
+          const [row] = await wordsOf(id);
+          assert.equal(Boolean(row.mastered), true, 'seeing it again keeps it mastered');
+          assert.equal(row.timesSeen, 2);
+        });
+
+        it('a word first introduced in this turn is not mastered by this turn', async () => {
+          const { name, id } = await freshUser();
+          const session = await start(name);
+          await say(name, session.id, { newVocabulary: [{ term: '잔', translation: 'cup' }], usedVocabulary: ['잔'] });
+          assert.equal(Boolean((await wordsOf(id))[0].mastered), false);
+        });
+
+        it('usedVocabulary never creates a row or touches other users or languages', async () => {
+          const { name, id } = await freshUser();
+          const rival = await freshUser();
+          const session = await start(name);
+          const rivalSession = await start(rival.name);
+          await say(rival.name, rivalSession.id, { newVocabulary: [{ term: '잔', translation: 'cup' }] });
+          await db.TutorVocabulary.create({ userId: id, term: '커피', translation: 'coffee', language: 'English' });
+
+          await say(name, session.id, { usedVocabulary: ['잔', '커피'] });
+
+          assert.equal(Boolean((await wordsOf(rival.id))[0].mastered), false, "another user's word");
+          const rows = await wordsOf(id);
+          assert.equal(rows.length, 1, 'the unknown term made no row');
+          assert.equal(Boolean(rows[0].mastered), false, 'a word in another language');
+        });
+
+        it('mastery follows the user across sessions, as the ticket says', async () => {
+          const { name, id } = await freshUser();
+          const first = await start(name);
+          const second = await start(name);
+          await say(name, first.id, { newVocabulary: [{ term: '잔', translation: 'cup' }] });
+          await say(name, second.id, { usedVocabulary: ['잔'] });
+          assert.equal(Boolean((await wordsOf(id))[0].mastered), true);
+        });
+
+        it('stores terms differing only by case on one row (MySQL collation)', async () => {
+          const { name, id } = await freshUser({ target_language: 'English', native_language: 'Korean' });
+          const session = await start(name);
+          await say(name, session.id, { newVocabulary: [{ term: 'Oat Milk', translation: '귀리 우유' }] });
+          await say(name, session.id, { newVocabulary: [{ term: 'oat milk', translation: '귀리 우유' }] });
+          await say(name, session.id, { usedVocabulary: ['OAT MILK'] });
+          const rows = await wordsOf(id);
+          assert.equal(rows.length, 1);
+          assert.equal(rows[0].term, 'Oat Milk');
+          assert.equal(rows[0].timesSeen, 2);
+          assert.equal(Boolean(rows[0].mastered), true);
+        });
+
+        it('keeps different Korean words apart and stores the same word once whatever its Unicode form', async () => {
+          const { name, id } = await freshUser();
+          const session = await start(name);
+          await say(name, session.id, { newVocabulary: [{ term: '사이즈', translation: 'size' }, { term: '영수증', translation: 'receipt' }, { term: '포장', translation: 'takeout' }] });
+          await say(name, session.id, { newVocabulary: [{ term: '사이즈'.normalize('NFD'), translation: 'size' }] });
+          const rows = await wordsOf(id);
+          assert.equal(rows.length, 3);
+          assert.equal(rows.find((r) => r.term === '사이즈').timesSeen, 2);
+        });
+
+        it('an unusable word is skipped and the learner keeps their turn (D3)', async () => {
+          const { name, id } = await freshUser();
+          const session = await start(name);
+          const longest = '단'.repeat(100);
+          const res = await say(name, session.id, {
+            newVocabulary: [{ term: 'x'.repeat(101), translation: 'too long' }, { term: ' ', translation: 'blank' }, { term: longest, translation: 'fits' }],
+          });
+          assert.deepEqual(res.body.newVocabulary, [{ term: longest, translation: 'fits' }]);
+          assert.equal((await db.TutorSession.findByPk(session.id)).messageCount, 1);
+          assert.deepEqual((await wordsOf(id)).map((r) => r.term), [longest]);
+        });
+
+        it('simultaneous turns count every sighting and don\'t deadlock, whatever order the model lists words in', async () => {
+          const { name, id } = await freshUser();
+          const sessions = [await start(name), await start(name), await start(name), await start(name)];
+          const words = ['가방', '나무', '다리'].map((term) => ({ term, translation: 'word' }));
+          gatewayImpl = (input) => ({
+            ...defaultTurn(input),
+            newVocabulary: input.userText === 'reverse' ? [...words].reverse() : words,
+          });
+          const results = await Promise.all(sessions.map((s, i) =>
+            api('POST', `/sessions/${s.id}/messages`, { as: name, body: { content: i % 2 ? 'reverse' : 'forward', inputMode: 'text' } })));
+          assert.deepEqual(results.map((r) => r.status), [200, 200, 200, 200], results.map((r) => r.text).join('\n'));
+          const rows = await wordsOf(id);
+          assert.equal(rows.length, 3);
+          assert.ok(rows.every((r) => r.timesSeen === 4), JSON.stringify(rows.map((r) => r.timesSeen)));
+        });
+
+        it('does not store the opening line\'s vocabulary (D5)', async () => {
+          const { name, id } = await freshUser();
+          gatewayImpl = (input) => ({ ...defaultTurn(input), newVocabulary: [{ term: '어서 오세요', translation: 'welcome' }] });
+          await start(name);
+          assert.equal((await wordsOf(id)).length, 0);
+        });
+
+        it('a failed AI call stores no vocabulary', async () => {
+          const { name, id } = await freshUser();
+          const session = await start(name);
+          gatewayImpl = () => { throw new LlmError('AI_UNAVAILABLE', 'The AI tutor is not available right now.'); };
+          const res = await api('POST', `/sessions/${session.id}/messages`, { as: name, body: { content: '안녕', inputMode: 'text' } });
+          assert.equal(res.status, 503);
+          assert.equal((await wordsOf(id)).length, 0);
+        });
+      });
+
+      describe('GET /vocabulary', () => {
+        it('returns only the caller\'s rows, in the api.md shape, most recently seen first (AC5)', async () => {
+          const { name, id } = await freshUser();
+          const rival = await freshUser();
+          const earlier = new Date('2026-01-01T00:00:00Z');
+          await db.TutorVocabulary.create({ userId: id, term: '잔', translation: 'cup', language: 'Korean', mastered: true, timesSeen: 3, lastSeenAt: earlier });
+          await db.TutorVocabulary.create({ userId: id, term: '포장', translation: 'takeout', language: 'Korean' });
+          await db.TutorVocabulary.create({ userId: rival.id, term: '비밀', translation: 'secret', language: 'Korean' });
+
+          const res = await api('GET', '/vocabulary', { as: name });
+          assert.equal(res.status, 200);
+          assert.deepEqual(res.body.map((w) => w.term), ['포장', '잔']);
+          assert.deepEqual(res.body[1], { term: '잔', translation: 'cup', language: 'Korean', timesSeen: 3, mastered: true, lastSeenAt: earlier.toISOString() });
+          assertNoInternals(res.text);
+          assert.ok(!res.text.includes('sessionId'));
+          assert.ok(!res.text.includes('비밀'));
+        });
+
+        it('filters by mastered, and ignores any other value (AC5)', async () => {
+          const { name, id } = await freshUser();
+          await db.TutorVocabulary.create({ userId: id, term: '잔', translation: 'cup', language: 'Korean', mastered: true });
+          await db.TutorVocabulary.create({ userId: id, term: '포장', translation: 'takeout', language: 'Korean' });
+          const terms = async (query) => (await api('GET', `/vocabulary${query}`, { as: name })).body.map((w) => w.term).sort();
+          assert.deepEqual(await terms('?mastered=true'), ['잔']);
+          assert.deepEqual(await terms('?mastered=false'), ['포장']);
+          assert.deepEqual(await terms('?mastered=maybe'), ['잔', '포장'].sort());
+          assert.deepEqual(await terms(''), ['잔', '포장'].sort());
+        });
+
+        it('is an empty list for a new learner and survives deleting the session', async () => {
+          const { name } = await freshUser();
+          assert.deepEqual((await api('GET', '/vocabulary', { as: name })).body, []);
+          const session = await start(name);
+          await say(name, session.id, { newVocabulary: [{ term: '잔', translation: 'cup' }] });
+          assert.equal((await api('DELETE', `/sessions/${session.id}`, { as: name })).status, 204);
+          assert.deepEqual((await api('GET', '/vocabulary', { as: name })).body.map((w) => w.term), ['잔']);
+        });
+      });
+
+      describe('POST /sessions/:id/end', () => {
+        it('returns the section 5 recap with one gateway call (AC2)', async () => {
+          const { name, id } = await freshUser();
+          const cafe = await db.TutorScenario.findOne({ where: { slug: 'cafe-order-ko' } });
+          const session = await start(name, { scenarioId: cafe.id });
+          await say(name, session.id, { feedback: [GRAMMAR, { ...GRAMMAR, type: 'spelling' }], newVocabulary: [{ term: '잔', translation: 'cup' }] });
+          await say(name, session.id, { newVocabulary: [{ term: '잔', translation: 'cup' }, { term: '포장', translation: 'takeout' }] });
+          const before = await todayRow(id);
+
+          const res = await end(name, session.id);
+          assert.equal(res.status, 200, res.text);
+          assertNoInternals(res.text);
+
+          assert.equal(summaryCalls.length, 1);
+          assert.deepEqual(summaryCalls[0], {
+            targetLanguage: 'Korean',
+            level: 'Beginner',
+            nativeLanguage: 'English',
+            feedbackItems: [GRAMMAR, { ...GRAMMAR, type: 'spelling' }],
+          });
+          assert.ok(!JSON.stringify(summaryCalls[0]).includes(users[name].account.email), 'no email sent to the AI');
+
+          const { session: ended } = res.body;
+          assert.equal(ended.status, 'completed');
+          assert.ok(ended.endedAt);
+          assert.equal(ended.messageCount, 2);
+          assert.equal(ended.xpEarned, 4);
+          assert.deepEqual(ended.summary.scenario, { slug: 'cafe-order-ko', titleEn: 'Ordering at a café', titleKo: '카페에서 주문하기' });
+          assert.equal(ended.summary.version, 1);
+          assert.equal(ended.summary.targetLanguage, 'Korean');
+          assert.equal(ended.summary.proficiencyLevel, 'Beginner');
+          assert.deepEqual(ended.summary.stats, { learnerMessages: 2, durationMinutes: 0, xpEarned: 4, corrections: { grammar: 1, vocabulary: 0, spelling: 1 } });
+          assert.deepEqual(
+            [...ended.summary.newVocabulary].sort((a, b) => a.term.localeCompare(b.term)),
+            [{ term: '잔', translation: 'cup', timesSeen: 2 }, { term: '포장', translation: 'takeout', timesSeen: 1 }].sort((a, b) => a.term.localeCompare(b.term)),
+          );
+          assert.deepEqual(ended.summary.commonMistakes, defaultSummary().commonMistakes);
+          assert.deepEqual(ended.summary.tips, defaultSummary().tips);
+
+          assert.equal((await todayRow(id)).aiOtherCalls - before.aiOtherCalls, 1);
+
+          // Reopening from history shows the same recap (D6KELE-63 AC2).
+          const reopened = await api('GET', `/sessions/${session.id}`, { as: name });
+          assert.deepEqual(reopened.body.session.summary, ended.summary);
+          assert.equal(reopened.body.messages.length, 5, 'saveHistory on: messages stay');
+        });
+
+        it('the recap lists only words first seen in this session', async () => {
+          const { name } = await freshUser();
+          const earlier = await start(name);
+          await say(name, earlier.id, { newVocabulary: [{ term: '옛날', translation: 'old word' }] });
+          const session = await start(name);
+          await say(name, session.id, { newVocabulary: [{ term: '새말', translation: 'new word' }] });
+          await say(name, session.id, { newVocabulary: [{ term: '옛날', translation: 'old word' }] }); // seen again, most recently
+          const { summary } = (await end(name, session.id)).body.session;
+          assert.deepEqual(summary.newVocabulary.map((w) => w.term), ['새말']);
+        });
+
+        it('the recap lists at most 10 words', async () => {
+          const { name } = await freshUser();
+          const session = await start(name);
+          for (let batch = 0; batch < 4; batch += 1) {
+            await say(name, session.id, { newVocabulary: [0, 1, 2].map((i) => ({ term: `단어${batch}-${i}`, translation: 'word' })) });
+          }
+          const { summary } = (await end(name, session.id)).body.session;
+          assert.equal(summary.newVocabulary.length, 10);
+        });
+
+        it('an empty session makes no call and is abandoned (AC2, G7)', async () => {
+          const { name, id } = await freshUser();
+          const session = await start(name);
+          const before = await todayRow(id);
+          const res = await end(name, session.id);
+          assert.equal(res.status, 200);
+          assert.equal(summaryCalls.length, 0);
+          assert.equal(res.body.session.status, 'abandoned');
+          assert.equal(res.body.session.summary, null);
+          assert.ok(res.body.session.endedAt);
+          assert.equal(res.body.session.xpEarned, 0);
+          assert.equal((await todayRow(id)).aiOtherCalls, before.aiOtherCalls);
+          assert.equal(await db.TutorMessage.count({ where: { sessionId: session.id } }), 1, 'saveHistory on: the opening line stays');
+        });
+
+        it('no feedback → no call, completed, the fixed tip in each language (AC2)', async () => {
+          const english = await freshUser();
+          const englishSession = await start(english.name);
+          await say(english.name, englishSession.id);
+          const before = await todayRow(english.id);
+          const res = await end(english.name, englishSession.id);
+          assert.equal(summaryCalls.length, 0);
+          assert.equal(res.body.session.status, 'completed');
+          assert.deepEqual(res.body.session.summary.commonMistakes, []);
+          assert.deepEqual(res.body.session.summary.tips, [FIXED_TIPS.English]);
+          assert.equal((await todayRow(english.id)).aiOtherCalls, before.aiOtherCalls, 'no AI call, nothing counted');
+
+          const korean = await freshUser({ native_language: 'Korean', target_language: 'English' });
+          const koreanSession = await start(korean.name);
+          await say(korean.name, koreanSession.id);
+          const koreanRes = await end(korean.name, koreanSession.id);
+          assert.deepEqual(koreanRes.body.session.summary.tips, [FIXED_TIPS.Korean]);
+        });
+
+        it('falls back to the fixed tip when the model returns no tips', async () => {
+          const { name } = await freshUser();
+          const session = await start(name);
+          await say(name, session.id, { feedback: [GRAMMAR] });
+          summaryImpl = () => ({ ...defaultSummary(), tips: [] });
+          const { summary } = (await end(name, session.id)).body.session;
+          assert.deepEqual(summary.tips, [FIXED_TIPS.English]);
+          assert.equal(summary.commonMistakes.length, 1);
+        });
+
+        it('a second /end → 409 with no second call or bonus (AC2)', async () => {
+          const { name, id } = await freshUser();
+          const session = await start(name);
+          await sayTimes(name, session.id, 5, { feedback: [GRAMMAR] });
+          assert.equal((await end(name, session.id)).status, 200);
+          const after = await accountOf(id);
+          summaryCalls = [];
+
+          const again = await end(name, session.id);
+          assert.equal(again.status, 409);
+          assert.equal(again.body.code, 'SESSION_NOT_ACTIVE');
+          assert.equal(summaryCalls.length, 0);
+          assert.equal((await accountOf(id)).xp, after.xp);
+
+          const empty = await start(name);
+          assert.equal((await end(name, empty.id)).status, 200);
+          assert.equal((await end(name, empty.id)).status, 409, 'an abandoned session has ended too');
+        });
+
+        it('bonus: 5 messages → +10 everywhere it is counted (AC3)', async () => {
+          const { name, id } = await freshUser();
+          const session = await start(name);
+          await sayTimes(name, session.id, 5);
+          const account = await accountOf(id);
+          const today = await todayRow(id);
+
+          const { session: ended } = (await end(name, session.id)).body;
+          assert.equal(ended.xpEarned, 20);
+          assert.equal(ended.summary.stats.xpEarned, 20, 'the recap includes the bonus');
+          assert.equal((await accountOf(id)).xp, account.xp + 10);
+          const after = await todayRow(id);
+          assert.equal(after.tutorXpEarned, today.tutorXpEarned + 10);
+          assert.equal(after.xpEarned, today.xpEarned + 10);
+          assert.equal(after.tutorSessions, today.tutorSessions, 'the session was counted at its first message');
+          assert.equal(after.tutorMessages, today.tutorMessages);
+        });
+
+        it('bonus: 4 messages → none (AC3)', async () => {
+          const { name, id } = await freshUser();
+          const session = await start(name);
+          await sayTimes(name, session.id, 4);
+          const account = await accountOf(id);
+          const { session: ended } = (await end(name, session.id)).body;
+          assert.equal(ended.status, 'completed');
+          assert.equal(ended.xpEarned, 8);
+          assert.equal((await accountOf(id)).xp, account.xp);
+        });
+
+        it('bonus: trimmed by the daily cap, and zero once it is reached (AC3)', async () => {
+          const { name, id } = await freshUser();
+          const session = await start(name);
+          await sayTimes(name, session.id, 5);
+          await setToday(id, { tutorXpEarned: 97 });
+          const account = await accountOf(id);
+          const { session: ended } = (await end(name, session.id)).body;
+          assert.equal(ended.xpEarned, 13);
+          assert.equal((await accountOf(id)).xp, account.xp + 3);
+          assert.equal((await todayRow(id)).tutorXpEarned, 100);
+
+          const capped = await start(name);
+          await sayTimes(name, capped.id, 5);
+          const accountAtCap = await accountOf(id);
+          const cappedEnd = (await end(name, capped.id)).body.session;
+          assert.equal(cappedEnd.xpEarned, 0);
+          assert.equal((await accountOf(id)).xp, accountAtCap.xp);
+          assert.equal((await todayRow(id)).tutorXpEarned, 100);
+        });
+
+        it('the bonus levels the account up', async () => {
+          const { name, id } = await freshUser();
+          const session = await start(name);
+          await sayTimes(name, session.id, 5);
+          await db.UserAccount.update({ xp: 495, level: 1 }, { where: { id } });
+          await end(name, session.id);
+          const account = await accountOf(id);
+          assert.deepEqual([account.level, account.xp], [2, 5]);
+        });
+
+        it('saveHistory=false: no messages remain, counts and recap stay (AC4)', async () => {
+          const { name } = await freshUser();
+          const session = await start(name, { saveHistory: false });
+          await sayTimes(name, session.id, 5, { feedback: [GRAMMAR], newVocabulary: [{ term: '잔', translation: 'cup' }] });
+
+          const res = await end(name, session.id);
+          assert.equal(res.status, 200);
+          assert.equal(await db.TutorMessage.count({ where: { sessionId: session.id } }), 0);
+          const { session: ended } = res.body;
+          assert.equal(ended.messageCount, 5);
+          assert.equal(ended.xpEarned, 20);
+          assert.deepEqual(ended.summary.stats.corrections, { grammar: 5, vocabulary: 0, spelling: 0 }, 'counted before deleting');
+          assert.equal(ended.summary.commonMistakes.length, 1);
+          assert.equal(summaryCalls[0].feedbackItems.length, 5);
+          assert.deepEqual(ended.summary.newVocabulary, [{ term: '잔', translation: 'cup', timesSeen: 5 }]);
+
+          const reopened = (await api('GET', `/sessions/${session.id}`, { as: name })).body;
+          assert.deepEqual(reopened.messages, []);
+          assert.deepEqual(reopened.session.summary, ended.summary);
+        });
+
+        it('saveHistory=false: an empty session loses its opening line too (AC4, D4)', async () => {
+          const { name } = await freshUser();
+          const session = await start(name, { saveHistory: false });
+          const res = await end(name, session.id);
+          assert.equal(res.body.session.status, 'abandoned');
+          assert.equal(await db.TutorMessage.count({ where: { sessionId: session.id } }), 0);
+        });
+
+        it('uses saveHistory as PATCHed before the end', async () => {
+          const { name } = await freshUser();
+          const session = await start(name);
+          await say(name, session.id);
+          await api('PATCH', `/sessions/${session.id}`, { as: name, body: { saveHistory: false } });
+          await end(name, session.id);
+          assert.equal(await db.TutorMessage.count({ where: { sessionId: session.id } }), 0);
+        });
+
+        it('403 for another user, 404 for an unknown id (AC5)', async () => {
+          const { name } = await freshUser();
+          const rival = await freshUser();
+          const session = await start(name);
+          await say(name, session.id, { feedback: [GRAMMAR] });
+          const res = await end(rival.name, session.id);
+          assert.equal(res.status, 403);
+          assert.equal(res.body.code, 'FORBIDDEN');
+          assert.equal(summaryCalls.length, 0);
+          assert.equal((await db.TutorSession.findByPk(session.id)).status, 'active');
+          assert.equal((await end(name, 99999999)).status, 404);
+          assert.equal((await end(name, 'abc')).status, 404);
+        });
+
+        it('the 21st other AI call of the day → 429 and the session stays active (AC6, D2)', async () => {
+          const { name, id } = await freshUser();
+          const session = await start(name);
+          await say(name, session.id, { feedback: [GRAMMAR] });
+          await setToday(id, { aiOtherCalls: 20 });
+
+          const res = await end(name, session.id);
+          assert.equal(res.status, 429);
+          assert.equal(res.body.code, 'RATE_LIMITED');
+          assert.equal(res.body.scope, 'user');
+          assert.ok(res.body.retryAfterSeconds > 0);
+          assert.equal(summaryCalls.length, 0);
+          assert.equal((await db.TutorSession.findByPk(session.id)).status, 'active');
+          assert.equal((await todayRow(id)).aiOtherCalls, 20);
+
+          await setToday(id, { aiOtherCalls: 19 });
+          assert.equal((await end(name, session.id)).status, 200, 'the 20th is allowed');
+          assert.equal((await todayRow(id)).aiOtherCalls, 20);
+        });
+
+        it('sessions that need no AI call still end at the limit (D2)', async () => {
+          const { name, id } = await freshUser();
+          const empty = await start(name);
+          const noFeedback = await start(name);
+          await say(name, noFeedback.id);
+          await setToday(id, { aiOtherCalls: 20 });
+          assert.equal((await end(name, empty.id)).body.session.status, 'abandoned');
+          assert.equal((await end(name, noFeedback.id)).body.session.status, 'completed');
+        });
+
+        it('a gateway error changes nothing, and retrying works (D2)', async () => {
+          const { name, id } = await freshUser();
+          const session = await start(name, { saveHistory: false });
+          await sayTimes(name, session.id, 5, { feedback: [GRAMMAR] });
+          const account = await accountOf(id);
+          const today = await todayRow(id);
+
+          summaryImpl = () => { throw new LlmError('AI_UNAVAILABLE', 'The AI tutor is not available right now.'); };
+          const down = await end(name, session.id);
+          assert.equal(down.status, 503);
+          assert.equal(down.body.code, 'AI_UNAVAILABLE');
+
+          summaryImpl = () => { throw new LlmError('RATE_LIMITED', 'The AI tutor is busy right now.', { retryAfterSeconds: 42 }); };
+          const busy = await end(name, session.id);
+          assert.equal(busy.status, 429);
+          assert.deepEqual([busy.body.scope, busy.body.retryAfterSeconds], ['service', 42]);
+
+          const stored = await db.TutorSession.findByPk(session.id, { raw: true });
+          assert.deepEqual([stored.status, stored.summary, stored.endedAt, stored.xpEarned], ['active', null, null, 10]);
+          assert.equal(await db.TutorMessage.count({ where: { sessionId: session.id } }), 11, 'messages kept for the retry');
+          assert.equal((await accountOf(id)).xp, account.xp);
+          assert.equal((await todayRow(id)).aiOtherCalls, today.aiOtherCalls, 'a failed call is not counted');
+
+          summaryImpl = undefined;
+          const retry = await end(name, session.id);
+          assert.equal(retry.status, 200);
+          assert.equal(retry.body.session.xpEarned, 20);
+          assert.equal(await db.TutorMessage.count({ where: { sessionId: session.id } }), 0);
+        });
+
+        it('ended by another request during the AI call → 409, one recap and one bonus (D7)', async () => {
+          const { name, id } = await freshUser();
+          const session = await start(name);
+          await sayTimes(name, session.id, 5, { feedback: [GRAMMAR] });
+          const account = await accountOf(id);
+          const today = await todayRow(id);
+
+          let inner;
+          summaryImpl = async () => {
+            summaryImpl = () => ({ ...defaultSummary(), tips: ['from the first request'] });
+            inner = await end(name, session.id); // the other request finishes while this one waits for the AI
+            return defaultSummary();
+          };
+          const outer = await end(name, session.id);
+
+          assert.equal(inner.status, 200);
+          assert.equal(outer.status, 409);
+          assert.equal(outer.body.code, 'SESSION_NOT_ACTIVE');
+          assert.equal(summaryCalls.length, 2, 'a double submit can use one extra Gemini call');
+          assert.equal((await accountOf(id)).xp, account.xp + 10);
+          const after = await todayRow(id);
+          assert.equal(after.tutorXpEarned - today.tutorXpEarned, 10);
+          assert.equal(after.aiOtherCalls - today.aiOtherCalls, 1);
+          assert.deepEqual((await api('GET', `/sessions/${session.id}`, { as: name })).body.session.summary.tips, ['from the first request']);
+        });
+
+        it('two real /end requests at once save one result', async () => {
+          const { name, id } = await freshUser();
+          const session = await start(name);
+          await sayTimes(name, session.id, 5, { feedback: [GRAMMAR] });
+          const account = await accountOf(id);
+          const results = await Promise.all([end(name, session.id), end(name, session.id)]);
+          assert.deepEqual(results.map((r) => r.status).sort(), [200, 409]);
+          assert.equal((await accountOf(id)).xp, account.xp + 10);
+        });
+
+        it('a message saved during the AI call is counted in the recap', async () => {
+          const { name } = await freshUser();
+          const session = await start(name);
+          await say(name, session.id, { feedback: [GRAMMAR] });
+          summaryImpl = async () => {
+            summaryImpl = undefined;
+            await say(name, session.id, { feedback: [{ ...GRAMMAR, type: 'vocabulary' }] });
+            return defaultSummary();
+          };
+          const { session: ended } = (await end(name, session.id)).body;
+          assert.equal(ended.messageCount, 2);
+          assert.equal(ended.summary.stats.learnerMessages, 2);
+          assert.deepEqual(ended.summary.stats.corrections, { grammar: 1, vocabulary: 1, spelling: 0 });
+        });
+
+        it('a first message saved just before the end\'s transaction gives a completed recap, not abandoned', async () => {
+          const { name } = await freshUser();
+          const session = await start(name);
+          const original = db.sequelize.transaction;
+          // /end has read 0 messages and is about to open its transaction when the message lands.
+          const hook = mock.method(db.sequelize, 'transaction', async function transaction(...args) {
+            hook.mock.restore();
+            await say(name, session.id, { feedback: [GRAMMAR] });
+            return original.apply(db.sequelize, args);
+          });
+          const res = await end(name, session.id);
+          assert.equal(res.status, 200, res.text);
+          assert.equal(res.body.session.status, 'completed');
+          assert.equal(res.body.session.summary.stats.learnerMessages, 1);
+          assert.deepEqual(res.body.session.summary.stats.corrections, { grammar: 1, vocabulary: 0, spelling: 0 });
+          assert.deepEqual(res.body.session.summary.commonMistakes, []);
+          assert.deepEqual(res.body.session.summary.tips, [FIXED_TIPS.English]);
+          assert.equal(summaryCalls.length, 0);
+        });
+
+        it('asks for the summary in the learner\'s native language; English when native = target', async () => {
+          const korean = await freshUser({ native_language: 'Korean', target_language: 'English', target_language_proficiency: 'Intermediate' });
+          const koreanSession = await start(korean.name);
+          await say(korean.name, koreanSession.id, { feedback: [GRAMMAR] });
+          await end(korean.name, koreanSession.id);
+          assert.deepEqual(
+            [summaryCalls[0].nativeLanguage, summaryCalls[0].targetLanguage, summaryCalls[0].level],
+            ['Korean', 'English', 'Intermediate'],
+          );
+
+          const same = await freshUser({ native_language: 'Korean', target_language: 'Korean' });
+          const sameSession = await start(same.name);
+          await say(same.name, sameSession.id, { feedback: [GRAMMAR] });
+          summaryCalls = [];
+          await end(same.name, sameSession.id);
+          assert.equal(summaryCalls[0].nativeLanguage, 'English');
+        });
+      });
     });
   });
 });
