@@ -133,6 +133,21 @@ export async function checkAndAwardBadges(userId) {
   return newlyEarned;
 }
 
+/**
+ * checkAndAwardBadges for each user in turn, for actions whose main write must not fail because
+ * of badges (accepting a friend request, task 036 D3). Errors are logged, never thrown. `award`
+ * is injectable for tests.
+ */
+export async function awardBadgesSafely(userIds, award = checkAndAwardBadges) {
+  for (const userId of userIds) {
+    try {
+      await award(userId);
+    } catch (err) {
+      console.warn(`awardBadgesSafely(${userId}) failed:`, err.message);
+    }
+  }
+}
+
 export async function incrementGameStat(userId, statKey, amount = 1) {
   const user = await db.UserAccount.findByPk(userId);
   if (!user) return;

@@ -10,6 +10,7 @@ import db from '../models/index.js';
 import { endUserSession } from '../config/session.js';
 import { createZoomMeeting, hasZoomConfig } from '../Service/zoomService.js';
 import { recordEvent } from '../Service/activityFeedService.js';
+import { awardBadgesSafely } from '../Service/milestoneService.js';
 import { forViewer, withoutPrivateFields } from '../Service/profilePrivacy.js';
 import agoraToken from 'agora-token';
 
@@ -1071,6 +1072,8 @@ let acceptFriendRequest = async (req, res) => {
         { transaction }
       );
     });
+    // After the commit, so the accepted row counts. Silent: badge_earned events, no response change (task 036, D3).
+    await awardBadgesSafely([request.requesterId, request.recipientId]);
 
     return res.status(200).json({ message: 'Friend request accepted' });
   } catch (err) {

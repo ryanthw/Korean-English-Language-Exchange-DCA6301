@@ -1,6 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { shapeDashboardMilestones } from '../src/Service/milestoneService.js';
+import { awardBadgesSafely, shapeDashboardMilestones } from '../src/Service/milestoneService.js';
 
 // A getAllBadgesWithProgress row.
 const badge = (id, criteriaValue, currentProgress, extra = {}) => ({
@@ -81,5 +81,28 @@ describe('shapeDashboardMilestones', () => {
   test('a missing icon is null; a badge with a non-positive goal is never in next', () => {
     const { next } = shapeDashboardMilestones([badge(1, 0, 0), badge(2, 3, 1, { icon: undefined })]);
     assert.deepEqual(next.map((b) => [b.badgeId, b.icon]), [[2, null]]);
+  });
+});
+
+describe('awardBadgesSafely (task 036, D3)', () => {
+  test('awards each user in order', async () => {
+    const calls = [];
+    await awardBadgesSafely([7, 3], async (id) => { calls.push(id); });
+    assert.deepEqual(calls, [7, 3]);
+  });
+
+  test("one user's failure doesn't stop the next or reject", async () => {
+    const calls = [];
+    const warn = console.warn;
+    console.warn = () => {};
+    try {
+      await awardBadgesSafely([7, 3], async (id) => {
+        calls.push(id);
+        if (id === 7) throw new Error('boom');
+      });
+    } finally {
+      console.warn = warn;
+    }
+    assert.deepEqual(calls, [7, 3]);
   });
 });

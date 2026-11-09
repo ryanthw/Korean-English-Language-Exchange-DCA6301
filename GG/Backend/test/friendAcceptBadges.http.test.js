@@ -1,0 +1,131 @@
+// HTTP test for task 036 (D6KELE-55, D3): accepting a friend request awards met badges
+// ("Social Butterfly") to both users, silently: the response body is unchanged and each user gets
+// a badge_earned activity event. Rejecting awards nothing. Runs only when DB_HOST is set.
+import { test, describe, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import session from 'express-session';
+
+const SECRET = 'test-only-session-secret';
+process.env.SESSION_SECRET = SECRET;
+
+const hasDb = Boolean(process.env.DB_HOST);
+
+describe('accepting a friend request awards badges', { skip: !hasDb && 'DB_HOST not set' }, () => {
+  const store = new session.MemoryStore();
+  let db;
+  let pool;
+  let server;
+  let baseUrl;
+  let cookieName;
+  let butterfly;
+  const users = {};
+  const requests = [];
+
+  const createUser = async (label) => {
+    const user = await db.UserAccount.create({
+      email: `test+${crypto.randomUUID()}@example.com`,
+      firstName: `Fab${label}`,
+      lastName: 'Badges',
+    });
+    // FriendsModel's FKs point at UserProfile, and accept writes a FriendsModel row.
+    await db.sequelize.query(
+      'INSERT INTO UserProfile (id, profession, default_time_zone, createdAt, updatedAt) VALUES (?, ?, ?, NOW(), NOW())',
+      { replacements: [user.id, 'Student', 'America/New_York'] }
+    );
+    users[label] = user;
+    return user;
+  };
+
+  const pendingRequest = async (from, to) => {
+    const r = await db.FriendRequest.create({
+      requesterId: from.id, recipientId: to.id,
+      pairUser1Id: Math.min(from.id, to.id), pairUser2Id: Math.max(from.id, to.id), status: 'pending',
+    });
+    requests.push(r);
+    return r;
+  };
+
+  /** Puts a session for `userId` straight into the store; returns its signed cookie. */
+  const seedSession = async (userId) => {
+    const sid = crypto.randomUUID();
+    const sess = {
+      cookie: { originalMaxAge: 3600000, expires: new Date(Date.now() + 3600000).toISOString(), httpOnly: true, path: '/' },
+      userId,
+    };
+    await new Promise((resolve, reject) => store.set(sid, sess, (err) => (err ? reject(err) : resolve())));
+    const signature = crypto.createHmac('sha256', SECRET).update(sid).digest('base64').replace(/=+$/, '');
+    return `${cookieName}=${encodeURIComponent(`s:${sid}.${signature}`)}`;
+  };
+
+  const respond = async (request, action, user) =>
+    fetch(`${baseUrl}/api/v1/friendRequests/${request.id}/${action}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Cookie: await seedSession(user.id) },
+      body: JSON.stringify({ userId: user.id }),
+    });
+
+  const badgeNames = async (user) => {
+    const rows = await db.UserBadge.findAll({ where: { userId: user.id }, include: [{ model: db.Badge, as: 'badge' }] });
+    return rows.map((ub) => ub.badge.name).sort();
+  };
+
+  const badgeEvents = (user) =>
+    db.ActivityEvent.findAll({ where: { recipientId: user.id, eventType: 'badge_earned' }, raw: true });
+
+  before(async () => {
+    // Imported after SESSION_SECRET is set.
+    const { createApp } = await import('../src/app.js');
+    ({ SESSION_COOKIE_NAME: cookieName } = await import('../src/config/session.js'));
+    ({ default: db } = await import('../src/models/index.js'));
+    ({ pool } = await import('../src/config/connectDB.js'));
+    const { syncBadgeDefinitions } = await import('../src/Service/milestoneService.js');
+    await syncBadgeDefinitions();
+    butterfly = await db.Badge.findOne({ where: { name: 'Social Butterfly' } });
+
+    for (const label of ['asker', 'accepter', 'hopeful', 'decliner']) await createUser(label);
+
+    server = createApp({ sessionStore: store }).listen(0);
+    await new Promise((resolve) => server.once('listening', resolve));
+    baseUrl = `http://127.0.0.1:${server.address().port}`;
+  });
+
+  after(async () => {
+    server?.close();
+    const ids = Object.values(users).map((u) => u.id);
+    if (ids.length) {
+      await db.ActivityEvent.destroy({ where: { recipientId: ids } });
+      await db.UserBadge.destroy({ where: { userId: ids } });
+      if (requests.length) await db.FriendRequest.destroy({ where: { id: requests.map((r) => r.id) } });
+      await db.sequelize.query('DELETE FROM FriendsModel WHERE user1_ID IN (?) OR user2_ID IN (?)', { replacements: [ids, ids] });
+      await db.sequelize.query('DELETE FROM UserProfile WHERE id IN (?)', { replacements: [ids] });
+      await db.UserAccount.destroy({ where: { id: ids } });
+    }
+    await db?.sequelize.close().catch(() => {});
+    await Promise.resolve(pool?.end?.()).catch(() => {});
+  });
+
+  test('accept: both users get Social Butterfly and a badge_earned event; the body is unchanged', async () => {
+    const request = await pendingRequest(users.asker, users.accepter);
+    const res = await respond(request, 'accept', users.accepter);
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), { message: 'Friend request accepted' });
+
+    for (const user of [users.asker, users.accepter]) {
+      assert.deepEqual(await badgeNames(user), ['Social Butterfly'], user.firstName);
+      const events = await badgeEvents(user);
+      assert.equal(events.length, 1, user.firstName);
+      assert.equal(events[0].entityId, butterfly.id);
+    }
+  });
+
+  test('reject: no badges, no badge events', async () => {
+    const request = await pendingRequest(users.hopeful, users.decliner);
+    const res = await respond(request, 'reject', users.decliner);
+    assert.equal(res.status, 200);
+    for (const user of [users.hopeful, users.decliner]) {
+      assert.deepEqual(await badgeNames(user), [], user.firstName);
+      assert.equal((await badgeEvents(user)).length, 0, user.firstName);
+    }
+  });
+});
