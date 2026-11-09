@@ -321,26 +321,35 @@ describe('logged in as A, acting as A is not blocked', { skip: hasDb ? false : '
 });
 
 describe('removeTrueFriend records the session user', { skip: hasDb ? false : 'DB_HOST not set; runs in CI' }, () => {
-  // FriendsModel references UserProfile, so use two existing profiles with no friendship or request
-  // rows between them; the test only deletes rows for that pair, which it created.
+  // FriendsModel references UserProfile, so this creates its own two users and profiles. Picking
+  // existing profiles could grab another test file's temporary users while that file deletes them
+  // (D6KELE-56), and a fresh sample DB has no such pair, so the test used to skip.
   let pair;
-  const clear = async () => {
-    if (!pair) return;
-    await pool.execute('DELETE FROM FriendsModel WHERE user1_ID = ? AND user2_ID = ?', pair);
-    await pool.execute('DELETE FROM FriendRequest WHERE pairUser1Id = ? AND pairUser2Id = ?', pair);
-  };
   before(async () => {
-    const [rows] = await pool.execute(`
-      SELECT p1.id AS a, p2.id AS b FROM UserProfile p1 JOIN UserProfile p2 ON p1.id < p2.id
-      WHERE NOT EXISTS (SELECT 1 FROM FriendsModel f WHERE f.user1_ID = p1.id AND f.user2_ID = p2.id)
-        AND NOT EXISTS (SELECT 1 FROM FriendRequest r WHERE r.pairUser1Id = p1.id AND r.pairUser2Id = p2.id)
-      LIMIT 1`);
-    if (rows.length) pair = [rows[0].a, rows[0].b];
+    const ids = [];
+    for (const label of ['Caller', 'Partner']) {
+      const user = await db.UserAccount.create({
+        email: `test+${crypto.randomUUID()}@example.com`,
+        firstName: `Guard${label}`,
+        lastName: 'Test',
+      });
+      await db.sequelize.query(
+        'INSERT INTO UserProfile (id, profession, default_time_zone, createdAt, updatedAt) VALUES (?, ?, ?, NOW(), NOW())',
+        { replacements: [user.id, 'Student', 'UTC'] }
+      );
+      ids.push(user.id);
+    }
+    pair = ids.sort((x, y) => x - y);
   });
-  after(clear);
+  after(async () => {
+    if (!pair) return;
+    await pool.execute('DELETE FROM FriendsModel WHERE user1_ID IN (?, ?) OR user2_ID IN (?, ?)', [...pair, ...pair]);
+    await pool.execute('DELETE FROM FriendRequest WHERE pairUser1Id = ? AND pairUser2Id = ?', pair);
+    await db.sequelize.query('DELETE FROM UserProfile WHERE id IN (?)', { replacements: [pair] });
+    await db.UserAccount.destroy({ where: { id: pair } });
+  });
 
-  test('the caller sends the partner as userId1: the row says the caller removed it', async (t) => {
-    if (!pair) return t.skip('no two profiles without a friendship row');
+  test('the caller sends the partner as userId1: the row says the caller removed it', async () => {
     const [caller, partner] = pair;
     await pool.execute('INSERT INTO FriendsModel (user1_ID, user2_ID) VALUES (?, ?)', pair);
     const cookie = await seedSession(caller);

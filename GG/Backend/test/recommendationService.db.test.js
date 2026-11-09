@@ -143,8 +143,11 @@ describe('recommendationService', { skip: !hasDb && 'DB_HOST not set' }, () => {
   });
 
   test('quests: active individual quests with this user\'s progress, completed ones dropped', async () => {
+    // A gameType of their own: with gameType NULL ("any game"), every POST /api/quests/user/increment
+    // from another test file would write progress for them while this file deletes them (D6KELE-56).
+    const gameType = `rec-${crypto.randomUUID().slice(0, 8)}`;
     const make = async (fields) => {
-      const quest = await db.Quest.create({ title: `Test quest ${crypto.randomUUID()}`, description: 'test', type: 'individual', goal: 3, resetType: 'permanent', ...fields });
+      const quest = await db.Quest.create({ title: `Test quest ${crypto.randomUUID()}`, description: 'test', type: 'individual', gameType, goal: 3, resetType: 'permanent', ...fields });
       created.quests.push(quest);
       return quest;
     };
