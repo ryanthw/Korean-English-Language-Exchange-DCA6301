@@ -47,27 +47,32 @@ export async function syncBadgeDefinitions() {
   }
 }
 
-async function getUserStat(userId, criteriaType) {
+// Criteria types read from the UserAccount row (gameStats, level).
+const ACCOUNT_CRITERIA = new Set([
+  'games_played',
+  'term_matching_played',
+  'grammar_quiz_played',
+  'pronunciation_played',
+  'perfect_score',
+  'level_reached',
+]);
+
+/** A badge stat read from a UserAccount row; no account (no such user) → 0 (task 036). */
+export function statFromAccount(account, criteriaType) {
+  if (!account) return 0;
+  if (criteriaType === 'level_reached') return account.level || 1;
+  const stats = account.gameStats ? (typeof account.gameStats === 'string' ? JSON.parse(account.gameStats) : account.gameStats) : {};
+  return stats[criteriaType] || 0;
+}
+
+/** `loadAccount` lets a caller share one account load across criteria types (task 036). */
+async function getUserStat(userId, criteriaType, loadAccount = () => db.UserAccount.findByPk(userId)) {
   try {
+    if (ACCOUNT_CRITERIA.has(criteriaType)) return statFromAccount(await loadAccount(), criteriaType);
+
     const { Op } = await import('sequelize');
 
     switch (criteriaType) {
-      case 'games_played':
-      case 'term_matching_played':
-      case 'grammar_quiz_played':
-      case 'pronunciation_played':
-      case 'perfect_score': {
-        const user = await db.UserAccount.findByPk(userId);
-        if (!user) return 0;
-        const stats = user.gameStats ? (typeof user.gameStats === 'string' ? JSON.parse(user.gameStats) : user.gameStats) : {};
-        return stats[criteriaType] || 0;
-      }
-
-      case 'level_reached': {
-        const user = await db.UserAccount.findByPk(userId);
-        return user ? (user.level || 1) : 0;
-      }
-
       case 'friends_count': {
         if (!db.FriendsModel) return 0;
         return await db.FriendsModel.count({ where: { [Op.or]: [{ user1_ID: userId }, { user2_ID: userId }] } });
@@ -170,10 +175,13 @@ export async function getAllBadgesWithProgress(userId) {
   const earnedSet = new Set(userBadges.map(ub => ub.badgeId));
   // Badges share criteria types (5 use games_played…), so look each stat up once per call.
   const stats = new Map();
+  // Six of those types read the same UserAccount row: load it once, on first use (task 036).
+  let account;
+  const loadAccount = () => (account ??= db.UserAccount.findByPk(userId));
 
   const result = [];
   for (const badge of badges) {
-    if (!stats.has(badge.criteriaType)) stats.set(badge.criteriaType, await getUserStat(userId, badge.criteriaType));
+    if (!stats.has(badge.criteriaType)) stats.set(badge.criteriaType, await getUserStat(userId, badge.criteriaType, loadAccount));
     const stat = stats.get(badge.criteriaType);
     result.push({
       id: badge.id,
