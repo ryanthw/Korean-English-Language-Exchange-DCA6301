@@ -1,6 +1,6 @@
 # Plan — Task 038: availability autosave (D6KELE-69)
 
-Status: **agent-proposed; awaiting decisions D1–D3 from the ticket owner, Ryan Walker.**
+Status: **agent-proposed; D1–D3 decided by the ticket owner, Ryan Walker, 2026-11-09 (all as recommended: D1a, D2a, D3b). Plan approved.**
 
 ## Findings
 
@@ -9,6 +9,7 @@ Status: **agent-proposed; awaiting decisions D1–D3 from the ticket owner, Ryan
 3. A save during an edit has a race if we use a "dirty" flag that's cleared after the PUT. If the user edits while a PUT is in flight, clearing the flag when that PUT resolves would skip the newer edit. Comparing against a **snapshot of the last saved/loaded slots** avoids that, and it also covers the ticket's optional "skip the PUT when nothing changed".
 4. Failed autosaves are silent today (`catch {}` with "retried on next change"). Not in the ticket's scope; noted under D3.
 5. Only `Schedule.tsx` writes availability, so there are no other writers to keep in sync.
+7. **Found while testing: the load error never reached `Schedule.tsx`.** `getUserAvailability` (`src/api/availabilityApi.ts`) caught every error and returned `[]`. So the "Could not load your availability" toast in `loadMine` never showed, and a failed load looked exactly like "no availability". With only the autosave fix, nothing is saved on load, but the user's first painted cell would still PUT a one-slot list over everything they had. Fix: `getUserAvailability` now throws. Its only other caller, the partner view in the schedule modal (`Schedule.tsx:216`), already catches and falls back to an empty set, so that view behaves as before.
 6. The frontend has no unit test runner (`build`, `typecheck`, `verify`, `lint` only). As in task 035, verification is lint + verify + a manual Chrome check of the network requests.
 
 ## Decisions
@@ -31,6 +32,8 @@ All in `GG/Frontend/src/app/components/Schedule.tsx`:
 3. **Error UI (D1).** When `availStatus === 'error'`, the grid area shows the message + a Retry button (`loadMine()`), styled with the existing button classes in this file. "Schedule a meeting" is disabled unless `availStatus === 'ready'`.
 4. **Language switch (D2a).** `loadMine` reads `t` from a ref, with dependencies `[userId]`.
 
+5. **`getUserAvailability` throws on failure** (finding 7) instead of returning `[]`.
+
 The pure snapshot helper goes in `GG/Frontend/src/lib/scheduleAvailability.ts` next to `gridKeysToApiSlots` (`availabilitySnapshot(keys: Set<string>): string`).
 
 No backend, API, or schema change.
@@ -49,3 +52,21 @@ No backend, API, or schema change.
 
 - `availStatus` replaces some uses of `loadAvail` in the JSX. I'll keep the spinner and the button-disable behaviour identical apart from the new error state.
 - A user who has never set availability gets `[]` from a successful load; that's `'ready'` with an empty snapshot, and their first paint saves as today.
+
+## Results (2026-11-09)
+
+Implemented as planned, plus finding 7.
+
+- `npm run lint`: passes.
+- `npm run verify`: build passes. `tsc` reports the same 63 errors on this branch as on `main` (compared file by file); none are new. Two of them are in `Schedule.tsx` lines 375/379, in the meeting-creation code this task doesn't touch.
+- **Manual, Chrome, both dev servers, throwaway user (`t038a.*@example.test`) with 3 seeded slots.** Requests were read from the network log. A failing GET/PUT was simulated by patching the page's `XMLHttpRequest` to send that one request to an unreachable host, then reopening the page through in-app navigation. That's equivalent to DevTools request blocking.
+  - **AC1:** reloading `/schedule` sends only `GET …/availability`; no PUT after 3 s.
+  - **D2:** switching EN→KO sends no request.
+  - **AC3:** drag-painting Tue 11–13 sends exactly one PUT; the DB then has 6 slots.
+  - **AC2:** with the GET failing, the card shows "내 일정을 불러오지 못했습니다." and 다시 시도 (Retry), with no grid. "Schedule a meeting" is disabled and no PUT is sent. After unblocking, Retry loads all 6 slots, still with no PUT; the DB is unchanged.
+  - **D3:** with the PUT failing, painting a cell shows the toast "가능 시간을 저장하지 못했습니다". After unblocking, one more paint sends one PUT that saves **both** cells (8 slots).
+  - **Snapshot:** painting a cell then double-clicking it off within 600 ms sends no PUT. Removing a saved cell sends one PUT.
+  - **AC4:** in a 360 px same-origin iframe, the error state fits in KO and EN with no horizontal scroll (`scrollWidth` 356). Switching language keeps the error state (no reload, D2).
+- Before finding 7's fix, the failing-GET run showed an empty, editable grid with no error. That's how the swallowed error was found.
+
+**Not run:** nothing else; there's no backend change.
