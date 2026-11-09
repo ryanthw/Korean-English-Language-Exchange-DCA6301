@@ -107,9 +107,10 @@ Implemented as planned (D1a). The only source change is `src/config/connectDB.js
   - Old code with the **local docker DB's global `time_zone` set to `-05:00`** to mimic production: **fails** with `createdAt 2026-11-09T09:27:11-05:00 is -300 min from the real time`. That's the production bug.
   - Fixed: passes with the DB on UTC and on `-05:00`.
   - The DB's global zone was restored to `SYSTEM` after each run.
-- **Full suite with `DB_HOST`:** branch 663/671; `main`'s code (`connectDB.js` reverted, same DB) 659/671. **No failure occurs only on the branch.**
-  - The 7 failures common to both are AI Tutor DB tests. My local DB couldn't apply tutor migrations 30/31: my running dev server's `sequelize.sync()` had already created the tutor tables (see `development.md` → migrations order).
-  - Two more failures appeared only in the `main` run: the known flaky quest-XP race and one tutor test.
+- **Full suite with `DB_HOST`, on a fully migrated dev DB:** **671/671 pass** on the branch.
+  - An earlier run reported 663/671 on the branch and 659/671 on `main`'s code, with no failure occurring only on the branch. Those failures were AI Tutor DB tests plus the known flaky quest-XP race. They came from my local DB, not this change.
+  - The cause: my running dev server's `sequelize.sync()` had created the tutor tables before migrations 30/31 could run (see `development.md` → migrations order).
+  - After dropping the sync-created tables on the local DB and running `npm run migrate`, so that 30 and 31 applied, the suite passes in full.
 - `npm run verify` (no DB): 536/536. `npm run lint`: clean.
 - **AC3:** the `upcomingService` meeting tests pass on the branch. Meeting `startsAt`/`endsAt` come from `TIME` columns plus the viewer's zone, so the driver's zone never touches them.
 
