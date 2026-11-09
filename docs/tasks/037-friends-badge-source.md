@@ -1,12 +1,12 @@
-# Task 036 — Friends badges count FriendRequest, not legacy FriendsModel (backend)
+# Task 037 — Friends badges count FriendRequest, not legacy FriendsModel (backend)
 
 | | |
 |---|---|
 | Source | Jira **D6KELE-55** "Friends badges should count FriendRequest, not legacy FriendsModel - Backend" (Epic D6KELE-4). Follow-up from D6KELE-44 / PR #19, [task 015 plan](015-social-milestones-plan.md) D6 |
 | Specs | [data-model.md](../data-model.md) (FriendRequest is the source of truth), [features/home-dashboard.md](../features/home-dashboard.md) → Definitions → Friends, `SocialStats.friends` |
 | Owner / reviewers | Owner: Ryan Walker. Reporter: Davis Ryan. Reviewers: TBD |
-| Branch | `task/036-friends-badge-source` |
-| Plan | [036-friends-badge-source-plan.md](036-friends-badge-source-plan.md) |
+| Branch | `task/037-friends-badge-source` |
+| Plan | [037-friends-badge-source-plan.md](037-friends-badge-source-plan.md) |
 
 ## Why
 

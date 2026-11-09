@@ -1,5 +1,5 @@
 // DB tests for milestoneService (task 015): getAllBadgesWithProgress's existing output (AC4)
-// and its query count, and getDashboardMilestones (AC3). Task 036: friends_count counts accepted
+// and its query count, and getDashboardMilestones (AC3). Task 037: friends_count counts accepted
 // FriendRequest rows, as social.friends does. Run only when DB_HOST is set.
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -20,7 +20,7 @@ describe('milestoneService', { skip: !hasDb && 'DB_HOST not set' }, () => {
     pronunciation_played: 12,
     perfect_score: 1,
     level_reached: 6,
-    friends_count: 2, // accepted FriendRequest rows (task 036)
+    friends_count: 2, // accepted FriendRequest rows (task 037)
     quests_completed: 1,
   };
   const earnedAt = {
@@ -196,7 +196,7 @@ describe('milestoneService', { skip: !hasDb && 'DB_HOST not set' }, () => {
       assert.deepEqual(recent, []);
     });
   });
-  describe('friends_count counts accepted FriendRequest rows (task 036, D6KELE-55)', () => {
+  describe('friends_count counts accepted FriendRequest rows (task 037, D6KELE-55)', () => {
     const friendsBadges = async (userId) =>
       (await svc.getAllBadgesWithProgress(userId)).filter((b) => b.criteriaType === 'friends_count');
 

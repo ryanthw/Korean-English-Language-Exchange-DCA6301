@@ -85,7 +85,7 @@ async function findMostActivePartner(userId, since) {
 
 /**
  * The user's friends: accepted FriendRequest rows with the user on either side (FriendRequest is
- * the source of truth, data-model.md). The friends badges count the same way (task 036).
+ * the source of truth, data-model.md). The friends badges count the same way (task 037).
  */
 export function countFriends(userId) {
   const { Op } = db.Sequelize;

@@ -1,4 +1,4 @@
-// HTTP test for task 036 (D6KELE-55, D3): accepting a friend request awards met badges
+// HTTP test for task 037 (D6KELE-55, D3): accepting a friend request awards met badges
 // ("Social Butterfly") to both users, silently: the response body is unchanged and each user gets
 // a badge_earned activity event. Rejecting awards nothing. Runs only when DB_HOST is set.
 import { test, describe, before, after } from 'node:test';

@@ -1072,7 +1072,7 @@ let acceptFriendRequest = async (req, res) => {
         { transaction }
       );
     });
-    // After the commit, so the accepted row counts. Silent: badge_earned events, no response change (task 036, D3).
+    // After the commit, so the accepted row counts. Silent: badge_earned events, no response change (task 037, D3).
     await awardBadgesSafely([request.requesterId, request.recipientId]);
 
     return res.status(200).json({ message: 'Friend request accepted' });

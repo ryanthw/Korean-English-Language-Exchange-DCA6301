@@ -1,6 +1,8 @@
-# Plan — Task 036: friends badges count FriendRequest (D6KELE-55)
+# Plan — Task 037: friends badges count FriendRequest (D6KELE-55)
 
 Status: **agent-proposed; D1–D4 decided by the ticket owner, Ryan Walker, 2026-11-09 (D1, D2, D4 as recommended; D3 option (b), include award-on-accept; D3a as recommended, with pop-ups split into D6KELE-76). Plan approved 2026-11-09.**
+
+Numbered 037 because PR #43 (D6KELE-57) already uses 036. PR #43 also edits `getUserStat`; see "Merge with PR #43" below.
 
 ## Findings
 
@@ -102,3 +104,10 @@ Run against the docker dev DB (`DB_HOST=127.0.0.1`):
 - The production drift query (D2) belongs to the Sprint 2 deploy (D6KELE-68).
 
 Dev drift check: 1 `FriendsModel` row and 1 accepted `FriendRequest`, both for the same pair. 0 rows in either table without a match in the other. The 2 users holding "Social Butterfly" have 1 friend in each table.
+
+## Merge with PR #43 (D6KELE-57)
+
+PR #43 also changes `milestoneService.js` and `milestoneService.test.js`, and the two PRs conflict there. Whichever merges second resolves it like this:
+
+- `getUserStat`: keep #43's structure (`ACCOUNT_CRITERIA` / `statFromAccount` / `loadAccount`). Keep this PR's `case 'friends_count': return await countFriends(userId);` and remove the `const { Op } = await import('sequelize');` line, which nothing uses once the `FriendsModel` count is gone.
+- `milestoneService.test.js`: keep both new `describe` blocks and both names in the import.

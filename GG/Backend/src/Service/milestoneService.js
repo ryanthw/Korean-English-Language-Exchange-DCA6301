@@ -68,7 +68,7 @@ async function getUserStat(userId, criteriaType) {
       }
 
       case 'friends_count':
-        // Accepted FriendRequest rows, as the dashboard's social.friends (task 036, not FriendsModel).
+        // Accepted FriendRequest rows, as the dashboard's social.friends (task 037, not FriendsModel).
         return await countFriends(userId);
 
       case 'quests_completed': {
@@ -135,7 +135,7 @@ export async function checkAndAwardBadges(userId) {
 
 /**
  * checkAndAwardBadges for each user in turn, for actions whose main write must not fail because
- * of badges (accepting a friend request, task 036 D3). Errors are logged, never thrown. `award`
+ * of badges (accepting a friend request, task 037 D3). Errors are logged, never thrown. `award`
  * is injectable for tests.
  */
 export async function awardBadgesSafely(userIds, award = checkAndAwardBadges) {

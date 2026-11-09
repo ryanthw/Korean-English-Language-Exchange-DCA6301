@@ -84,7 +84,7 @@ describe('shapeDashboardMilestones', () => {
   });
 });
 
-describe('awardBadgesSafely (task 036, D3)', () => {
+describe('awardBadgesSafely (task 037, D3)', () => {
   test('awards each user in order', async () => {
     const calls = [];
     await awardBadgesSafely([7, 3], async (id) => { calls.push(id); });
