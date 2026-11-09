@@ -1,6 +1,7 @@
 import db from "../models/index.js";
 import { Op } from "sequelize";
 import { pool } from "../config/connectDB.js";
+import { recordMeetingConnected } from "../Service/meetingCallService.js";
 
 export const getMeetingsForUser = async (req, res) => {
 
@@ -47,4 +48,21 @@ export const getMeetingsForUser = async (req, res) => {
       details: err.toString()
     });
   }
+};
+
+// POST /api/v1/meetings/:meetingId/connected — the caller saw their partner in the call (task 030).
+// Identity is the session user. Recording failures never fail the call: answer 204 and log.
+export const reportMeetingConnected = async (req, res) => {
+  const meetingId = Number(req.params.meetingId);
+  if (!Number.isInteger(meetingId) || meetingId <= 0) {
+    return res.status(400).json({ code: "VALIDATION_ERROR", message: "Invalid meetingId" });
+  }
+  try {
+    const { status } = await recordMeetingConnected(req.user.id, meetingId);
+    if (status === "notFound") return res.status(404).json({ code: "NOT_FOUND", message: "Meeting not found." });
+    if (status === "forbidden") return res.status(403).json({ code: "FORBIDDEN", message: "You are not part of this meeting." });
+  } catch (err) {
+    console.error("Failed to record meeting call (non-fatal):", err.message);
+  }
+  return res.status(204).end();
 };

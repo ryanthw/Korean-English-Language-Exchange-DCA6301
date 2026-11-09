@@ -102,6 +102,14 @@ Any other user who appears in the response (partner suggestions, most active par
 
 The v5 `GET /api/v1/dashboard/:userId` was removed in task 009 (D6KELE-19): nothing in the frontend called it, and `GET /api/dashboard/summary` replaces it.
 
+## New endpoint — Scheduled call connected (task 030)
+
+`POST /api/v1/meetings/:meetingId/connected` — no body. The frontend calls it once per call-page visit, when the partner's stream first appears in a scheduled meeting (`/call/<numeric id>`). Direct calls (`direct-…`) are counted when the invite is accepted and must not call it.
+
+- Identity is the session (`req.user.id`); any `userId` in the body or query is ignored.
+- **204** always on success, including a repeat the same local day (nothing changes) and a recording failure (logged, never breaks the call). **400** `VALIDATION_ERROR` bad id, **401** not logged in, **403** `FORBIDDEN` unless the caller is the meeting's `user1_id` or `user2_id`, **404** `NOT_FOUND` unknown meeting.
+- Effect: `UserDailyActivity.callsCompleted` +1 for the caller only, on their local date (`default_time_zone`), once per user per meeting per day (`MeetingCallActivity`).
+
 ## AI rate limiting
 
 - Applies to every endpoint that calls the LLM Gateway (tutor messages, session start/end, AI assistant, translate).

@@ -109,6 +109,13 @@ Seeder: `src/seeders/seeder-TutorScenario.cjs`. Starter list (team decision 2026
 | recKey | VARCHAR(100) PK | e.g. `say-hi:31`, `badge:7` |
 | dismissedUntil | DATETIME | Card is hidden until this time (now + 24 h). Upsert on repeat dismissals |
 
+### `MeetingCallActivity` — scheduled-call dedupe (task 030, not in DDD Figure 6)
+| Column | Type | Notes |
+|---|---|---|
+| userId | INT PK, FK → useraccount, CASCADE | Composite PK (`userId`, `meetingId`, `activityDate`) |
+| meetingId | INT PK | `MeetingModel.id`. No FK (meetings are deleted by field values) |
+| activityDate | DATE PK | The user's local date. A row means that call already counted in `UserDailyActivity.callsCompleted`. Migration `33create-MeetingCallActivity.cjs` |
+
 ### New column on an existing table
 
 | Table.column | Type | Notes |
