@@ -144,12 +144,16 @@ describe('milestoneService', { skip: !hasDb && 'DB_HOST not set' }, () => {
       }
     });
 
-    test('runs one stat query per distinct criteriaType, not one per badge', async () => {
+    test('loads the account once and runs one query per other criteriaType (task 036)', async () => {
       const badges = await activeBadges();
-      const distinctTypes = new Set(badges.map((b) => b.criteriaType)).size;
+      const ACCOUNT_TYPES = new Set(['games_played', 'term_matching_played', 'grammar_quiz_played', 'pronunciation_played', 'perfect_score', 'level_reached']);
+      const types = [...new Set(badges.map((b) => b.criteriaType))];
+      const accountLoads = types.some((t) => ACCOUNT_TYPES.has(t)) ? 1 : 0;
+      const otherTypes = types.filter((t) => !ACCOUNT_TYPES.has(t)).length;
+      // 2 = the active badges and the user's earned badges. Today: 2 + 1 + 2 (friends, quests) = 5.
+      const expected = 2 + accountLoads + otherTypes;
       const n = await countQueries(() => svc.getAllBadgesWithProgress(users.seeded.id));
-      // 2 = the active badges and the user's earned badges.
-      assert.ok(n <= 2 + distinctTypes, `expected at most ${2 + distinctTypes} queries, got ${n}`);
+      assert.equal(n, expected, `expected ${expected} queries, got ${n}`);
     });
   });
 
