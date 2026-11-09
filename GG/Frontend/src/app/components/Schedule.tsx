@@ -12,6 +12,7 @@ import {
   GRID_DAYS,
   GRID_HOURS,
   apiSlotsToGridKeys,
+  availabilitySnapshot,
   gridKeysToApiSlots,
   gridTimeToApi,
   gridTimeEndApi,
@@ -76,7 +77,9 @@ export function Schedule() {
   const [view, setView] = useState<'availability' | 'meetings'>('availability');
   const [myKeys, setMyKeys] = useState<Set<string>>(new Set());
   const [friends, setFriends] = useState<FriendRow[]>([]);
-  const [loadAvail, setLoadAvail] = useState(false);
+  // 'ready' only after a successful load: autosave and editing need the saved slots first (task 038).
+  const [availStatus, setAvailStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  const loadAvail = availStatus === 'loading';
   const [isPaintingAvailability, setIsPaintingAvailability] = useState(false);
   const [paintAvailabilityTo, setPaintAvailabilityTo] = useState<boolean>(false);
 
@@ -95,19 +98,29 @@ export function Schedule() {
   const [weekOffset, setWeekOffset] = useState(0);
   const clickScheduleTimeoutRef = useRef<number | null>(null);
   const meetingCardClickTimeoutRef = useRef<number | null>(null);
+  // The slots as last loaded or saved; autosave only runs when the grid differs (task 038).
+  const savedSnapshotRef = useRef<string | null>(null);
+  // `t` is a new function on every LanguageProvider render; reading it through a ref keeps
+  // loadMine stable, so switching language doesn't reload availability (task 038, D2).
+  const tRef = useRef(t);
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
 
   const loadMine = useCallback(async () => {
     if (!userId) return;
-    setLoadAvail(true);
+    setAvailStatus('loading');
     try {
-      const slots = await getUserAvailability(userId);
-      setMyKeys(apiSlotsToGridKeys(slots));
+      const keys = apiSlotsToGridKeys(await getUserAvailability(userId));
+      savedSnapshotRef.current = availabilitySnapshot(keys);
+      setMyKeys(keys);
+      setAvailStatus('ready');
     } catch {
-      toast.error(t('Could not load your availability', '내 일정을 불러오지 못했습니다'));
-    } finally {
-      setLoadAvail(false);
+      // Leave the grid alone: autosaving it now would replace the saved slots with nothing.
+      toast.error(tRef.current('Could not load your availability', '내 일정을 불러오지 못했습니다'));
+      setAvailStatus('error');
     }
-  }, [userId, t]);
+  }, [userId]);
 
   const loadFriends = useCallback(async () => {
     if (!userId) return;
@@ -461,17 +474,22 @@ export function Schedule() {
   }, [isDraggingModalSlot]);
 
   useEffect(() => {
-    if (!userId || loadAvail) return;
+    // PUT replaces every slot, so save only user edits to successfully loaded data (task 038).
+    if (!userId || availStatus !== 'ready') return;
+    const snapshot = availabilitySnapshot(myKeys);
+    if (snapshot === savedSnapshotRef.current) return;
     const timer = window.setTimeout(async () => {
       try {
-        const slots = gridKeysToApiSlots(myKeys);
-        await replaceUserAvailability(userId, slots);
+        await replaceUserAvailability(userId, gridKeysToApiSlots(myKeys));
+        // What was sent, not the current grid: an edit made during the request still saves.
+        savedSnapshotRef.current = snapshot;
       } catch {
-        // Background autosave keeps the grid snappy; errors can be retried on next change.
+        // The snapshot is unchanged, so the next edit retries the save (task 038, D3).
+        toast.error(tRef.current('Could not save your availability', '가능 시간을 저장하지 못했습니다'));
       }
     }, 600);
     return () => window.clearTimeout(timer);
-  }, [loadAvail, myKeys, userId]);
+  }, [availStatus, myKeys, userId]);
 
   const meetingKeys = useMemo(() => {
     const set = new Set<string>();
@@ -642,7 +660,7 @@ export function Schedule() {
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  disabled={loadAvail || !userId}
+                  disabled={availStatus !== 'ready' || !userId}
                   onClick={openScheduleModal}
                   className="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 disabled:opacity-50 inline-flex items-center gap-2"
                 >
@@ -659,6 +677,20 @@ export function Schedule() {
               {loadAvail ? (
                 <div className="flex justify-center py-12">
                   <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
+                </div>
+              ) : availStatus === 'error' ? (
+                // No grid: an empty one would read as "no availability" and could be saved over it (task 038, D1).
+                <div role="alert" className="flex flex-col items-center gap-3 py-12 px-4 text-center">
+                  <p className="text-sm text-neutral-700">
+                    {t('Could not load your availability.', '내 일정을 불러오지 못했습니다.')}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => void loadMine()}
+                    className="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700"
+                  >
+                    {t('Retry', '다시 시도')}
+                  </button>
                 </div>
               ) : (
                 <table className="w-full border-separate border-spacing-0 table-fixed">
