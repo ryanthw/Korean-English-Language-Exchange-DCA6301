@@ -11,7 +11,7 @@ Source: DDD "Data Exchange" (Table 8, API conventions, the Tutor and Dashboard e
 | Express → Browser (images) | Static files under `/uploads/...` | No auth today (see security.md) |
 | Chat updates | HTTPS polling every 3 s | `Chat.tsx`. Not Socket.io. |
 | Express → MySQL | Sequelize / mysql2 over localhost or socket | |
-| Express (LLM Gateway) → Gemini | HTTPS, `@google/generative-ai` SDK | API key server-side only |
+| Express (LLM Gateway) → Gemini | HTTPS, `@google/genai` SDK (`src/Service/llmGateway.js`). The v5 assistant, translator and pronunciation tool still use `@google/generative-ai` until they're migrated | API key server-side only |
 | Browser ↔ Web Speech API | Browser-internal | Only resulting **text** is sent to our server |
 | Browser → Express → Agora | `POST /api/v1/agora/token` returns a token valid 1 h (`AGORA_TOKEN_EXPIRE_SECONDS`) | Media flows browser↔Agora |
 
@@ -115,5 +115,8 @@ The v5 `GET /api/v1/dashboard/:userId` was removed in task 009 (D6KELE-19): noth
 - Applies to every endpoint that calls the LLM Gateway (tutor messages, session start/end, AI assistant, translate).
 - Per user per **local day** (user's time zone): **50 tutor messages** and **20 other AI calls** (team decision 2026-10-11). Set by `AI_DAILY_TUTOR_MESSAGES` (default 50) and `AI_DAILY_OTHER_CALLS` (default 20).
 - Counters survive restarts and work across processes (stored in MySQL: tutor messages via `UserDailyActivity.tutorMessages`, other calls via a counter column or table added with the limiter task). `TutorMessage.tokenCount` is recorded for measuring real quota use.
-- Over limit → 429 `{ code: "RATE_LIMITED", message, retryAfterSeconds }` (seconds until local midnight).
+- Over limit → 429 `{ code: "RATE_LIMITED", message, retryAfterSeconds, scope }`. `scope` tells the UI which limit was hit (llm-options.md D1, approved 2026-11-03 in task 025):
+  - `"user"`: the learner's own daily limit. `retryAfterSeconds` = seconds until the learner's local midnight.
+  - `"service"`: the shared Gemini free-tier quota is used up on every model (LLM Gateway). `retryAfterSeconds` comes from Google: its retry delay for per-minute limits, or the seconds until **midnight Pacific** for daily limits.
+- The AI is unreachable, too slow (> 10 s), overloaded or misconfigured, or returns invalid output twice → 503 `{ code: "AI_UNAVAILABLE", message }`.
 - Revisit the values after measuring real usage against the Gemini free-tier quota.

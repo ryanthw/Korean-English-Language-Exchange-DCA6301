@@ -31,12 +31,32 @@ Let learners practice a natural conversation in their target language **when no 
 
 ## LLM Gateway contract (server)
 
-`src/Service/llmGateway.js`. This is the only module importing `@google/generative-ai`.
+`src/Service/llmGateway.js` (task 025, D6KELE-8). This is the only module importing `@google/genai` (a test enforces it). Callers use the default export `llmGateway` (tests stub its methods). `createLlmGateway({ client, env, … })` builds one with a fake client for the gateway's own tests.
 
-- `generateTutorTurn({ systemPrompt, targetLanguage, level, nativeLanguage, history, userText })` → `{ reply, correctedText, feedback, newVocabulary, tokenCount }`
-- Uses Gemini **structured JSON output** (response schema). Validate the parsed result with zod. On a parse failure, retry once, then return 503 `AI_UNAVAILABLE`.
-- Model from `GEMINI_MODEL` (default `gemini-2.5-flash-lite`). Timeout ~10 s.
-- Maps Gemini quota errors (HTTP 429 / `RESOURCE_EXHAUSTED`) to our 429 `RATE_LIMITED`.
+- **`generateTutorTurn({ systemPrompt, targetLanguage, level, nativeLanguage, history, contextSummary, summarizeOlder, inputMode, userText })`** → `{ reply, correctedText, feedback, newVocabulary, usedVocabulary, contextSummary, tokenCount, model }`
+  - `systemPrompt` is the **finished** system instruction (shared rules + scenario + level row + language notes), built by `tutorService` (D6KELE-12) from research/tutor-scenarios.md. `targetLanguage`, `level` and `nativeLanguage` are already in it and aren't sent again.
+  - The gateway appends only trusted control lines: `INPUT MODE: text|voice` (G12), and `SUMMARIZE OLDER TURNS …` when `summarizeOlder` is true (G11).
+  - `history`: `[{ role: 'user' | 'assistant', content }]`, oldest first (`TutorMessage` rows). Only `role` and `content` are read, and only the last 12 are sent.
+  - `contextSummary` (the stored running summary, or `null`) is sent as a labelled user-role message before the history, never in the system instruction.
+  - `userText` is the learner's message, always sent as the last user turn. Pass `null` at session start to get the tutor's opening line. That call returns no corrections.
+  - Output:
+    - `feedback`: at most 3 items `{ type: 'grammar' | 'vocabulary' | 'spelling', original, suggestion, note }`. `spelling` items are removed for voice turns.
+    - `newVocabulary`: at most 3 items `{ term, translation }`.
+    - `usedVocabulary`: earlier terms the learner used correctly, `string[]` (G3, for `mastered`).
+    - `contextSummary`: the updated running summary, only when `summarizeOlder` was true, otherwise `null`.
+    - `tokenCount`: Gemini's `totalTokenCount`, including a retried attempt, for `TutorMessage.tokenCount`.
+    - `model`: the model that answered.
+- **`generateSessionSummary({ targetLanguage, level, nativeLanguage, feedbackItems })`** → `{ commonMistakes, tips, tokenCount, model }`. This is only the AI-written part of the recap (tutor-scenarios.md 5.1). The gateway holds the 5.3 instruction and sends only `type, original, suggestion, note` of each feedback item. D6KELE-32 builds the rest of the recap from the database and makes no call for an empty session (G7).
+- Uses Gemini **structured JSON output** (`responseJsonSchema`, generated from the zod schemas). Validates the parsed result with zod. Invalid, empty or blocked output is retried once, then the call fails with 503 `AI_UNAVAILABLE`.
+- **Models:** `GEMINI_MODEL` (default `gemini-3.5-flash-lite`), then `GEMINI_FALLBACK_MODEL` (default `gemini-3.1-flash-lite`), which has its own quota (research/llm-options.md sections 3–4).
+- **Time budget:** 10 s for the whole call, including retries and the fallback. Each attempt is aborted when the budget runs out. A timeout → 503 `AI_UNAVAILABLE`, with no fallback.
+- **Gemini errors:**
+  - Per-minute 429: retry once on the same model if Google's `RetryInfo` asks for ≤ 2 s and that fits the budget. Otherwise use the fallback.
+  - Per-day 429: use the fallback.
+  - 5xx (overloaded): use the fallback.
+  - Every model out of quota: 429 `RATE_LIMITED` with `scope: "service"` and `retryAfterSeconds`. That's the shortest wait across the models: Google's retry delay for per-minute limits, or the time until midnight Pacific for daily limits (60 s if Google doesn't say).
+  - Rejected key, missing key or any other error: 503 `AI_UNAVAILABLE`, and the server log names the problem.
+- **Errors are thrown as `LlmError`** `{ code, status, message, retryAfterSeconds?, scope? }`. Controllers turn them into the api.md error body. The server starts without a key: the Gemini client is created on the first call.
 
 ## Non-functional requirements
 

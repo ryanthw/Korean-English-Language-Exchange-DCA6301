@@ -23,6 +23,7 @@
     "@babel/core": "7.15.5",
     "@babel/node": "7.15.4",
     "@babel/preset-env": "7.15.6",
+    "@google/genai": "^2.32.0",
     "@google/generative-ai": "^0.21.0",
     "@modelcontextprotocol/sdk": "^1.21.1",
     "agora-token": "^2.0.5",
