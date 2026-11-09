@@ -1,0 +1,403 @@
+// AI Tutor sessions and messages (tasks/026-tutor-backend.md; features/ai-tutor.md; api.md →
+// "New endpoints — AI Tutor"). Every model call goes through the LLM Gateway.
+//
+// Rules this file enforces:
+// - Identity is the caller's id from the session; another user's tutor session → 403 (security.md).
+// - systemPrompt, contextSummary, tokenCount and userId never appear in a response.
+// - Only the conversation, the scenario prompt, the target language, the level and the feedback
+//   language reach the AI. No names, emails or other profile fields (security.md).
+// - A message's AI call happens outside the transaction; saving both messages, the counts, the XP and
+//   the daily activity is one transaction. A failed AI call stores and counts nothing (D9).
+// End of session, the recap, the session bonus XP and vocabulary are D6KELE-32.
+
+import { z } from 'zod';
+import db from '../models/index.js';
+import llmGateway, { MAX_HISTORY_TURNS } from './llmGateway.js';
+import { buildSystemPrompt, feedbackLanguage, normalizeLanguage, normalizeLevel } from './tutorPrompts.js';
+import { checkAiAllowance } from './tutorLimits.js';
+import { recordActivity } from './dailyActivityService.js';
+import { localDateFor } from './localDate.js';
+import { TUTOR, addXpToLevel } from './gameConfig.js';
+
+export const MAX_MESSAGE_LENGTH = 1000;
+export const MAX_SPEECH_DURATION_MS = 10 * 60 * 1000;
+export const SESSION_PAGE_DEFAULT = 20;
+export const SESSION_PAGE_MAX = 50;
+const DIFFICULTY_ORDER = ['Beginner', 'Intermediate', 'Advanced'];
+
+export class TutorError extends Error {
+  /**
+   * @param {number} status HTTP status
+   * @param {string} code api.md error code
+   * @param {string} message
+   * @param {object} [extra] extra fields for the error body (details, retryAfterSeconds, scope)
+   */
+  constructor(status, code, message, extra = {}) {
+    super(message);
+    this.name = 'TutorError';
+    this.status = status;
+    this.code = code;
+    this.extra = extra;
+  }
+}
+
+const notFound = (what = 'Tutor session') => new TutorError(404, 'NOT_FOUND', `${what} not found.`);
+const notActive = () => new TutorError(409, 'SESSION_NOT_ACTIVE', 'This tutor session has ended.');
+const rateLimited = ({ retryAfterSeconds }) =>
+  new TutorError(429, 'RATE_LIMITED', "You've reached today's AI tutor limit. Please come back tomorrow.", {
+    retryAfterSeconds,
+    scope: 'user',
+  });
+
+// ---------------------------------------------------------------------------------------------
+// Validation (zod). Errors → 400 VALIDATION_ERROR with details.
+
+const startSchema = z.object({
+  scenarioId: z.number().int().positive().nullable().optional(),
+  voiceEnabled: z.boolean().optional(),
+  saveHistory: z.boolean().optional(),
+});
+
+const messageSchema = z.object({
+  content: z.string().trim().min(1, 'content is required').max(MAX_MESSAGE_LENGTH, `content can be at most ${MAX_MESSAGE_LENGTH} characters`),
+  inputMode: z.enum(['text', 'voice']),
+  speechDurationMs: z.number().int().min(0).max(MAX_SPEECH_DURATION_MS).optional(),
+}).refine((body) => body.speechDurationMs === undefined || body.inputMode === 'voice', {
+  message: 'speechDurationMs is only for voice messages',
+  path: ['speechDurationMs'],
+});
+
+const patchSchema = z.object({
+  voiceEnabled: z.boolean().optional(),
+  saveHistory: z.boolean().optional(),
+}).strict().refine((body) => Object.keys(body).length > 0, { message: 'Nothing to update' });
+
+export function parseBody(schema, body) {
+  const result = schema.safeParse(body ?? {});
+  if (result.success) return result.data;
+  throw new TutorError(400, 'VALIDATION_ERROR', 'Invalid request.', {
+    details: result.error.issues.map((issue) => ({ path: issue.path.join('.'), message: issue.message })),
+  });
+}
+
+export const parseStart = (body) => parseBody(startSchema, body);
+export const parseMessage = (body) => parseBody(messageSchema, body);
+export const parsePatch = (body) => parseBody(patchSchema, body);
+
+/** Path id → positive integer, or null. */
+export function parseId(value) {
+  const id = Number(value);
+  return Number.isInteger(id) && id > 0 && String(value) === String(id) ? id : null;
+}
+
+/** ?limit&before for GET /sessions. Invalid values fall back to the defaults. */
+export function parsePage({ limit, before } = {}) {
+  const n = parseId(limit);
+  return { limit: n ? Math.min(n, SESSION_PAGE_MAX) : SESSION_PAGE_DEFAULT, before: parseId(before) };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Response shapes (api.md; task 026 D11). Pure.
+
+function parseJson(value, fallback) {
+  if (value == null) return fallback;
+  if (typeof value !== 'string') return value;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return fallback;
+  }
+}
+
+const iso = (date) => (date ? new Date(date).toISOString() : null);
+
+export function shapeScenario(row) {
+  return {
+    id: row.id,
+    slug: row.slug,
+    titleEn: row.title_en,
+    titleKo: row.title_ko,
+    descriptionEn: row.description_en,
+    descriptionKo: row.description_ko,
+    targetLanguage: row.targetLanguage,
+    difficulty: row.difficulty,
+  };
+}
+
+export function shapeSession(session, scenario = null) {
+  return {
+    id: session.id,
+    scenario: scenario
+      ? { id: scenario.id, slug: scenario.slug, titleEn: scenario.title_en, titleKo: scenario.title_ko }
+      : null,
+    targetLanguage: session.targetLanguage,
+    proficiencyLevel: session.proficiencyLevel,
+    status: session.status,
+    messageCount: session.messageCount,
+    xpEarned: session.xpEarned,
+    saveHistory: Boolean(session.saveHistory),
+    voiceEnabled: Boolean(session.voiceEnabled),
+    summary: parseJson(session.summary, null),
+    startedAt: iso(session.startedAt),
+    endedAt: iso(session.endedAt),
+  };
+}
+
+export function shapeMessage(message) {
+  const feedback = parseJson(message.feedback, []);
+  return {
+    id: message.id,
+    role: message.role,
+    inputMode: message.inputMode ?? null,
+    content: message.content,
+    correctedText: message.correctedText ?? null,
+    feedback: Array.isArray(feedback) ? feedback : [],
+    createdAt: iso(message.createdAt),
+  };
+}
+
+/** The gateway's history from stored messages, oldest first: only role and content, last 12. */
+export function buildHistory(messages) {
+  return messages.slice(-MAX_HISTORY_TURNS).map((m) => ({ role: m.role, content: m.content }));
+}
+
+/** Ask for a new running summary once the oldest stored turn is about to leave the 12-turn window (G11, D6). */
+export const shouldSummarize = (storedMessageCount) => storedMessageCount >= MAX_HISTORY_TURNS;
+
+/** Tutor XP for one answered message, after the daily cap (ai-tutor.md Behavior 5). */
+export function messageXp(tutorXpToday, config = TUTOR) {
+  const room = Math.max(0, config.tutorDailyXpCap - (Number(tutorXpToday) || 0));
+  return Math.min(config.tutorXpPerMessage, room);
+}
+
+// ---------------------------------------------------------------------------------------------
+// DB helpers
+
+const scenarioSummaryAttributes = ['id', 'slug', 'title_en', 'title_ko'];
+
+async function loadProfile(userId, transaction) {
+  return db.UserProfile.findByPk(userId, {
+    attributes: ['target_language', 'target_language_proficiency', 'native_language', 'default_time_zone'],
+    raw: true,
+    transaction,
+  });
+}
+
+async function ownedSession(userId, rawId, { transaction, lock } = {}) {
+  const id = parseId(rawId);
+  if (!id) throw notFound();
+  const session = await db.TutorSession.findByPk(id, { transaction, lock });
+  if (!session) throw notFound();
+  if (session.userId !== userId) throw new TutorError(403, 'FORBIDDEN', 'This tutor session belongs to another user.');
+  return session;
+}
+
+async function scenarioSummary(scenarioId, transaction) {
+  if (!scenarioId) return null;
+  return db.TutorScenario.findByPk(scenarioId, { attributes: scenarioSummaryAttributes, raw: true, transaction });
+}
+
+/** Adds tutor XP to useraccount with the level-up rule, row locked inside `transaction`. */
+async function addAccountXp(userId, amount, transaction) {
+  if (amount <= 0) return;
+  const account = await db.UserAccount.findByPk(userId, { attributes: ['id', 'xp', 'level'], transaction, lock: transaction.LOCK.UPDATE });
+  if (!account) return;
+  const { xp, level } = addXpToLevel(account.xp, account.level, amount);
+  await account.update({ xp, level }, { transaction });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Operations
+
+/** GET /api/tutor/scenarios: active scenarios for the caller's target language. [] if none is set. */
+export async function listScenarios(userId) {
+  const profile = await loadProfile(userId);
+  const target = normalizeLanguage(profile?.target_language);
+  if (!target) return [];
+  const rows = await db.TutorScenario.findAll({ where: { isActive: true, targetLanguage: target }, order: [['id', 'ASC']], raw: true });
+  const rank = (d) => (DIFFICULTY_ORDER.indexOf(d) + 1) || DIFFICULTY_ORDER.length + 1;
+  return rows.sort((a, b) => rank(a.difficulty) - rank(b.difficulty) || a.id - b.id).map(shapeScenario);
+}
+
+/** POST /api/tutor/sessions: creates the session with the tutor's opening line. */
+export async function startSession(userId, body, { at = new Date() } = {}) {
+  const input = parseStart(body);
+  const profile = await loadProfile(userId);
+  const target = normalizeLanguage(profile?.target_language);
+  const level = normalizeLevel(profile?.target_language_proficiency);
+  if (!target || !level) {
+    throw new TutorError(400, 'VALIDATION_ERROR', 'Complete your profile (target language and level) to use the AI tutor.', {
+      details: [{ path: 'profile', message: 'target_language and target_language_proficiency are required' }],
+    });
+  }
+
+  let scenario = null;
+  if (input.scenarioId) {
+    scenario = await db.TutorScenario.findOne({ where: { id: input.scenarioId, isActive: true }, raw: true });
+    if (!scenario || scenario.targetLanguage !== target) throw notFound('Scenario');
+  }
+
+  const limited = await checkAiAllowance(userId, 'other', { at });
+  if (limited) throw rateLimited(limited);
+
+  const turn = await llmGateway.generateTutorTurn({
+    systemPrompt: buildSystemPrompt({ targetLanguage: target, nativeLanguage: profile.native_language, level, scenarioPrompt: scenario?.systemPrompt }),
+    targetLanguage: target,
+    level,
+    nativeLanguage: feedbackLanguage(profile.native_language, target),
+    history: [],
+    contextSummary: null,
+    summarizeOlder: false,
+    inputMode: 'text',
+    userText: null,
+  });
+
+  return db.sequelize.transaction(async (transaction) => {
+    const session = await db.TutorSession.create({
+      userId,
+      scenarioId: scenario?.id ?? null,
+      targetLanguage: target,
+      proficiencyLevel: level,
+      saveHistory: input.saveHistory ?? true,
+      voiceEnabled: input.voiceEnabled ?? false,
+      startedAt: at,
+    }, { transaction });
+    const opening = await db.TutorMessage.create({
+      sessionId: session.id,
+      role: 'assistant',
+      content: turn.reply,
+      tokenCount: turn.tokenCount,
+    }, { transaction });
+    await recordActivity(userId, { aiOtherCalls: 1 }, { transaction, at });
+    return { session: shapeSession(session, scenario), openingMessage: shapeMessage(opening) };
+  });
+}
+
+/** GET /api/tutor/sessions: the caller's sessions, newest first. */
+export async function listSessions(userId, query = {}) {
+  const { limit, before } = parsePage(query);
+  const where = { userId };
+  if (before) where.id = { [db.Sequelize.Op.lt]: before };
+  const sessions = await db.TutorSession.findAll({
+    where,
+    order: [['id', 'DESC']],
+    limit,
+    include: [{ model: db.TutorScenario, as: 'scenario', attributes: scenarioSummaryAttributes }],
+  });
+  return sessions.map((s) => shapeSession(s, s.scenario));
+}
+
+/** GET /api/tutor/sessions/:id: the session and its messages, oldest first. */
+export async function getSession(userId, rawId) {
+  const session = await ownedSession(userId, rawId);
+  const [scenario, messages] = await Promise.all([
+    scenarioSummary(session.scenarioId),
+    db.TutorMessage.findAll({ where: { sessionId: session.id }, order: [['id', 'ASC']], raw: true }),
+  ]);
+  return { session: shapeSession(session, scenario), messages: messages.map(shapeMessage) };
+}
+
+/** POST /api/tutor/sessions/:id/messages: one learner message and the tutor's reply. */
+export async function sendMessage(userId, rawId, body, { at = new Date() } = {}) {
+  const input = parseMessage(body);
+  const session = await ownedSession(userId, rawId);
+  if (session.status !== 'active') throw notActive();
+
+  const limited = await checkAiAllowance(userId, 'tutor', { at });
+  if (limited) throw rateLimited(limited);
+
+  const [profile, scenario, recent, storedCount] = await Promise.all([
+    loadProfile(userId),
+    session.scenarioId ? db.TutorScenario.findByPk(session.scenarioId, { attributes: ['systemPrompt'], raw: true }) : null,
+    db.TutorMessage.findAll({
+      where: { sessionId: session.id },
+      attributes: ['role', 'content'],
+      order: [['id', 'DESC']],
+      limit: MAX_HISTORY_TURNS,
+      raw: true,
+    }),
+    db.TutorMessage.count({ where: { sessionId: session.id } }),
+  ]);
+  const summarizeOlder = shouldSummarize(storedCount);
+
+  const turn = await llmGateway.generateTutorTurn({
+    systemPrompt: buildSystemPrompt({
+      targetLanguage: session.targetLanguage,
+      nativeLanguage: profile?.native_language,
+      level: session.proficiencyLevel,
+      scenarioPrompt: scenario?.systemPrompt,
+    }),
+    targetLanguage: session.targetLanguage,
+    level: session.proficiencyLevel,
+    nativeLanguage: feedbackLanguage(profile?.native_language, session.targetLanguage),
+    history: buildHistory(recent.reverse()),
+    contextSummary: session.contextSummary,
+    summarizeOlder,
+    inputMode: input.inputMode,
+    userText: input.content,
+  });
+
+  return db.sequelize.transaction(async (transaction) => {
+    const locked = await db.TutorSession.findByPk(session.id, { transaction, lock: transaction.LOCK.UPDATE });
+    if (!locked || locked.status !== 'active') throw notActive();
+
+    const today = await db.UserDailyActivity.findOne({
+      where: { userId, activityDate: localDateFor(at, profile?.default_time_zone) },
+      attributes: ['tutorXpEarned'],
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+    const xp = messageXp(today?.tutorXpEarned);
+    const firstLearnerMessage = locked.messageCount === 0;
+
+    const userMessage = await db.TutorMessage.create({
+      sessionId: locked.id,
+      role: 'user',
+      inputMode: input.inputMode,
+      content: input.content,
+      speechDurationMs: input.inputMode === 'voice' ? input.speechDurationMs ?? null : null,
+      correctedText: turn.correctedText,
+      feedback: turn.feedback,
+    }, { transaction });
+    const reply = await db.TutorMessage.create({
+      sessionId: locked.id,
+      role: 'assistant',
+      content: turn.reply,
+      tokenCount: turn.tokenCount,
+    }, { transaction });
+
+    await locked.update({
+      messageCount: locked.messageCount + 1,
+      xpEarned: locked.xpEarned + xp,
+      ...(summarizeOlder && turn.contextSummary ? { contextSummary: turn.contextSummary } : {}),
+    }, { transaction });
+    await addAccountXp(userId, xp, transaction);
+    await recordActivity(userId, {
+      tutorMessages: 1,
+      tutorSessions: firstLearnerMessage ? 1 : 0,
+      xpEarned: xp,
+      tutorXpEarned: xp,
+    }, { transaction, at });
+
+    return {
+      userMessage: shapeMessage(userMessage),
+      reply: shapeMessage(reply),
+      newVocabulary: turn.newVocabulary,
+      xpEarned: xp,
+    };
+  });
+}
+
+/** PATCH /api/tutor/sessions/:id { voiceEnabled?, saveHistory? }. */
+export async function updateSession(userId, rawId, body) {
+  const changes = parsePatch(body);
+  const session = await ownedSession(userId, rawId);
+  await session.update(changes);
+  return { session: shapeSession(session, await scenarioSummary(session.scenarioId)) };
+}
+
+/** DELETE /api/tutor/sessions/:id: removes the session and its messages (vocabulary is kept). */
+export async function deleteSession(userId, rawId) {
+  const session = await ownedSession(userId, rawId);
+  await session.destroy();
+}

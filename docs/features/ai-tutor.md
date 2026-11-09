@@ -17,7 +17,7 @@ Let learners practice a natural conversation in their target language **when no 
 1. **Choose a mode.** The learner picks a role-play scenario (filtered to their `target_language`, grouped by difficulty) or "Free conversation" (`scenarioId = null`).
 2. **Start a session.** The server copies `target_language` and `target_language_proficiency` from `UserProfile` into the session. The tutor sends an opening line in character.
 3. **Each learner turn returns, in one response:** the tutor's in-character reply (mainly in the target language, pitched at the session's proficiency, usually ending with a follow-up question to keep the conversation going), `correctedText` for the learner's message (`null` if correct), a `feedback[]` list of specific notes written in the learner's **native** language, `newVocabulary[]`, and `xpEarned`.
-4. **Context:** the tutor remembers the whole session. The server sends Gemini the scenario `systemPrompt`, target language + level, and the **last 12 turns** plus a short running summary of older turns (team decision 2026-10-11). Store the running summary on the session (`TutorSession.summary` is reused at the end for the recap).
+4. **Context:** the tutor remembers the whole session. The server sends Gemini the scenario `systemPrompt`, target language + level, and the **last 12 turns** plus a short running summary of older turns (team decision 2026-10-11). Store the running summary on the session in `TutorSession.contextSummary` (G4, task 026); `TutorSession.summary` is only the end-of-session recap. The server asks the model for a new summary on every turn once the session has 12 or more stored messages (G11, task 026 D6).
 5. **XP (team decision 2026-10-11):** **2 XP per learner message**, credited when the message is answered. **+10 XP** when a session with **≥ 5 learner messages** is ended. Tutor XP is **capped at 100 per user per local day** (`UserDailyActivity`). XP goes to `useraccount.xp` through the existing XP/level logic (`game-runtime.json` `xpPerLevel`). Put the values in `game-runtime.json` (`tutorXpPerMessage`, `tutorSessionBonusXp`, `tutorSessionBonusMinMessages`, `tutorDailyXpCap`), not in code.
 6. **End session:** an AI-written summary with **new vocabulary (with translations), the learner's most common mistakes, and one or two tips** (IP US2 AC2). The session bonus is applied, and `UserDailyActivity` is updated. Sessions and summaries can be reopened from history (IP US2 AC3).
 7. **History:** learners can view past sessions, turn off `saveHistory` (messages deleted at session end, counts kept), and delete sessions.
@@ -30,6 +30,8 @@ Let learners practice a natural conversation in their target language **when no 
 9. **Vocabulary:** new terms are upserted into `TutorVocabulary` (`timesSeen++`). `mastered = true` when the model reports the learner used the term correctly in a later turn.
 
 ## LLM Gateway contract (server)
+
+The tutor's system instruction is built by `src/Service/tutorPrompts.js` (`buildSystemPrompt`) from the text in `src/data/tutorPromptText.js` and the scenario's `systemPrompt`, both copied from research/tutor-scenarios.md (tests check they stay in sync). `src/Service/tutorService.js` runs sessions and messages (task 026, D6KELE-12).
 
 `src/Service/llmGateway.js` (task 025, D6KELE-8). This is the only module importing `@google/genai` (a test enforces it). Callers use the default export `llmGateway` (tests stub its methods). `createLlmGateway({ client, env, … })` builds one with a fake client for the gateway's own tests.
 

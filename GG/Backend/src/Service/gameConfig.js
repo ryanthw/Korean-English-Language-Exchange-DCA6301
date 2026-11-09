@@ -55,3 +55,39 @@ export function xpForLevel(level) {
   const lvl = Math.max(1, Math.floor(Number(level)) || 1);
   return lvl * XP_PER_LEVEL;
 }
+
+// AI Tutor XP (ai-tutor.md Behavior 5, team decision 2026-10-11). Top-level keys in game-runtime.json.
+const TUTOR_DEFAULTS = {
+  tutorXpPerMessage: 2,
+  tutorSessionBonusXp: 10,
+  tutorSessionBonusMinMessages: 5,
+  tutorDailyXpCap: 100,
+};
+
+/** The tutor XP keys of game-runtime.json; missing or invalid values (not a whole number ≥ 0) use the defaults. */
+export function readTutorConfig(source = {}) {
+  const config = {};
+  for (const [key, fallback] of Object.entries(TUTOR_DEFAULTS)) {
+    const value = Number(source?.[key]);
+    config[key] = source?.[key] != null && Number.isInteger(value) && value >= 0 ? value : fallback;
+  }
+  return Object.freeze(config);
+}
+
+export const TUTOR = readTutorConfig(runtime);
+
+/**
+ * Adds `amount` XP to an account at (`xp`, `level`) with the level-up rule every XP writer uses
+ * (useraccount.xp counts XP inside the current level). Pure.
+ */
+export function addXpToLevel(xp, level, amount) {
+  let newXp = (Number(xp) || 0) + Math.max(0, Number(amount) || 0);
+  let newLevel = Math.max(1, Math.floor(Number(level)) || 1);
+  let leveledUp = false;
+  while (newXp >= xpForLevel(newLevel)) {
+    newXp -= xpForLevel(newLevel);
+    newLevel += 1;
+    leveledUp = true;
+  }
+  return { xp: newXp, level: newLevel, leveledUp };
+}
