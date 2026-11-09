@@ -26,11 +26,15 @@ export type ProfileRow = {
   zodiac?: string | null;
   default_time_zone?: string | null;
   visibility?: string | null;
+  /** Private: only the owner's own profile read returns it. `null` = no preference. */
+  preferred_partner_gender?: string | null;
 };
 
 export type ProfileOptions = {
   learningGoals: string[];
   communicationStyles: string[];
+  /** Allowed `preferred_partner_gender` values ("No preference" is added by the UI). */
+  genderOptions?: string[];
   commitmentLevel: { min: number; max: number; default: number };
 };
 

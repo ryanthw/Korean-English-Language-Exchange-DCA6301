@@ -22,6 +22,8 @@ import {
   resolveInterestIds,
 } from '@/api/matchmakingProfileApi';
 import { PROFILE_INTEREST_OPTIONS } from '../constants/profileInterests';
+import { genderLabel } from '../constants/genderLabels';
+import { PreferredPartnerGenderSelect } from './PreferredPartnerGenderSelect';
 
 // ─── Option lists ─────────────────────────────────────────────────────────────
 
@@ -154,6 +156,7 @@ export function EditProfile() {
   const [commitmentLevel, setCommitmentLevel] = useState(3);
   const [age, setAge] = useState<number | ''>(22);
   const [gender, setGender] = useState('');
+  const [preferredPartnerGender, setPreferredPartnerGender] = useState('');
   const [profession, setProfession] = useState('');
   const [mbti, setMbti] = useState('');
   const [zodiac, setZodiac] = useState('');
@@ -209,6 +212,7 @@ export function EditProfile() {
         setCommitmentLevel(profile.commitment_level ?? options?.commitmentLevel.default ?? 3);
         setAge(profile.age ?? 22);
         setGender(profile.gender || '');
+        setPreferredPartnerGender(profile.preferred_partner_gender || '');
         setProfession(profile.profession || '');
         setMbti(profile.mbti || '');
         setZodiac(profile.zodiac || '');
@@ -255,6 +259,7 @@ export function EditProfile() {
         target_language_proficiency: proficiency,
         age: age === '' ? undefined : age,
         gender,
+        preferred_partner_gender: preferredPartnerGender || null,
         profession,
         mbti,
         zodiac,
@@ -499,7 +504,7 @@ export function EditProfile() {
               >
                 <option value="" disabled>{t('Select gender', '성별 선택')}</option>
                 {GenderOptions.map((o) => (
-                  <option key={o.value} value={o.value}>{o.label}</option>
+                  <option key={o.value} value={o.value}>{genderLabel(o.value, t)}</option>
                 ))}
               </select>
             </div>
@@ -519,6 +524,13 @@ export function EditProfile() {
               </select>
             </div>
           </div>
+
+          {/* ── Preferred partner gender ── */}
+          <PreferredPartnerGenderSelect
+            value={preferredPartnerGender}
+            onChange={setPreferredPartnerGender}
+            options={opts?.genderOptions}
+          />
 
           {/* ── MBTI & Zodiac ── */}
           <div className="grid grid-cols-2 gap-4">
