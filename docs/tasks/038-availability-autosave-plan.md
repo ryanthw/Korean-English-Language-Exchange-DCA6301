@@ -70,3 +70,28 @@ Implemented as planned, plus finding 7.
 - Before finding 7's fix, the failing-GET run showed an empty, editable grid with no error. That's how the swallowed error was found.
 
 **Not run:** nothing else; there's no backend change.
+
+## Review fixes (PR #45, 2026-11-09)
+
+Review by brocks23 (changes requested). Decision R4 by the ticket owner, Ryan Walker, 2026-11-09 (as recommended); the rest are fixes with no open choice.
+
+| # | Comment | Fix |
+|---|---|---|
+| R1 | A 2xx body that isn't an array still became `[]` | `getUserAvailability` throws `Unexpected availability response`, so the load lands in the error state |
+| R2 | No stale-response guard in `loadMine`; a `userId` change kept the old grid | A load counter drops responses from older loads. A different `userId` clears the grid, the saved snapshot and any pending edit before loading. A late save only updates the snapshot if the grid still belongs to the user it saved for |
+| R3 | A pending debounced save was dropped when the grid reloaded | The pending edit is kept in a ref. `loadMine` sends it before reloading (same user only), and leaving the page sends it on unmount. Since D2, the only reloads are a `userId` change and Retry, but leaving the page within 600 ms of an edit lost it before this fix |
+| R4 | A failed partner load in the scheduling modal read as "no availability" | **Decided: error + Retry.** The modal shows "Could not load this friend's availability." / "상대의 가능 시간을 불러오지 못했습니다." with a Retry (다시 시도) link in place of the "No availability" note |
+| minor | With no `userId` the grid was editable but never saved | The grid shows only once a load succeeded (a spinner before that). `/schedule` is behind `RequireAuthLayout`, so this shouldn't happen in practice |
+| minor | Failed autosaves stacked toasts | The save-error toast has a fixed id, so repeats replace it. The save still retries on the next edit (D3) |
+
+### Results (2026-11-09)
+
+- `npm run lint`: passes. `npm run build`: passes. `tsc`: 63 errors, the same as on `main` (the 2 in `Schedule.tsx` are in the untouched meeting-creation code).
+- **Manual, Chrome, both dev servers**, throwaway users `t038r.*@example.test` (ids 1708, 1709). Requests were logged and faults injected by patching the page's `XMLHttpRequest.open`, with in-app navigation:
+  - AC1 (regression): opening Schedule sends only the GET; the 3 seeded slots show.
+  - R3: painting a cell and leaving the page 100 ms later sends one PUT; the slot is saved.
+  - R1: a GET answered with the app's HTML page (200) shows the error + Retry, no grid, no PUT, "Schedule a meeting" disabled. Retry loads all slots with no PUT.
+  - Minor (toasts): two failing PUTs show one toast. The next successful save includes every edit made while saves failed.
+  - R4: with the partner's GET failing, the modal shows the error + Retry and not the "No availability" note. Retry loads the partner's slots.
+  - AC4: in a 360 px same-origin iframe, the main error state and the modal's partner error fit in KO with no horizontal scroll (`scrollWidth` 356).
+- **Not run manually:** R2 (needs the account to change without the page unmounting, which the app's login flow doesn't do). It's covered by reading the code only.

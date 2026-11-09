@@ -2,14 +2,16 @@ import { http } from './http';
 import type { ApiAvailabilitySlot } from '@/lib/scheduleAvailability';
 
 /**
- * Throws when the request fails. Returning [] instead made a failed load look like "no
- * availability", and the next autosave replaced the user's slots with it (task 038).
+ * Throws when the request fails or the body isn't a list. Returning [] instead made a failed
+ * load look like "no availability", and the next autosave replaced the user's slots with it
+ * (task 038).
  */
 export async function getUserAvailability(userId: string): Promise<ApiAvailabilitySlot[]> {
   const rows = await http.get<
     { id?: number; day_of_week: string; start_time: string; end_time: string }[]
   >(`/api/v1/users/${userId}/availability`);
-  if (!Array.isArray(rows)) return [];
+  // e.g. an HTML page or a wrapped body from a proxy: unknown data, not an empty list.
+  if (!Array.isArray(rows)) throw new Error('Unexpected availability response');
   return rows.map((r) => ({
     day_of_week: r.day_of_week,
     start_time: normalizeTime(r.start_time),
