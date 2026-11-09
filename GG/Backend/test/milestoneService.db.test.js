@@ -1,5 +1,6 @@
 // DB tests for milestoneService (task 015): getAllBadgesWithProgress's existing output (AC4)
-// and its query count, and getDashboardMilestones (AC3). Run only when DB_HOST is set.
+// and its query count, and getDashboardMilestones (AC3). Task 036: friends_count counts accepted
+// FriendRequest rows, as social.friends does. Run only when DB_HOST is set.
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -10,7 +11,7 @@ describe('milestoneService', { skip: !hasDb && 'DB_HOST not set' }, () => {
   let db;
   let svc;
   const users = {};
-  const created = { friends: [], quests: [] };
+  const created = { legacyFriends: [], friendRequests: [], quests: [] };
   // What the seeded user's stats are, per criteriaType (getUserStat's sources).
   const STATS = {
     games_played: 7,
@@ -19,7 +20,7 @@ describe('milestoneService', { skip: !hasDb && 'DB_HOST not set' }, () => {
     pronunciation_played: 12,
     perfect_score: 1,
     level_reached: 6,
-    friends_count: 2, // legacy FriendsModel rows, not FriendRequest
+    friends_count: 2, // accepted FriendRequest rows (task 036)
     quests_completed: 1,
   };
   const earnedAt = {
@@ -43,6 +44,23 @@ describe('milestoneService', { skip: !hasDb && 'DB_HOST not set' }, () => {
     );
     users[label] = user;
     return user;
+  };
+
+  /** A FriendRequest from `from` to `to`, stored as the app stores it (sorted pair). */
+  const friendRequest = async (from, to, status) => {
+    created.friendRequests.push(await db.FriendRequest.create({
+      requesterId: from.id, recipientId: to.id,
+      pairUser1Id: Math.min(from.id, to.id), pairUser2Id: Math.max(from.id, to.id), status,
+    }));
+  };
+
+  /** A legacy FriendsModel row: composite key, no id or timestamps, so raw SQL. */
+  const legacyFriend = async (a, b) => {
+    const [x, y] = [Math.min(a.id, b.id), Math.max(a.id, b.id)];
+    await db.sequelize.query("INSERT INTO FriendsModel (user1_ID, user2_ID, status) VALUES (?, ?, 'accepted')", {
+      replacements: [x, y],
+    });
+    created.legacyFriends.push([x, y]);
   };
 
   /** Active badges in the order getAllBadgesWithProgress reads them. */
@@ -74,13 +92,9 @@ describe('milestoneService', { skip: !hasDb && 'DB_HOST not set' }, () => {
     await createUser('friendA');
     await createUser('friendB');
 
-    // FriendsModel is the legacy table: composite key, no id or timestamps, so raw SQL.
-    for (const friend of [users.friendA, users.friendB]) {
-      await db.sequelize.query("INSERT INTO FriendsModel (user1_ID, user2_ID, status) VALUES (?, ?, 'accepted')", {
-        replacements: [users.seeded.id, friend.id],
-      });
-      created.friends.push([users.seeded.id, friend.id]);
-    }
+    // One friend each way round: the user is requester of one and recipient of the other.
+    await friendRequest(users.seeded, users.friendA, 'accepted');
+    await friendRequest(users.friendB, users.seeded, 'accepted');
     const quest = await db.Quest.create({
       title: `test-quest-${crypto.randomUUID()}`, description: 'milestone test', type: 'individual',
       goal: 1, xpReward: 0, resetType: 'permanent', isActive: false,
@@ -98,7 +112,10 @@ describe('milestoneService', { skip: !hasDb && 'DB_HOST not set' }, () => {
     if (!db) return;
     const ids = Object.values(users).map((u) => u.id);
     await db.UserBadge.destroy({ where: { userId: ids } });
-    for (const [a, b] of created.friends) {
+    if (created.friendRequests.length) {
+      await db.FriendRequest.destroy({ where: { id: created.friendRequests.map((r) => r.id) } });
+    }
+    for (const [a, b] of created.legacyFriends) {
       await db.sequelize.query('DELETE FROM FriendsModel WHERE user1_ID = ? AND user2_ID = ?', { replacements: [a, b] });
     }
     if (created.quests.length) {
@@ -177,6 +194,46 @@ describe('milestoneService', { skip: !hasDb && 'DB_HOST not set' }, () => {
     test("one user's badges never appear in another's", async () => {
       const { recent } = await svc.getDashboardMilestones(users.friendA.id);
       assert.deepEqual(recent, []);
+    });
+  });
+  describe('friends_count counts accepted FriendRequest rows (task 036, D6KELE-55)', () => {
+    const friendsBadges = async (userId) =>
+      (await svc.getAllBadgesWithProgress(userId)).filter((b) => b.criteriaType === 'friends_count');
+
+    before(async () => {
+      const me = await createUser('counted');
+      for (const label of ['asked', 'askedMe', 'pending', 'rejected', 'cancelled', 'removed', 'legacyOnly']) {
+        await createUser(label);
+      }
+      await friendRequest(me, users.asked, 'accepted');
+      await friendRequest(users.askedMe, me, 'accepted');
+      await friendRequest(me, users.pending, 'pending');
+      await friendRequest(users.rejected, me, 'rejected');
+      await friendRequest(me, users.cancelled, 'cancelled');
+      await friendRequest(users.removed, me, 'removed');
+      // A legacy friendship with no FriendRequest behind it (AC2).
+      await legacyFriend(me, users.legacyOnly);
+
+      // Earned "Social Butterfly" earlier (e.g. from a legacy row) but has no accepted request (D1).
+      const keeper = await createUser('keeper');
+      await legacyFriend(keeper, users.legacyOnly);
+      const butterfly = await db.Badge.findOne({ where: { name: 'Social Butterfly' } });
+      await db.UserBadge.create({ userId: keeper.id, badgeId: butterfly.id, earnedAt: new Date('2026-09-01T10:00:00Z') });
+    });
+
+    test('progress matches social.friends: accepted either way round only (AC1, AC2)', async () => {
+      const { getSocialStats } = await import('../src/Service/socialStatsService.js');
+      const { friends } = await getSocialStats(users.counted.id);
+      assert.equal(friends, 2);
+      const badges = await friendsBadges(users.counted.id);
+      assert.deepEqual(badges.map((b) => b.name).sort(), ['Popular', 'Social Butterfly']);
+      for (const b of badges) assert.equal(b.currentProgress, Math.min(friends, b.criteriaValue), b.name);
+    });
+
+    test('a badge already earned stays earned when the count is lower (D1, AC3)', async () => {
+      const butterfly = (await friendsBadges(users.keeper.id)).find((b) => b.name === 'Social Butterfly');
+      assert.equal(butterfly.earned, true);
+      assert.equal(butterfly.currentProgress, 0);
     });
   });
 });

@@ -84,6 +84,17 @@ async function findMostActivePartner(userId, since) {
 }
 
 /**
+ * The user's friends: accepted FriendRequest rows with the user on either side (FriendRequest is
+ * the source of truth, data-model.md). The friends badges count the same way (task 036).
+ */
+export function countFriends(userId) {
+  const { Op } = db.Sequelize;
+  return db.FriendRequest.count({
+    where: { status: 'accepted', [Op.or]: [{ requesterId: userId }, { recipientId: userId }] },
+  });
+}
+
+/**
  * `social` block of the dashboard summary. The time zone, then 4 queries in parallel,
  * whatever the user's data.
  */
@@ -94,9 +105,7 @@ export async function getSocialStats(userId, { at = new Date() } = {}) {
   const { monday, since } = weekWindow(now, profile?.default_time_zone);
 
   const [friends, messagesThisWeek, callsThisWeek, partner] = await Promise.all([
-    db.FriendRequest.count({
-      where: { status: 'accepted', [Op.or]: [{ requesterId: userId }, { recipientId: userId }] },
-    }),
+    countFriends(userId),
     // No upper bound on either: rows stamped after `at` (clock skew) still count this week.
     db.MessageModel.count({ where: { senderId: userId, createdAt: { [Op.gte]: since } } }),
     db.UserDailyActivity.sum('callsCompleted', { where: { userId, activityDate: { [Op.gte]: monday } } }),

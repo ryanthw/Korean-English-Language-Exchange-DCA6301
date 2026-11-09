@@ -1,5 +1,6 @@
 import db from '../models/index.js';
 import { recordEvent } from './activityFeedService.js';
+import { countFriends } from './socialStatsService.js';
 
 const BADGE_DEFINITIONS = [
   // -- Games category --
@@ -49,8 +50,6 @@ export async function syncBadgeDefinitions() {
 
 async function getUserStat(userId, criteriaType) {
   try {
-    const { Op } = await import('sequelize');
-
     switch (criteriaType) {
       case 'games_played':
       case 'term_matching_played':
@@ -68,10 +67,9 @@ async function getUserStat(userId, criteriaType) {
         return user ? (user.level || 1) : 0;
       }
 
-      case 'friends_count': {
-        if (!db.FriendsModel) return 0;
-        return await db.FriendsModel.count({ where: { [Op.or]: [{ user1_ID: userId }, { user2_ID: userId }] } });
-      }
+      case 'friends_count':
+        // Accepted FriendRequest rows, as the dashboard's social.friends (task 036, not FriendsModel).
+        return await countFriends(userId);
 
       case 'quests_completed': {
         if (!db.UserQuestProgress) return 0;
