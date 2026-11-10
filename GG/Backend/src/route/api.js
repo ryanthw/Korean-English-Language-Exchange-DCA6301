@@ -29,6 +29,7 @@ import callInviteRoutes from './callInviteRoutes.js';
 import dashboardRoutes from './dashboardRoutes.js';
 import tutorRoutes from './tutorRoutes.js';
 import { devOnly, self, selfAny } from '../middleware/auth.js';
+import { requireAiAllowance } from '../middleware/aiLimit.js';
 
 // ES module equivalent of __dirname
 const __filename = fileURLToPath(import.meta.url);
@@ -182,8 +183,8 @@ const initAPIRoute = (app) => {
     router.post('/ai-assistant/parse/:chatId', self('body.userId'), assistantController.parseConversation);
 
     // AI routes (chat, history, parse — unified under /ai-assistant)
-    router.post('/translate', translate);
-    router.post('/ai-assistant/chat', memoryUpload.single('audioFile'), self('body.userId'), aiAssistantController.chatWithAssistant);
+    router.post('/translate', requireAiAllowance('other'), translate);
+    router.post('/ai-assistant/chat', memoryUpload.single('audioFile'), self('body.userId'), requireAiAllowance('other'), aiAssistantController.chatWithAssistant);
     router.post('/ai-assistant/save', self('body.userId'), aiAssistantController.saveConversation);
     router.post('/ai-assistant/load', self('body.userId'), aiAssistantController.loadConversationFromDB);
     router.post('/ai-assistant/clear', self('body.userId'), aiAssistantController.clearConversation);

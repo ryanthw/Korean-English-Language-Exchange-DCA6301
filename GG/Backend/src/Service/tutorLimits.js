@@ -6,6 +6,7 @@
 // The check happens before the AI call; the counter goes up when the result is saved (D9).
 import db from '../models/index.js';
 import { localDateFor, secondsUntilMidnight } from './localDate.js';
+import { recordActivity } from './dailyActivityService.js';
 
 export const AI_LIMIT_COUNTERS = Object.freeze({ tutor: 'tutorMessages', other: 'aiOtherCalls' });
 const DEFAULT_LIMITS = Object.freeze({ tutor: 50, other: 20 });
@@ -43,4 +44,26 @@ export async function checkAiAllowance(userId, kind, { at = new Date(), env = pr
   });
   if (isWithinLimit(row, kind, limits)) return null;
   return { retryAfterSeconds: secondsUntilMidnight(at, timeZone), limit: limits[kind] };
+}
+
+/** The 429 body for a user over their daily limit (api.md → AI rate limiting), same as the tutor's. */
+export function rateLimitedBody({ retryAfterSeconds }) {
+  return {
+    code: 'RATE_LIMITED',
+    scope: 'user',
+    message: "You've reached today's AI limit. Please come back tomorrow.",
+    retryAfterSeconds,
+  };
+}
+
+/**
+ * Counts one successful "other" AI call for the v5 endpoints (assistant, translate). Non-fatal:
+ * the user already has their answer, so a failed write is logged and ignored (task 026, D9).
+ */
+export async function recordAiOtherCall(userId, { record = recordActivity } = {}) {
+  try {
+    await record(userId, { aiOtherCalls: 1 });
+  } catch (err) {
+    console.error('[ai-limit] could not record aiOtherCalls:', err?.message || err);
+  }
 }

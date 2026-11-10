@@ -1,6 +1,7 @@
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { isAiAccessAllowed } from "../Service/privacyService.js";
 import aiAssistantService from "../Service/aiAssistantService.js";
+import { recordAiOtherCall } from "../Service/tutorLimits.js";
 import { callPartnerMatching, callSummarizePracticeSession, callScheduleMeeting, callPronunciationHelp } from "../mcp/client.js";
 import dotenv from "dotenv";
 dotenv.config();
@@ -470,7 +471,10 @@ When giving longer responses, use markdown formatting for clarity: use **bold** 
     }
     
     conversation.messages.push({ role: "assistant", content: reply });
-    
+
+    // Counts toward the user's daily "other AI calls" (the limit is checked by requireAiAllowance).
+    await recordAiOtherCall(req.user.id);
+
     return res.json({ reply });
   } catch (err) {
     console.error("chatWithAssistant error:", err);
