@@ -6,6 +6,7 @@ import {
   addDays,
   weekStart,
   dateRange,
+  secondsUntilMidnight,
 } from '../src/Service/localDate.js';
 
 describe('normalizeTimeZone', () => {
@@ -99,5 +100,26 @@ describe('dateRange', () => {
     const days = dateRange('2026-12-30', '2027-01-02');
     assert.equal(days.length, 4);
     assert.equal(days.at(-1), '2027-01-02');
+  });
+});
+
+describe('secondsUntilMidnight', () => {
+  test('counts to local midnight in Seoul (no daylight saving)', () => {
+    // 2026-11-03 23:30 KST = 14:30Z → 30 minutes.
+    assert.equal(secondsUntilMidnight(new Date('2026-11-03T14:30:00Z'), 'Asia/Seoul'), 1800);
+  });
+
+  test('counts to local midnight in New York, across the end of daylight saving', () => {
+    // 2026-11-01 00:00 EDT = 04:00Z. The next midnight is 2026-11-02 00:00 EST = 05:00Z → 25 h.
+    assert.equal(secondsUntilMidnight(new Date('2026-11-01T04:00:00Z'), 'America/New_York'), 25 * 3600);
+  });
+
+  test('uses UTC for a missing or invalid time zone', () => {
+    assert.equal(secondsUntilMidnight(new Date('2026-11-03T23:00:00Z')), 3600);
+    assert.equal(secondsUntilMidnight(new Date('2026-11-03T23:00:00Z'), 'Not/AZone'), 3600);
+  });
+
+  test('is at least 1 second', () => {
+    assert.equal(secondsUntilMidnight(new Date('2026-11-03T23:59:59.900Z'), 'UTC'), 1);
   });
 });

@@ -519,6 +519,8 @@ CREATE TABLE `UserDailyActivity` (
   `speakingSeconds` INT NOT NULL DEFAULT 0,
   `callMinutes` INT NOT NULL DEFAULT 0,
   `callsCompleted` INT NOT NULL DEFAULT 0,
+  `aiOtherCalls` INT NOT NULL DEFAULT 0,   -- migration 29: AI Tutor start/end calls (per-user limit)
+  `tutorXpEarned` INT NOT NULL DEFAULT 0,  -- migration 29: tutor XP today (daily cap)
   `createdAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updatedAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`userId`, `activityDate`),
@@ -570,6 +572,98 @@ CREATE TABLE `ActivityEvent` (
     FOREIGN KEY (`recipientId`) REFERENCES `useraccount` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT `ActivityEvent_actorId_useraccount_fk`
     FOREIGN KEY (`actorId`) REFERENCES `useraccount` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------------
+-- AI Tutor (migration 30create-Tutor-tables). Scenario rows: migration 31seed-TutorScenario.
+-- ---------------------------------------------------------------------------
+
+DROP TABLE IF EXISTS `TutorVocabulary`;
+DROP TABLE IF EXISTS `TutorMessage`;
+DROP TABLE IF EXISTS `TutorSession`;
+DROP TABLE IF EXISTS `TutorScenario`;
+
+CREATE TABLE `TutorScenario` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `slug` VARCHAR(80) NOT NULL,
+  `title_en` VARCHAR(120) NOT NULL,
+  `title_ko` VARCHAR(120) NOT NULL,
+  `description_en` TEXT NOT NULL,
+  `description_ko` TEXT NOT NULL,
+  `targetLanguage` VARCHAR(20) NOT NULL,
+  `difficulty` VARCHAR(20) NOT NULL,
+  `systemPrompt` TEXT NOT NULL,          -- never sent to the browser (security.md)
+  `isActive` TINYINT(1) NOT NULL DEFAULT 1,
+  `createdAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updatedAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `slug` (`slug`),
+  KEY `TutorScenario_targetLanguage_isActive` (`targetLanguage`, `isActive`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `TutorSession` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `userId` INT NOT NULL,
+  `scenarioId` INT DEFAULT NULL,         -- NULL = free conversation
+  `targetLanguage` VARCHAR(20) NOT NULL,
+  `proficiencyLevel` VARCHAR(20) NOT NULL,
+  `status` ENUM('active','completed','abandoned') NOT NULL DEFAULT 'active',
+  `messageCount` INT NOT NULL DEFAULT 0,
+  `xpEarned` INT NOT NULL DEFAULT 0,
+  `summary` TEXT DEFAULT NULL,           -- end-of-session recap (JSON text)
+  `contextSummary` TEXT DEFAULT NULL,    -- running summary of older turns, internal only
+  `saveHistory` TINYINT(1) NOT NULL DEFAULT 1,
+  `voiceEnabled` TINYINT(1) NOT NULL DEFAULT 0,
+  `startedAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `endedAt` DATETIME DEFAULT NULL,
+  `createdAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updatedAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `TutorSession_userId_status` (`userId`, `status`),
+  KEY `scenarioId` (`scenarioId`),
+  CONSTRAINT `TutorSession_userId_useraccount_fk`
+    FOREIGN KEY (`userId`) REFERENCES `useraccount` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `TutorSession_scenarioId_TutorScenario_fk`
+    FOREIGN KEY (`scenarioId`) REFERENCES `TutorScenario` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `TutorMessage` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `sessionId` INT NOT NULL,
+  `role` ENUM('user','assistant') NOT NULL,
+  `inputMode` ENUM('text','voice') DEFAULT NULL,
+  `content` TEXT NOT NULL,
+  `speechDurationMs` INT DEFAULT NULL,   -- voice input only; no audio is stored
+  `correctedText` TEXT DEFAULT NULL,
+  `feedback` JSON DEFAULT NULL,
+  `tokenCount` INT DEFAULT NULL,
+  `createdAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updatedAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `TutorMessage_sessionId_id` (`sessionId`, `id`),
+  CONSTRAINT `TutorMessage_sessionId_TutorSession_fk`
+    FOREIGN KEY (`sessionId`) REFERENCES `TutorSession` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `TutorVocabulary` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `userId` INT NOT NULL,
+  `sessionId` INT DEFAULT NULL,
+  `term` VARCHAR(100) NOT NULL,
+  `translation` VARCHAR(255) NOT NULL,
+  `language` VARCHAR(20) NOT NULL,
+  `timesSeen` INT NOT NULL DEFAULT 1,
+  `mastered` TINYINT(1) NOT NULL DEFAULT 0,
+  `lastSeenAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `createdAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updatedAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `TutorVocabulary_userId_term_language` (`userId`, `term`, `language`),
+  KEY `sessionId` (`sessionId`),
+  CONSTRAINT `TutorVocabulary_userId_useraccount_fk`
+    FOREIGN KEY (`userId`) REFERENCES `useraccount` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `TutorVocabulary_sessionId_TutorSession_fk`
+    FOREIGN KEY (`sessionId`) REFERENCES `TutorSession` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 SET FOREIGN_KEY_CHECKS = 1;

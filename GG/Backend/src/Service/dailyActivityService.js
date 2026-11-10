@@ -12,6 +12,8 @@ export const DAILY_ACTIVITY_COUNTERS = [
   'speakingSeconds',
   'callMinutes',
   'callsCompleted',
+  'aiOtherCalls',
+  'tutorXpEarned',
 ];
 
 /** Keeps known counters with positive amounts (rounded). Everything else is dropped. */

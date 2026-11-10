@@ -135,3 +135,7 @@ Review by brocks23 (changes requested). R1–R3 decided by the ticket owner, Rya
 - `DB_HOST=127.0.0.1`: friendAccept + milestone + socialStats + dashboard tests 26/26. `npm run verify` 497/497. `npm run lint` clean.
 - Full `npm test` with `DB_HOST`: 612/613. The failure is `questRewards.http.test.js` "a team quest adds its XP to the team once" (FK error); it passes alone, on this branch and with the changes stashed. It's the cross-file race fixed by PR #42 (D6KELE-56).
 - **Not run:** the production drift count (the migration now handles it at deploy; its log line reports the numbers).
+
+### Merge with `main` after PR #43 (2026-11-10)
+
+Resolved as described in "Merge with PR #43": #43's `ACCOUNT_CRITERIA` structure kept, `friends_count` uses `countFriends`, the unused `Op` import dropped; both test `describe` blocks and imports kept. After the merge: `npm run verify` 558/558, lint clean, the four related DB/HTTP files 26/26, full `npm test` with `DB_HOST` 699/700 (the failure is again `questRewards.http.test.js`, which passes alone; PR #42).

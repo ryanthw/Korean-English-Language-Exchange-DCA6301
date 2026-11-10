@@ -48,3 +48,35 @@ test('out-of-range values fall back to the defaults', () => {
 test('the result is frozen', () => {
   assert.throws(() => { DASHBOARD.dismissHours = 1; }, TypeError); // ES modules are strict
 });
+
+// AI Tutor XP keys (task 026; ai-tutor.md Behavior 5).
+test('the shipped tutor XP config matches ai-tutor.md', async () => {
+  const { TUTOR } = await import('../src/Service/gameConfig.js');
+  assert.deepEqual({ ...TUTOR }, {
+    tutorXpPerMessage: 2,
+    tutorSessionBonusXp: 10,
+    tutorSessionBonusMinMessages: 5,
+    tutorDailyXpCap: 100,
+  });
+});
+
+test('tutor XP keys fall back on missing, negative or fractional values', async () => {
+  const { readTutorConfig } = await import('../src/Service/gameConfig.js');
+  const config = readTutorConfig({ tutorXpPerMessage: 3, tutorDailyXpCap: -1, tutorSessionBonusXp: 2.5, tutorSessionBonusMinMessages: 'x' });
+  assert.deepEqual({ ...config }, {
+    tutorXpPerMessage: 3,
+    tutorSessionBonusXp: 10,
+    tutorSessionBonusMinMessages: 5,
+    tutorDailyXpCap: 100,
+  });
+  assert.equal(readTutorConfig(undefined).tutorXpPerMessage, 2);
+  assert.equal(readTutorConfig({ tutorXpPerMessage: 0 }).tutorXpPerMessage, 0);
+});
+
+test('addXpToLevel applies the same level-up rule as the game routes', async () => {
+  const { addXpToLevel } = await import('../src/Service/gameConfig.js');
+  assert.deepEqual(addXpToLevel(498, 1, 2), { xp: 0, level: 2, leveledUp: true });
+  assert.deepEqual(addXpToLevel(10, 2, 2), { xp: 12, level: 2, leveledUp: false });
+  assert.deepEqual(addXpToLevel(0, 1, 1600), { xp: 100, level: 3, leveledUp: true }); // 500 + 1000, then 100 into level 3
+  assert.deepEqual(addXpToLevel(5, 0, -3), { xp: 5, level: 1, leveledUp: false });
+});

@@ -13,7 +13,7 @@
 import { GoogleGenAI } from '@google/genai';
 import { z } from 'zod';
 import { zodToJsonSchema } from 'zod-to-json-schema';
-import { addDays, localDateFor } from './localDate.js';
+import { secondsUntilMidnight } from './localDate.js';
 
 export const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 export const DEFAULT_FALLBACK_MODEL = 'gemini-3.1-flash-lite';
@@ -157,32 +157,9 @@ export function classifyGeminiError(err) {
   return { kind: 'other', retryDelaySeconds: null };
 }
 
-function zoneOffsetMs(at, timeZone) {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone,
-    hourCycle: 'h23',
-    year: 'numeric',
-    month: 'numeric',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: 'numeric',
-    second: 'numeric',
-  }).formatToParts(at);
-  const get = (type) => Number(parts.find((p) => p.type === type).value);
-  const wallClockAsUtc = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second'));
-  return wallClockAsUtc - Math.floor(at.getTime() / 1000) * 1000;
-}
-
 /** Seconds from `at` until the next midnight Pacific time, when Gemini's daily quota resets. */
 export function secondsUntilPacificMidnight(at = new Date()) {
-  const instant = new Date(at);
-  const tomorrow = addDays(localDateFor(instant, QUOTA_RESET_TIME_ZONE), 1);
-  const [y, m, d] = tomorrow.split('-').map(Number);
-  const midnightAsUtc = Date.UTC(y, m - 1, d);
-  // The offset at midnight itself can differ from now's on a daylight-saving day, so look it up twice.
-  let midnight = midnightAsUtc - zoneOffsetMs(instant, QUOTA_RESET_TIME_ZONE);
-  midnight = midnightAsUtc - zoneOffsetMs(new Date(midnight), QUOTA_RESET_TIME_ZONE);
-  return Math.max(1, Math.ceil((midnight - instant.getTime()) / 1000));
+  return secondsUntilMidnight(at, QUOTA_RESET_TIME_ZONE);
 }
 
 function requireText(value, name) {
