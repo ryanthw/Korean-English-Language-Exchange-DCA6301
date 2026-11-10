@@ -1,6 +1,6 @@
 import db from '../models/index.js';
 import { recordEvent } from './activityFeedService.js';
-import { countFriends } from './socialStatsService.js';
+import { countFriends } from './friendQueries.js';
 
 const BADGE_DEFINITIONS = [
   // -- Games category --
@@ -85,8 +85,15 @@ async function getUserStat(userId, criteriaType) {
   }
 }
 
-export async function checkAndAwardBadges(userId) {
-  const badges = await db.Badge.findAll({ where: { isActive: true } });
+/**
+ * Awards every active badge whose goal the user meets and hasn't earned yet. `criteriaTypes`
+ * limits the check to those badge kinds (accepting a friend request only checks friends badges,
+ * task 037 review).
+ */
+export async function checkAndAwardBadges(userId, { criteriaTypes } = {}) {
+  const where = { isActive: true };
+  if (criteriaTypes) where.criteriaType = criteriaTypes;
+  const badges = await db.Badge.findAll({ where });
   const existingUserBadges = await db.UserBadge.findAll({ where: { userId } });
   const earnedBadgeIds = new Set(existingUserBadges.map(ub => ub.badgeId));
 
@@ -134,18 +141,30 @@ export async function checkAndAwardBadges(userId) {
 }
 
 /**
- * checkAndAwardBadges for each user in turn, for actions whose main write must not fail because
- * of badges (accepting a friend request, task 037 D3). Errors are logged, never thrown. `award`
- * is injectable for tests.
+ * Runs `award` for each user at once, for actions whose main write must not fail because of
+ * badges. Errors are logged with their stack, never thrown. `award` is injectable for tests.
  */
 export async function awardBadgesSafely(userIds, award = checkAndAwardBadges) {
-  for (const userId of userIds) {
-    try {
-      await award(userId);
-    } catch (err) {
-      console.warn(`awardBadgesSafely(${userId}) failed:`, err.message);
-    }
-  }
+  await Promise.all(
+    userIds.map(async (userId) => {
+      try {
+        await award(userId);
+      } catch (err) {
+        console.warn(`awardBadgesSafely(${userId}) failed:`, err);
+      }
+    })
+  );
+}
+
+/**
+ * After a friend request is accepted: awards only the friends badges, to both users (task 037,
+ * D3 and review). Other met badges keep waiting for their own trigger, such as a game. Never
+ * throws.
+ */
+export function awardFriendsBadges(userIds) {
+  return awardBadgesSafely(userIds, (userId) =>
+    checkAndAwardBadges(userId, { criteriaTypes: ['friends_count'] })
+  );
 }
 
 export async function incrementGameStat(userId, statKey, amount = 1) {

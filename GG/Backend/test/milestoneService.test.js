@@ -84,17 +84,24 @@ describe('shapeDashboardMilestones', () => {
   });
 });
 
-describe('awardBadgesSafely (task 037, D3)', () => {
-  test('awards each user in order', async () => {
-    const calls = [];
-    await awardBadgesSafely([7, 3], async (id) => { calls.push(id); });
-    assert.deepEqual(calls, [7, 3]);
+describe('awardBadgesSafely (task 037, D3 and review)', () => {
+  test('awards every user, all at once', async () => {
+    const started = [];
+    let release;
+    const gate = new Promise((resolve) => { release = resolve; });
+    const done = awardBadgesSafely([7, 3], async (id) => { started.push(id); await gate; });
+    await Promise.resolve();
+    // Both started before either finished: the users don't wait for each other (review).
+    assert.deepEqual(started, [7, 3]);
+    release();
+    await done;
   });
 
   test("one user's failure doesn't stop the next or reject", async () => {
     const calls = [];
+    const logged = [];
     const warn = console.warn;
-    console.warn = () => {};
+    console.warn = (...args) => logged.push(args);
     try {
       await awardBadgesSafely([7, 3], async (id) => {
         calls.push(id);
@@ -104,5 +111,8 @@ describe('awardBadgesSafely (task 037, D3)', () => {
       console.warn = warn;
     }
     assert.deepEqual(calls, [7, 3]);
+    // The whole error (with its stack) is logged, not only the message (review).
+    assert.equal(logged.length, 1);
+    assert.ok(logged[0].some((a) => a instanceof Error && a.message === 'boom'));
   });
 });

@@ -22,11 +22,12 @@ describe('accepting a friend request awards badges', { skip: !hasDb && 'DB_HOST 
   const users = {};
   const requests = [];
 
-  const createUser = async (label) => {
+  const createUser = async (label, attrs = {}) => {
     const user = await db.UserAccount.create({
       email: `test+${crypto.randomUUID()}@example.com`,
       firstName: `Fab${label}`,
       lastName: 'Badges',
+      ...attrs,
     });
     // FriendsModel's FKs point at UserProfile, and accept writes a FriendsModel row.
     await db.sequelize.query(
@@ -83,7 +84,12 @@ describe('accepting a friend request awards badges', { skip: !hasDb && 'DB_HOST 
     await syncBadgeDefinitions();
     butterfly = await db.Badge.findOne({ where: { name: 'Social Butterfly' } });
 
-    for (const label of ['asker', 'accepter', 'hopeful', 'decliner']) await createUser(label);
+    for (const label of ['asker', 'accepter', 'hopeful', 'decliner', 'veteran', 'newcomer', 'unlucky', 'unluckier']) {
+      await createUser(label);
+    }
+    // Level 5 meets "Level 2" and "Level 5", which accept must not award (review: friends badges only).
+    await createUser('leveled', { level: 5 });
+    await createUser('plain');
 
     server = createApp({ sessionStore: store }).listen(0);
     await new Promise((resolve) => server.once('listening', resolve));
@@ -127,5 +133,43 @@ describe('accepting a friend request awards badges', { skip: !hasDb && 'DB_HOST 
       assert.deepEqual(await badgeNames(user), [], user.firstName);
       assert.equal((await badgeEvents(user)).length, 0, user.firstName);
     }
+  });
+
+  test('accept awards only friends badges, not other met badges (review)', async () => {
+    const request = await pendingRequest(users.leveled, users.plain);
+    assert.equal((await respond(request, 'accept', users.plain)).status, 200);
+    assert.deepEqual(await badgeNames(users.leveled), ['Social Butterfly']);
+    assert.equal((await badgeEvents(users.leveled)).length, 1);
+  });
+
+  test('a badge the user already holds is not awarded again; a repeated accept is a 400 and awards nothing (review)', async () => {
+    await db.UserBadge.create({ userId: users.veteran.id, badgeId: butterfly.id, earnedAt: new Date() });
+    const request = await pendingRequest(users.veteran, users.newcomer);
+    assert.equal((await respond(request, 'accept', users.newcomer)).status, 200);
+    assert.equal((await respond(request, 'accept', users.newcomer)).status, 400);
+
+    assert.deepEqual(await badgeNames(users.veteran), ['Social Butterfly']);
+    assert.equal((await badgeEvents(users.veteran)).length, 0);
+    assert.deepEqual(await badgeNames(users.newcomer), ['Social Butterfly']);
+    assert.equal((await badgeEvents(users.newcomer)).length, 1);
+  });
+
+  test('a badge failure does not fail the accept (review)', async () => {
+    const request = await pendingRequest(users.unlucky, users.unluckier);
+    const findAll = db.Badge.findAll;
+    const warn = console.warn;
+    db.Badge.findAll = async () => { throw new Error('badge lookup down'); };
+    console.warn = () => {};
+    let res;
+    try {
+      res = await respond(request, 'accept', users.unluckier);
+    } finally {
+      db.Badge.findAll = findAll;
+      console.warn = warn;
+    }
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), { message: 'Friend request accepted' });
+    assert.equal((await db.FriendRequest.findByPk(request.id)).status, 'accepted');
+    assert.deepEqual(await badgeNames(users.unlucky), []);
   });
 });

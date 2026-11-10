@@ -2,6 +2,7 @@
 // Integration contract → `SocialStats`). The dashboard summary (D6KELE-19) calls getSocialStats
 // with the session user's id. The date helpers and shaping are pure and exported for tests.
 import db from '../models/index.js';
+import { countFriends } from './friendQueries.js';
 import { localDateFor, normalizeTimeZone, weekStart } from './localDate.js';
 import { localToInstant } from './meetingSchedule.js';
 import { toPublicUser } from './upcomingService.js';
@@ -81,17 +82,6 @@ async function findMostActivePartner(userId, since) {
     }
   );
   return row ?? null;
-}
-
-/**
- * The user's friends: accepted FriendRequest rows with the user on either side (FriendRequest is
- * the source of truth, data-model.md). The friends badges count the same way (task 037).
- */
-export function countFriends(userId) {
-  const { Op } = db.Sequelize;
-  return db.FriendRequest.count({
-    where: { status: 'accepted', [Op.or]: [{ requesterId: userId }, { recipientId: userId }] },
-  });
 }
 
 /**

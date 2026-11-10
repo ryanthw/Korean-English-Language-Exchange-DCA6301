@@ -111,3 +111,27 @@ PR #43 also changes `milestoneService.js` and `milestoneService.test.js`, and th
 
 - `getUserStat`: keep #43's structure (`ACCOUNT_CRITERIA` / `statFromAccount` / `loadAccount`). Keep this PR's `case 'friends_count': return await countFriends(userId);` and remove the `const { Op } = await import('sequelize');` line, which nothing uses once the `FriendsModel` count is gone.
 - `milestoneService.test.js`: keep both new `describe` blocks and both names in the import.
+
+## Review fixes (PR #44, 2026-11-09)
+
+Review by brocks23 (changes requested). R1–R3 decided by the ticket owner, Ryan Walker, 2026-11-09.
+
+| # | Comment | Decision / fix |
+|---|---|---|
+| R1 (blocker) | Badge count reads FriendRequest, friends list reads FriendsModel; migration 16 had no backfill | **Decided: backfill migration now** (replaces D2a). `34backfill-FriendRequest-from-FriendsModel.cjs` adds an accepted `FriendRequest` for each accepted, non-self `FriendsModel` pair whose users both exist and that has **no** `FriendRequest` row in any status. The requester is `FriendsModel.requester_id` when it's one of the pair, otherwise the lower id. A pair that already has a non-accepted row can't get a second one (unique pair key) and is left alone; `up` logs how many. Data only, so `schema.mysql.sql` is unchanged |
+| R2 | Accept latency (~54 sequential queries) | **Decided: friends badges only, both users at once.** `checkAndAwardBadges(userId, { criteriaTypes })` limits the check; the new `awardFriendsBadges(userIds)` passes `['friends_count']`; `awardBadgesSafely` runs the users with `Promise.all` |
+| R3 | Accept awards unrelated met badges | Fixed by R2. The comment's second point (other routes creating accepted requests) doesn't apply: `acceptFriendRequest` is the only code that sets `FriendRequest.status = 'accepted'` |
+| R4 | Failed awards never retried; only `err.message` logged | **Decided: log the full error + follow-up ticket** for a retry trigger. `awardBadgesSafely` logs the `Error` (with stack). The dashboard already hides met-but-unawarded badges (task 015 D7), so no wrong number is shown |
+| R5 | Missing tests | Added (below) |
+| R6 | `countFriends` in a dashboard module | Moved to `Service/friendQueries.js`; both services import it from there |
+
+**`down` and its limit.** Backfilled rows have `respondedAt` and `lastActionBy` NULL; accepting in the app always sets both. `down` deletes accepted rows with both NULL whose pair is still in `FriendsModel`. A row made outside the app (by hand, a dump) that matches the same shape is removed too; on the dev DB that was only a hand-inserted test row, which `up` then re-added.
+
+### Results (2026-11-09)
+
+- New tests: `milestoneService.test.js` — both users start before either finishes; the full `Error` is logged. `friendAcceptBadges.http.test.js` — a level-5 user gets only Social Butterfly on accept; a user already holding it gets no second badge or event, and a repeated accept is a 400 that awards nothing; a badge failure (stubbed `Badge.findAll`) still returns 200 with the request accepted.
+- Against the old code, the friends-only and both `awardBadgesSafely` tests fail; the held-badge and failure tests pass on both (regression guards).
+- Migration on the docker dev DB, with one `FriendsModel`-only pair added as a fixture: `up` inserted the pair (requester from `requester_id`), drift query 0; `db:migrate:undo --name 34backfill-FriendRequest-from-FriendsModel.cjs` removed it; `up` again re-added it. Fixture removed afterwards.
+- `DB_HOST=127.0.0.1`: friendAccept + milestone + socialStats + dashboard tests 26/26. `npm run verify` 497/497. `npm run lint` clean.
+- Full `npm test` with `DB_HOST`: 612/613. The failure is `questRewards.http.test.js` "a team quest adds its XP to the team once" (FK error); it passes alone, on this branch and with the changes stashed. It's the cross-file race fixed by PR #42 (D6KELE-56).
+- **Not run:** the production drift count (the migration now handles it at deploy; its log line reports the numbers).
