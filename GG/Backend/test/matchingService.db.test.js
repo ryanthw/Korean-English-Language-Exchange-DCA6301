@@ -12,6 +12,8 @@ describe('matchingService.findMatches', { skip: !hasDb && 'DB_HOST not set' }, (
   let db;
   let pool;
   let findMatches;
+  let languageFit;
+  let languageFitGroups;
   let partnerMatching;
   let loadFacts;
   const stamp = `Mx${crypto.randomUUID().slice(0, 8)}`;
@@ -60,7 +62,7 @@ describe('matchingService.findMatches', { skip: !hasDb && 'DB_HOST not set' }, (
     process.env.SESSION_SECRET ??= 'test-only-session-secret';
     ({ default: db } = await import('../src/models/index.js'));
     ({ pool } = await import('../src/config/connectDB.js'));
-    ({ findMatches } = await import('../src/Service/matchingService.js'));
+    ({ findMatches, languageFit, languageFitGroups } = await import('../src/Service/matchingService.js'));
     ({ partnerMatching } = await import('../src/mcp/tools/partnerMatching.js'));
     ({ loadFacts } = await import('../src/Service/recommendationService.js'));
 
@@ -85,6 +87,7 @@ describe('matchingService.findMatches', { skip: !hasDb && 'DB_HOST not set' }, (
     // No native language: nobody can exchange with them (task 042).
     await createUser('nonative', { native_language: null });
     await createUser('blanknative', { native_language: '  ' });
+    await createUser('tabnative', { native_language: '\t\n' }); // MySQL TRIM() keeps these
     // Davis's review scenario (task 042): same languages as the viewer, sharing style, MBTI and
     // zodiac, outscore a swap with little else in common. Discover lists them; the assistant must not.
     for (const label of ['samelangA', 'samelangB']) {
@@ -93,7 +96,16 @@ describe('matchingService.findMatches', { skip: !hasDb && 'DB_HOST not set' }, (
       });
     }
     await createUser('swapweak', { commitment_level: 1 });
-    await createUser('oneway', { native_language: 'English', target_language: 'Japanese' });
+    await createUser('oneway', { native_language: 'English', target_language: 'Japanese', zodiac: 'Taurus' });
+    // Same languages as samelangA and shares goal, style, MBTI and zodiac with it, so samelangA is
+    // its top Discover match; the dashboard must still name a language fit (task 042).
+    await createUser('viewer2', {
+      native_language: 'Korean', target_language: 'English', learning_goal: 'Business', communication_style: 'Casual',
+      mbti: 'INFJ', zodiac: 'Aries',
+    });
+    await db.sequelize.query("UPDATE UserProfile SET learning_goal = 'Business' WHERE id IN (?)", {
+      replacements: [[users.samelangA.id]],
+    });
 
     await request(users.viewer, users.friend, 'accepted');
     await request(users.pending, users.viewer, 'pending');
@@ -134,13 +146,14 @@ describe('matchingService.findMatches', { skip: !hasDb && 'DB_HOST not set' }, (
   test('only eligible candidates: hidden, self, friends, pending, legacy friends and cooling pairs are left out', async () => {
     const { viewer, matches } = await run({ sort: 'name' });
     assert.equal(viewer.id, users.viewer.id);
-    assert.deepEqual(labels(matches), ['cooled', 'nullvis', 'oneway', 'rejected', 'samelangA', 'samelangB', 'show', 'swapweak']);
+    assert.deepEqual(labels(matches), ['cooled', 'nullvis', 'oneway', 'rejected', 'samelangA', 'samelangB', 'show', 'swapweak', 'viewer2']);
   });
 
   test('profiles without a native language are never candidates, so every match has a reason (task 042)', async () => {
     const ids = (await run()).matches.map((m) => m.id);
     assert.equal(ids.includes(users.nonative.id), false);
     assert.equal(ids.includes(users.blanknative.id), false);
+    assert.equal(ids.includes(users.tabnative.id), false);
   });
 
   test('no email in the rows, and search doesn\'t match on email (task 042)', async () => {
@@ -214,14 +227,15 @@ describe('matchingService.findMatches', { skip: !hasDb && 'DB_HOST not set' }, (
   test('the assistant tool gives the same score and reasons as Discover, from the same candidates (AC1)', async () => {
     const result = await partnerMatching({ userId: users.viewer.id, criteria: { zodiac: 'leo' } });
     assert.equal(result.success, true);
-    const { matches: all } = await findMatches(users.viewer.id);
+    const { viewer: viewerRow, matches: all } = await findMatches(users.viewer.id);
     const byId = new Map(all.map((m) => [m.id, m]));
-    const fits = all.filter((m) => m.reasons.some((r) => r.key === 'languageSwap' || r.key === 'languageOneWay'));
+    const fits = all.filter((m) => languageFit(viewerRow, m) !== null);
     assert.ok(result.matches.length > 0 && result.matches.length <= 10);
     assert.equal(result.totalMatches, fits.length);
     for (const m of result.matches) {
       assert.ok(byId.has(m.userId), `${m.userId} is an eligible candidate`);
       assert.equal(m.compatibilityScore, byId.get(m.userId).score);
+      assert.notEqual(languageFit(viewerRow, byId.get(m.userId)), null, `${m.userId} has a language fit`);
       assert.deepEqual(m.reasons, byId.get(m.userId).reasons);
     }
     // The criterion puts the Leo first without changing scores; hidden profiles and friends never appear.
@@ -239,21 +253,37 @@ describe('matchingService.findMatches', { skip: !hasDb && 'DB_HOST not set' }, (
     // The review's scenario holds on Discover: same-language candidates outscore a weak swap.
     assert.ok(score('samelangA') > score('swapweak'), `${score('samelangA')} > ${score('swapweak')}`);
 
-    const result = await partnerMatching({ userId: users.viewer.id });
-    const mine = result.matches.filter((m) => Object.values(users).some((u) => u.id === m.userId));
-    const got = mine.map((m) => m.firstName.slice(stamp.length));
-    assert.equal(got.includes('samelangA') || got.includes('samelangB'), false, got.join(', '));
-    assert.ok(got.includes('swapweak'), got.join(', '));
-    // Other rows in the DB can fill the 10 places, so check the order rather than oneway's presence.
-    const isSwap = (m) => m.reasons.some((r) => r.key === 'languageSwap');
-    const firstOneWay = result.matches.findIndex((m) => !isSwap(m));
-    if (firstOneWay >= 0) assert.equal(result.matches.slice(firstOneWay).some(isSwap), false, 'swaps before one-way fits');
-    const { matches: fromOneWay } = await findMatches(users.viewer.id, { filters: { search: `${stamp}oneway` } });
-    assert.deepEqual(fromOneWay[0].reasons[0], { key: 'languageOneWay' }, 'oneway is a one-way fit');
-    for (const m of result.matches) {
-      assert.ok(m.reasons.some((r) => r.key === 'languageSwap' || r.key === 'languageOneWay'), m.firstName);
-      assert.equal(m.compatibilityScore, matches.find((x) => x.id === m.userId)?.score ?? m.compatibilityScore);
+    // This file's users, grouped the way the assistant and the dashboard group them.
+    const { viewer } = await findMatches(users.viewer.id);
+    const [swaps, oneWay] = languageFitGroups(viewer, matches);
+    const name = (m) => m.firstName.slice(stamp.length);
+    assert.ok(swaps.map(name).includes('swapweak'));
+    assert.deepEqual(oneWay.map(name), ['oneway']);
+    for (const label of ['samelangA', 'samelangB', 'viewer2']) {
+      assert.equal([...swaps, ...oneWay].some((m) => m.id === users[label].id), false, label);
     }
+
+    // Other rows in the DB can fill the 10 places, so check what is returned and its order.
+    const result = await partnerMatching({ userId: users.viewer.id });
+    const byId = new Map(matches.map((m) => [m.id, m]));
+    const fitOf = (m) => languageFit(viewer, { native_language: m.nativeLanguage, target_language: m.targetLanguage });
+    for (const m of result.matches) assert.notEqual(fitOf(m), null, m.firstName);
+    for (const label of ['samelangA', 'samelangB', 'viewer2']) {
+      assert.equal(result.matches.some((m) => m.userId === users[label].id), false, label);
+    }
+    const firstOneWay = result.matches.findIndex((m) => fitOf(m) === 'oneWay');
+    if (firstOneWay >= 0) {
+      assert.equal(result.matches.slice(firstOneWay).some((m) => fitOf(m) === 'swap'), false, 'swaps before one-way fits');
+    }
+    for (const m of result.matches.filter((x) => byId.has(x.userId))) assert.equal(m.compatibilityScore, byId.get(m.userId).score);
+  });
+
+  test('assistant criteria rank first across both language groups (plan 028 D6, task 042)', async () => {
+    // Only oneway (a one-way fit) is a Taurus among this file's users; it must lead even though swaps outrank it.
+    const result = await partnerMatching({ userId: users.viewer.id, criteria: { zodiac: 'taurus' } });
+    const taurus = result.matches.filter((m) => String(m.zodiac).toLowerCase() === 'taurus');
+    assert.ok(taurus.some((m) => m.userId === users.oneway.id), 'oneway is listed');
+    assert.deepEqual(result.matches.slice(0, taurus.length), taurus, 'every Taurus comes before the rest');
   });
 
   test('the assistant tool still reports a missing profile', async () => {
@@ -264,9 +294,18 @@ describe('matchingService.findMatches', { skip: !hasDb && 'DB_HOST not set' }, (
   test('the dashboard\'s find-partner card names the same top match Discover ranks first (AC1)', async () => {
     const { matches } = await findMatches(users.viewer.id);
     const facts = await loadFacts(users.viewer.id, { social: { friends: 0 } });
-    assert.equal(facts.topMatchName, matches[0].firstName);
+    assert.equal(facts.topMatchName, matches[0].firstName, 'the top match is a swap here, so it is the same as Discover');
     const withFriends = await loadFacts(users.viewer.id, { social: { friends: 2 } });
     assert.equal(withFriends.topMatchName, null, 'not looked up when the user has friends');
+  });
+
+  test('the find-partner card never names a partner without a language fit (task 042)', async () => {
+    const { viewer, matches } = await findMatches(users.viewer2.id);
+    assert.equal(matches[0].id, users.samelangA.id, 'precondition: a same-language user tops Discover');
+    const [swaps, oneWay] = languageFitGroups(viewer, matches);
+    const facts = await loadFacts(users.viewer2.id, { social: { friends: 0 } });
+    assert.equal(facts.topMatchName, (swaps[0] ?? oneWay[0]).firstName);
+    assert.notEqual(facts.topMatchName, users.samelangA.firstName);
   });
 
   test('a failing match lookup leaves the card without a name instead of failing the dashboard', async (t) => {

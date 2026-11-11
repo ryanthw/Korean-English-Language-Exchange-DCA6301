@@ -1,5 +1,5 @@
 import db from "../../models/index.js";
-import { findMatches } from "../../Service/matchingService.js";
+import { findMatches, languageFitGroups } from "../../Service/matchingService.js";
 
 const MAX_MATCHES = 10;
 
@@ -21,26 +21,12 @@ export function rankByCriteria(matches, criteria = {}) {
   return [...matches.filter(fits), ...matches.filter((m) => !fits(m))];
 }
 
-const hasReason = (match, key) => (match.reasons || []).some((r) => r.key === key);
-
-/**
- * Only partners you can actually exchange languages with (task 042, PR #34 review): full swaps
- * first, then one-way fits, each group still in score order. Scores are unchanged (the
- * Matchmaking Service's, as on Discover), but goal and style alone can outscore a swap, so
- * ranking by score would let same-language candidates fill the list.
- */
-export function languageFitFirst(matches) {
-  const swaps = matches.filter((m) => hasReason(m, "languageSwap"));
-  const oneWay = matches.filter((m) => !hasReason(m, "languageSwap") && hasReason(m, "languageOneWay"));
-  return [swaps, oneWay];
-}
-
 /**
  * Partner Matching Tool (AI Assistant). Suggests practice partners from the Matchmaking
  * Service (task 028, D6KELE-30): Discover's candidates, score and reasons (visible profiles
  * only; no friends, pending requests or pairs in their re-add cooldown), limited to partners with
  * a language fit, swaps first (task 042). Optional `criteria.zodiac` / `criteria.mbti` (from the
- * user's message) put matching partners first within each group.
+ * user's message) put matching partners first; within each criteria group, swaps come first.
  */
 export async function partnerMatching(args) {
   try {
@@ -81,11 +67,12 @@ export async function partnerMatching(args) {
       };
     }
 
-    const { matches } = await findMatches(numericUserId, { sort: "best_match" });
+    const { viewer, matches } = await findMatches(numericUserId, { sort: "best_match" });
     const myInterests = new Set((user.Interests || []).map((i) => i.interest_name));
-    const groups = languageFitFirst(matches);
-    const fits = groups.flat();
-    const ranked = groups.flatMap((group) => rankByCriteria(group, criteria)).slice(0, MAX_MATCHES);
+    // Language fits only, swaps first; the criteria then re-rank (stable, so swaps stay first
+    // within each criteria group).
+    const fits = languageFitGroups(viewer, matches).flat();
+    const ranked = rankByCriteria(fits, criteria).slice(0, MAX_MATCHES);
 
     return {
       success: true,
@@ -124,8 +111,8 @@ export async function partnerMatching(args) {
   } catch (error) {
     console.error("partnerMatching error:", error);
     return {
+      // Logged above only: the raw error text can name tables or SQL (task 042).
       error: "Failed to find matches",
-      details: error.message,
     };
   }
 }
