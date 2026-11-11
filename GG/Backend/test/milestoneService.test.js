@@ -97,23 +97,17 @@ describe('awardBadgesSafely (task 037, D3 and review)', () => {
     await done;
   });
 
-  test("one user's failure doesn't stop the next or reject", async () => {
+  test("one user's failure doesn't stop the next or reject", async (t) => {
     const calls = [];
-    const logged = [];
-    const warn = console.warn;
-    console.warn = (...args) => logged.push(args);
-    try {
-      await awardBadgesSafely([7, 3], async (id) => {
-        calls.push(id);
-        if (id === 7) throw new Error('boom');
-      });
-    } finally {
-      console.warn = warn;
-    }
+    const warn = t.mock.method(console, 'warn', () => {});
+    await awardBadgesSafely([7, 3], async (id) => {
+      calls.push(id);
+      if (id === 7) throw new Error('boom');
+    });
     assert.deepEqual(calls, [7, 3]);
     // The whole error (with its stack) is logged, not only the message (review).
-    assert.equal(logged.length, 1);
-    assert.ok(logged[0].some((a) => a instanceof Error && a.message === 'boom'));
+    assert.equal(warn.mock.callCount(), 1);
+    assert.ok(warn.mock.calls[0].arguments.some((a) => a instanceof Error && a.message === 'boom'));
   });
 });
 

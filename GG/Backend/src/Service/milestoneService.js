@@ -240,8 +240,9 @@ const NEXT_LIMIT = 2;
  * The dashboard's `milestones` section (features/home-dashboard.md → Milestones) from
  * getAllBadgesWithProgress's output. `recent`: earned, newest first. `next`: not earned and
  * goal not yet met, closest to done (progress / goal) first, then the easier goal, then the
- * lower id (task 015, D3). A met but unawarded badge (checkAndAwardBadges only runs after a
- * game) would read "1/1" as the next goal, so it's left out until it's awarded (task 015, D7).
+ * lower id (task 015, D3). A met but unawarded badge (badges are awarded only after a game, and
+ * friends badges also on an accepted friend request, task 037) would read "1/1" as the next goal,
+ * so it's left out until it's awarded (task 015, D7).
  */
 export function shapeDashboardMilestones(badges) {
   const recent = badges

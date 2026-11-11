@@ -154,19 +154,13 @@ describe('accepting a friend request awards badges', { skip: !hasDb && 'DB_HOST 
     assert.equal((await badgeEvents(users.newcomer)).length, 1);
   });
 
-  test('a badge failure does not fail the accept (review)', async () => {
+  test('a badge failure does not fail the accept (review)', async (t) => {
     const request = await pendingRequest(users.unlucky, users.unluckier);
-    const findAll = db.Badge.findAll;
-    const warn = console.warn;
-    db.Badge.findAll = async () => { throw new Error('badge lookup down'); };
-    console.warn = () => {};
-    let res;
-    try {
-      res = await respond(request, 'accept', users.unluckier);
-    } finally {
-      db.Badge.findAll = findAll;
-      console.warn = warn;
-    }
+    // t.mock restores both when the test ends, even if it fails.
+    t.mock.method(db.Badge, 'findAll', async () => { throw new Error('badge lookup down'); });
+    t.mock.method(console, 'warn', () => {});
+    const res = await respond(request, 'accept', users.unluckier);
+    t.mock.restoreAll();
     assert.equal(res.status, 200);
     assert.deepEqual(await res.json(), { message: 'Friend request accepted' });
     assert.equal((await db.FriendRequest.findByPk(request.id)).status, 'accepted');
