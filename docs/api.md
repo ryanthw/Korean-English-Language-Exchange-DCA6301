@@ -43,13 +43,13 @@ Note for Plesk: only paths under `/api` and `/uploads` reliably reach Node in pr
 
 ## Changed v5 endpoint — Discover (task 028)
 
-`GET /api/v1/discover-users?requesterId=` (`requesterId` must be the session user; same query params as v5: `learningGoal`, `communicationStyle`, `commitmentLevel`, `commitmentFlex`, `search`, `sort=best_match|name`). Each row keeps its v5 fields and adds:
+`GET /api/v1/discover-users?requesterId=` (`requesterId` must be the session user; same query params as v5: `learningGoal`, `communicationStyle`, `commitmentLevel`, `commitmentFlex`, `search`, `sort=best_match|name`). `search` matches first and last names only (no longer email, task 042). Each row keeps its v5 fields except `email` (never public, security.md; removed in task 042) and adds:
 
 - `score`: 0–100 from the Matchmaking Service (features/matching.md → Implemented);
 - `reasons`: `[{ key, params? }]`, strongest first, at least one (keys in matching.md);
 - `matchScore`: the same value as `score`. **Deprecated**, kept for compatibility.
 
-Candidates now also exclude pairs in the 24 h re-add cooldown after a removal. 403 `PROFILE_INCOMPLETE` is unchanged. The fallback response for DBs without migration 15 (`discoverFallback: true`) is gone.
+Candidates now also exclude pairs in the 24 h re-add cooldown after a removal, and profiles with no native language (task 042). 403 `PROFILE_INCOMPLETE` is unchanged. A 500 returns only `{ message }`, without the raw error text (task 042). The fallback response for DBs without migration 15 (`discoverFallback: true`) is gone.
 
 ## New endpoints — AI Tutor
 

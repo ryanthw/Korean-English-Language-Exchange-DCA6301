@@ -33,15 +33,16 @@ It does **not** consider availability overlap, and it doesn't explain scores.
   | `genderPreference` | none | Matches the viewer's preference (only the viewer sees their reasons) |
   | `speaks` | `language` | Fallback when nothing above applies: the candidate's native language |
 
-- **Candidates** (`findMatches`): `visibility` Show (or unset), not the viewer, no `pending`/`accepted` `FriendRequest`, no legacy `FriendsModel` friendship, and no `removed` pair whose `blockedUntil` is still in the future. Four queries whatever the number of candidates (viewer, candidates, interests, availability); scoring and sorting happen in JS. Private profile fields are never returned.
-- **Assistant criteria** (`zodiac`, `mbti` from the user's message) only re-rank: matching partners come first, scores unchanged.
+- **Candidates** (`findMatches`): `visibility` Show (or unset), a native language set (task 042: nobody can exchange with a profile that has none, and it makes the `speaks` fallback always available, so every result has a reason), not the viewer, no `pending`/`accepted` `FriendRequest`, no legacy `FriendsModel` friendship, and no `removed` pair whose `blockedUntil` is still in the future. Four queries whatever the number of candidates (viewer, candidates, interests, availability); scoring and sorting happen in JS. Private profile fields (email, `preferred_partner_gender`) are never returned, and `search` matches names only.
+- **Assistant** (`partnerMatching`): only candidates with a language fit (`languageSwap` or `languageOneWay`), swaps first, then one-way fits (task 042, PR #34 review). Learning goal and style together outweigh a swap, so ranking by score alone let same-language candidates fill the list. Scores and reasons are unchanged (the same as Discover). Its criteria (`zodiac`, `mbti` from the user's message) re-rank within each group.
+- **Discover** still lists candidates without a language fit, ranked by score (v5 behavior). Whether a language fit should be required there too is an open team question (task 042).
 
 ## Target
 
 - **One Matchmaking Service** (`Service/matchingService.js`) used by Discover, the Home Dashboard recommendations and the AI Assistant tool.
 - **Weights in config:** add a `weights` block to `GG/Backend/config/profile-matching.json`. No weights in code.
 - **Factors:** language pair (required/strongest), shared interests, learning goal, communication style, commitment level, **weekly availability overlap** (new; from `UserAvailability`, normalized to UTC). MBTI/zodiac stay as minor factors (v5 behavior; team decision 2026-10-11). **Gender preference** is a score factor, never a filter (see below).
-- **Explainable:** every result includes `score` (0–100) and `reasons[]` (keys + params, translated by the UI; see Implemented above), shown on Discover cards (D6KELE-66) and the dashboard.
+- **Explainable:** every result includes `score` (0–100) and `reasons[]` (keys + params, translated by the UI; see Implemented above), for the UI to show. Discover cards don't show them: D6KELE-66 was dropped (2026-11-11).
 - Only `visibility = Show` profiles. Exclude self, existing friends and blocked/cooldown pairs (`FriendRequest.blockedUntil`).
 - Embedding similarity is a **possible later strategy**, not this semester.
 
