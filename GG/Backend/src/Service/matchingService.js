@@ -163,6 +163,37 @@ function same(a, b, caseInsensitive = false) {
   return caseInsensitive ? x.toLowerCase() === y.toLowerCase() : x === y;
 }
 
+/**
+ * The pair's language fit, from the languages alone (not the weights, so a weight of 0 doesn't
+ * change it): 'swap' when they speak what the viewer learns and learn what the viewer speaks,
+ * 'oneWay' when one side of that holds, else null. scorePair and the assistant's filter both use
+ * it (task 042).
+ */
+export function languageFit(viewer, candidate) {
+  const theyTeachMe = same(candidate.native_language, viewer.target_language, true);
+  const iTeachThem = same(candidate.target_language, viewer.native_language, true);
+  if (theyTeachMe && iTeachThem) return 'swap';
+  return theyTeachMe || iTeachThem ? 'oneWay' : null;
+}
+
+/**
+ * The partners the viewer can actually exchange languages with, as [swaps, oneWay], each in the
+ * given order; candidates with no fit are dropped (task 042, PR #34 review). Goal and style
+ * together outscore a swap, so callers that suggest one partner or a short list (the assistant,
+ * the dashboard's find-partner card) use this rather than the score order alone. Scores are
+ * unchanged.
+ */
+export function languageFitGroups(viewer, matches) {
+  const swaps = [];
+  const oneWay = [];
+  for (const match of matches) {
+    const fit = languageFit(viewer, match);
+    if (fit === 'swap') swaps.push(match);
+    else if (fit === 'oneWay') oneWay.push(match);
+  }
+  return [swaps, oneWay];
+}
+
 const toNumber = (value) => (value === null || value === undefined || value === '' ? null : Number(value));
 
 /**
@@ -182,12 +213,11 @@ export function scorePair(viewer, candidate, weights = MATCHING_WEIGHTS, { at = 
   const add = (key, earned, max, reason = null) => factors.push({ key, earned, max, reason });
 
   // Language pair: a full swap, or one side of it.
-  const theyTeachMe = same(candidate.native_language, viewer.target_language, true);
-  const iTeachThem = same(candidate.target_language, viewer.native_language, true);
+  const fit = languageFit(viewer, candidate);
   const languageMax = Math.max(weights.languageSwap, weights.languageOneWay);
-  if (theyTeachMe && iTeachThem) {
+  if (fit === 'swap') {
     add('language', weights.languageSwap, languageMax, { key: 'languageSwap' });
-  } else if (theyTeachMe || iTeachThem) {
+  } else if (fit === 'oneWay') {
     add('language', weights.languageOneWay, languageMax, { key: 'languageOneWay' });
   } else {
     add('language', 0, languageMax);
@@ -297,13 +327,15 @@ const VIEWER_SQL = `
 
 /**
  * Who may be suggested to the viewer (matching.md → Target): `Show` profiles (NULL/'' count as
- * Show, as in v5), not the viewer, no pending or accepted FriendRequest, no legacy FriendsModel
- * friendship, and not a removed pair still in its re-add cooldown (blockedUntil, written with
- * the DB clock, so compared with NOW()).
+ * Show, as in v5) with a native language (nobody can exchange with a profile that has none, and
+ * it guarantees the `speaks` fallback reason, task 042), not the viewer, no pending or accepted
+ * FriendRequest, no legacy FriendsModel friendship, and not a removed pair still in its re-add
+ * cooldown (blockedUntil, written with the DB clock, so compared with NOW()).
  */
 const ELIGIBLE_SQL = `
       ua.id <> ?
   AND (up.visibility IS NULL OR up.visibility = '' OR up.visibility = 'Show')
+  AND up.native_language REGEXP '[^[:space:]]'
   AND NOT EXISTS (
     SELECT 1 FROM FriendRequest fr
      WHERE fr.pairUser1Id = LEAST(ua.id, ?) AND fr.pairUser2Id = GREATEST(ua.id, ?)
@@ -315,9 +347,12 @@ const ELIGIBLE_SQL = `
        AND (f.status IS NULL OR f.status = 'accepted')
   )`;
 
-/** Discover's columns (unchanged from v5, plus nothing private: no preferred_partner_gender). */
+/**
+ * Discover's columns: v5's, minus `email` (never public, security.md; task 042). Nothing private:
+ * no email, no preferred_partner_gender.
+ */
 const CANDIDATE_COLUMNS = `
-  ua.id, ua.email, ua.firstName, ua.lastName, ua.createdAt, ua.updatedAt, ua.loggedIn, ua.gameStats, ua.xp, ua.level, ua.profileImage,
+  ua.id, ua.firstName, ua.lastName, ua.createdAt, ua.updatedAt, ua.loggedIn, ua.gameStats, ua.xp, ua.level, ua.profileImage,
   up.native_language, up.target_language, up.target_language_proficiency, up.age, up.gender, up.profession, up.mbti, up.zodiac, up.visibility,
   up.default_time_zone, up.rating, up.learning_goal, up.communication_style, up.commitment_level, up.bio,
   COALESCE(badge_counts.cnt, 0) AS badgeCount,
@@ -364,9 +399,11 @@ function filterSql({ learningGoal, communicationStyle, commitmentLevel, commitme
   const term = typeof search === 'string' ? search.trim().slice(0, 120) : '';
   if (term) {
     const pattern = `%${term.replace(/\\/g, '\\\\').replace(/%/g, '\\%').replace(/_/g, '\\_')}%`;
-    sql += ` AND (ua.firstName LIKE ? OR ua.lastName LIKE ? OR ua.email LIKE ?
+    // Names only: matching on email would let anyone test whether an address belongs to a user
+    // (task 042).
+    sql += ` AND (ua.firstName LIKE ? OR ua.lastName LIKE ?
                   OR CONCAT(COALESCE(ua.firstName, ''), ' ', COALESCE(ua.lastName, '')) LIKE ?)`;
-    params.push(pattern, pattern, pattern, pattern);
+    params.push(pattern, pattern, pattern);
   }
   return { sql, params };
 }

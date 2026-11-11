@@ -4,7 +4,7 @@
 import db from '../models/index.js';
 import { DASHBOARD } from './gameConfig.js';
 import { localDateFor } from './localDate.js';
-import { findMatches } from './matchingService.js';
+import { findMatches, languageFitGroups } from './matchingService.js';
 
 const HOUR_MS = 60 * 60 * 1000;
 export const MAX_CARDS = 5;
@@ -189,14 +189,16 @@ async function findOnlineFriends(userId, at, config) {
 }
 
 /**
- * Rule 5's name: the first name of the user's top match (task 028), looked up only when the
- * user has no friends. A failure never breaks the dashboard: the card just has no name.
+ * Rule 5's name: the first name of the user's top match (task 028) among partners with a
+ * language fit, swaps first (task 042), looked up only when the user has no friends. A failure
+ * never breaks the dashboard: the card just has no name.
  */
 async function findTopMatchName(userId, friendsCount, at) {
   if (friendsCount > 0) return null;
   try {
-    const { matches } = await findMatches(userId, { limit: 1, at });
-    return matches[0]?.firstName || null;
+    const { viewer, matches } = await findMatches(userId, { at });
+    const [swaps, oneWay] = languageFitGroups(viewer ?? {}, matches);
+    return (swaps[0] ?? oneWay[0])?.firstName || null;
   } catch (error) {
     console.warn('[recommendations] top match lookup failed:', error.message);
     return null;

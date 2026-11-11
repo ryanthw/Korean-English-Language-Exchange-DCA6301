@@ -364,3 +364,41 @@ test('rankByCriteria puts criteria matches first, keeps score order within group
   assert.deepEqual(rankByCriteria(list, { zodiac: '  ' }).map((m) => m.id), [1, 2, 3, 4]);
   assert.deepEqual(rankByCriteria(list, { mbti: 'XXXX' }).map((m) => m.id), [1, 2, 3, 4]);
 });
+
+// partnerMatching keeps only partners with a language fit (task 042, PR #34 review).
+
+const { languageFit, languageFitGroups } = await import('../src/Service/matchingService.js');
+
+test('languageFit: swap, one way either side, none; trimmed and case-insensitive', () => {
+  const me = { native_language: 'Korean', target_language: 'English' };
+  assert.equal(languageFit(me, { native_language: ' english ', target_language: 'KOREAN' }), 'swap');
+  assert.equal(languageFit(me, { native_language: 'English', target_language: 'Japanese' }), 'oneWay');
+  assert.equal(languageFit(me, { native_language: 'Spanish', target_language: 'Korean' }), 'oneWay');
+  assert.equal(languageFit(me, { native_language: 'Korean', target_language: 'English' }), null);
+  assert.equal(languageFit(me, { native_language: null, target_language: '' }), null);
+});
+
+test('languageFitGroups: swaps, then one-way fits, each in the given order; no-fit candidates dropped', () => {
+  const me = { native_language: 'Korean', target_language: 'English' };
+  const c = (id, native, target) => ({ id, native_language: native, target_language: target });
+  const list = [
+    c(1, 'Korean', 'English'), // same languages: can't exchange, whatever its score
+    c(2, 'English', 'Japanese'),
+    c(3, 'English', 'Korean'),
+    c(4, 'Spanish', 'French'),
+    c(5, 'english', 'korean'),
+    c(6, 'French', 'Korean'),
+  ];
+  const [swaps, oneWay] = languageFitGroups(me, list);
+  assert.deepEqual(swaps.map((x) => x.id), [3, 5]);
+  assert.deepEqual(oneWay.map((x) => x.id), [2, 6]);
+  assert.deepEqual(languageFitGroups(me, []), [[], []]);
+});
+
+test('the fit does not depend on the weights: a one-way weight of 0 still counts as a fit', () => {
+  const me = { native_language: 'Korean', target_language: 'English' };
+  const oneWay = { native_language: 'English', target_language: 'Japanese' };
+  const weights = { ...DEFAULT_WEIGHTS, languageOneWay: 0 };
+  assert.equal(scorePair(me, oneWay, weights).reasons.some((r) => r.key === 'languageOneWay'), false);
+  assert.deepEqual(languageFitGroups(me, [oneWay])[1], [oneWay]);
+});

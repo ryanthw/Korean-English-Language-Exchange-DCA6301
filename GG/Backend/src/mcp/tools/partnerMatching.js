@@ -1,5 +1,5 @@
 import db from "../../models/index.js";
-import { findMatches } from "../../Service/matchingService.js";
+import { findMatches, languageFitGroups } from "../../Service/matchingService.js";
 
 const MAX_MATCHES = 10;
 
@@ -23,9 +23,10 @@ export function rankByCriteria(matches, criteria = {}) {
 
 /**
  * Partner Matching Tool (AI Assistant). Suggests practice partners from the Matchmaking
- * Service (task 028, D6KELE-30): the same candidates, score and reasons as Discover (visible
- * profiles only; no friends, pending requests or pairs in their re-add cooldown). Optional
- * `criteria.zodiac` / `criteria.mbti` (from the user's message) put matching partners first.
+ * Service (task 028, D6KELE-30): Discover's candidates, score and reasons (visible profiles
+ * only; no friends, pending requests or pairs in their re-add cooldown), limited to partners with
+ * a language fit, swaps first (task 042). Optional `criteria.zodiac` / `criteria.mbti` (from the
+ * user's message) put matching partners first; within each criteria group, swaps come first.
  */
 export async function partnerMatching(args) {
   try {
@@ -66,9 +67,12 @@ export async function partnerMatching(args) {
       };
     }
 
-    const { matches } = await findMatches(numericUserId, { sort: "best_match" });
+    const { viewer, matches } = await findMatches(numericUserId, { sort: "best_match" });
     const myInterests = new Set((user.Interests || []).map((i) => i.interest_name));
-    const ranked = rankByCriteria(matches, criteria).slice(0, MAX_MATCHES);
+    // Language fits only, swaps first; the criteria then re-rank (stable, so swaps stay first
+    // within each criteria group).
+    const fits = languageFitGroups(viewer, matches).flat();
+    const ranked = rankByCriteria(fits, criteria).slice(0, MAX_MATCHES);
 
     return {
       success: true,
@@ -102,13 +106,13 @@ export async function partnerMatching(args) {
         compatibilityScore: match.score,
         reasons: match.reasons,
       })),
-      totalMatches: matches.length,
+      totalMatches: fits.length,
     };
   } catch (error) {
     console.error("partnerMatching error:", error);
     return {
+      // Logged above only: the raw error text can name tables or SQL (task 042).
       error: "Failed to find matches",
-      details: error.message,
     };
   }
 }

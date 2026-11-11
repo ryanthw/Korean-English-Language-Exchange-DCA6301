@@ -195,7 +195,7 @@ export interface ActivityItem {
 | 2 | `streakAtRisk` | `streak` | `days` | `/games` |
 | 3 | `sayHi` | `say-hi:{friendId}` | `name` | `/chat/{friendId}` |
 | 4 | `tryTutor` | `tutor` | none | `/tutor` (only when `dashboard.tutorEnabled`) |
-| 5 | `findPartner` | `find-partner` | `name` (first name of the Matchmaking Service's top match; filled since task 028 when the user has no friends, and absent if there's no match or the lookup fails) | `/discover` |
+| 5 | `findPartner` | `find-partner` | `name` (first name of the Matchmaking Service's top match with a language fit, swaps first (task 042); filled since task 028 when the user has no friends, and absent if there's no match or the lookup fails) | `/discover` |
 | 6 | `badgeClose` | `badge:{badgeId}` | `badge`, `remaining`, `criteriaType` | `/games` |
 | 7 | `weakPronunciation` | `weak-pronunciation` | `score` (drill **completion** %, see below) | `/games` |
 | 8 | `questActive` | `quest:{questId}` | `quest`, `progress`, `goal` | `/games` |
