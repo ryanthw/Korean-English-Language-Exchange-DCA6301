@@ -297,13 +297,15 @@ const VIEWER_SQL = `
 
 /**
  * Who may be suggested to the viewer (matching.md → Target): `Show` profiles (NULL/'' count as
- * Show, as in v5), not the viewer, no pending or accepted FriendRequest, no legacy FriendsModel
- * friendship, and not a removed pair still in its re-add cooldown (blockedUntil, written with
- * the DB clock, so compared with NOW()).
+ * Show, as in v5) with a native language (nobody can exchange with a profile that has none, and
+ * it guarantees the `speaks` fallback reason, task 042), not the viewer, no pending or accepted
+ * FriendRequest, no legacy FriendsModel friendship, and not a removed pair still in its re-add
+ * cooldown (blockedUntil, written with the DB clock, so compared with NOW()).
  */
 const ELIGIBLE_SQL = `
       ua.id <> ?
   AND (up.visibility IS NULL OR up.visibility = '' OR up.visibility = 'Show')
+  AND up.native_language IS NOT NULL AND TRIM(up.native_language) <> ''
   AND NOT EXISTS (
     SELECT 1 FROM FriendRequest fr
      WHERE fr.pairUser1Id = LEAST(ua.id, ?) AND fr.pairUser2Id = GREATEST(ua.id, ?)
@@ -315,9 +317,12 @@ const ELIGIBLE_SQL = `
        AND (f.status IS NULL OR f.status = 'accepted')
   )`;
 
-/** Discover's columns (unchanged from v5, plus nothing private: no preferred_partner_gender). */
+/**
+ * Discover's columns: v5's, minus `email` (never public, security.md; task 042). Nothing private:
+ * no email, no preferred_partner_gender.
+ */
 const CANDIDATE_COLUMNS = `
-  ua.id, ua.email, ua.firstName, ua.lastName, ua.createdAt, ua.updatedAt, ua.loggedIn, ua.gameStats, ua.xp, ua.level, ua.profileImage,
+  ua.id, ua.firstName, ua.lastName, ua.createdAt, ua.updatedAt, ua.loggedIn, ua.gameStats, ua.xp, ua.level, ua.profileImage,
   up.native_language, up.target_language, up.target_language_proficiency, up.age, up.gender, up.profession, up.mbti, up.zodiac, up.visibility,
   up.default_time_zone, up.rating, up.learning_goal, up.communication_style, up.commitment_level, up.bio,
   COALESCE(badge_counts.cnt, 0) AS badgeCount,
@@ -364,9 +369,11 @@ function filterSql({ learningGoal, communicationStyle, commitmentLevel, commitme
   const term = typeof search === 'string' ? search.trim().slice(0, 120) : '';
   if (term) {
     const pattern = `%${term.replace(/\\/g, '\\\\').replace(/%/g, '\\%').replace(/_/g, '\\_')}%`;
-    sql += ` AND (ua.firstName LIKE ? OR ua.lastName LIKE ? OR ua.email LIKE ?
+    // Names only: matching on email would let anyone test whether an address belongs to a user
+    // (task 042).
+    sql += ` AND (ua.firstName LIKE ? OR ua.lastName LIKE ?
                   OR CONCAT(COALESCE(ua.firstName, ''), ' ', COALESCE(ua.lastName, '')) LIKE ?)`;
-    params.push(pattern, pattern, pattern, pattern);
+    params.push(pattern, pattern, pattern);
   }
   return { sql, params };
 }

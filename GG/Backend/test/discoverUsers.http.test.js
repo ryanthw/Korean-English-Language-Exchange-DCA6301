@@ -119,11 +119,12 @@ describe('GET /api/v1/discover-users with MySQL', { skip: hasDb ? false : 'DB_HO
     assert.deepEqual(body.data.map((r) => r.id), [users.swap.id, users.oneway.id, users.far.id]);
     const swap = body.data[0];
     assert.deepEqual(swap.reasons[0], { key: 'languageSwap' });
-    for (const field of ['id', 'email', 'firstName', 'lastName', 'profileImage', 'native_language', 'target_language',
+    for (const field of ['id', 'firstName', 'lastName', 'profileImage', 'native_language', 'target_language',
       'target_language_proficiency', 'bio', 'badgeCount', 'badgeIcons', 'interestNames', 'learning_goal', 'level']) {
       assert.ok(field in swap, `keeps ${field}`);
     }
     assert.equal('preferred_partner_gender' in swap, false);
+    assert.equal('email' in swap, false, 'email is never public (task 042)');
     assert.deepEqual(body.data[2].reasons, [{ key: 'speaks', params: { language: 'Spanish' } }]);
   });
 
@@ -140,6 +141,14 @@ describe('GET /api/v1/discover-users with MySQL', { skip: hasDb ? false : 'DB_HO
     const [status, body] = await discover('incomplete');
     assert.equal(status, 403);
     assert.equal(body.code, 'PROFILE_INCOMPLETE');
+  });
+
+  test('a failure is a 500 without the raw error text (task 042)', async (t) => {
+    t.mock.method(pool, 'execute', async () => { throw new Error('ER_SECRET_TABLE_NAME in SELECT ...'); });
+    t.mock.method(console, 'error', () => {});
+    const [status, body] = await discover('viewer');
+    assert.equal(status, 500);
+    assert.deepEqual(body, { message: 'Error discovering users' });
   });
 
   test('someone else\'s requesterId is still rejected', async () => {

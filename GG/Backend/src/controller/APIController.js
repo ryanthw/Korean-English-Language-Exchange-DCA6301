@@ -176,7 +176,7 @@ const getUserPreferences = async (req , res) => {
  * Discover users for Find Friends (task 028): eligible partners from the Matchmaking Service,
  * each with `score` (0–100), `reasons` ([{ key, params }], strongest first) and `matchScore`
  * (same as score, kept for compatibility). Optional filters on learning goal, communication
- * style, commitment and name/email search; sort by best match or name. The viewer is the
+ * style, commitment and name search; sort by best match or name. The viewer is the
  * session user (`requesterId` must match it: the route's self() guard).
  */
 const getDiscoverUsers = async (req, res) => {
@@ -233,11 +233,9 @@ const getDiscoverUsers = async (req, res) => {
       data: matches.map((match) => ({ ...match, matchScore: match.score })),
     });
   } catch (error) {
+    // Logged here only: the raw error text can name tables or SQL (task 042).
     console.error('Error in getDiscoverUsers:', error);
-    return res.status(500).json({
-      message: 'Error discovering users',
-      error: error.message,
-    });
+    return res.status(500).json({ message: 'Error discovering users' });
   }
 };
 

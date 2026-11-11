@@ -364,3 +364,24 @@ test('rankByCriteria puts criteria matches first, keeps score order within group
   assert.deepEqual(rankByCriteria(list, { zodiac: '  ' }).map((m) => m.id), [1, 2, 3, 4]);
   assert.deepEqual(rankByCriteria(list, { mbti: 'XXXX' }).map((m) => m.id), [1, 2, 3, 4]);
 });
+
+// partnerMatching keeps only partners with a language fit (task 042, PR #34 review).
+
+const { languageFitFirst } = await import('../src/mcp/tools/partnerMatching.js');
+
+test('languageFitFirst: swaps, then one-way fits, each in the given order; no-fit candidates dropped', () => {
+  const m = (id, ...keys) => ({ id, reasons: keys.map((key) => ({ key })) });
+  const list = [
+    m(1, 'learningGoal', 'communicationStyle'), // outscores the swaps, but can't exchange
+    m(2, 'languageOneWay', 'learningGoal'),
+    m(3, 'languageSwap'),
+    m(4, 'speaks'),
+    m(5, 'languageSwap', 'sameZodiac'),
+    m(6, 'languageOneWay'),
+    { id: 7 }, // no reasons at all
+  ];
+  const [swaps, oneWay] = languageFitFirst(list);
+  assert.deepEqual(swaps.map((x) => x.id), [3, 5]);
+  assert.deepEqual(oneWay.map((x) => x.id), [2, 6]);
+  assert.deepEqual(languageFitFirst([]), [[], []]);
+});
