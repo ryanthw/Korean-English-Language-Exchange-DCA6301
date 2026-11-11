@@ -117,8 +117,8 @@ export function Schedule() {
   // another user is dropped (task 038 review).
   const gridUserIdRef = useRef<string | null>(null);
   const loadSeqRef = useRef(0);
-  // An edit waiting for its 600 ms debounce or for the save in flight. Sent early if the page
-  // closes, so the edit isn't lost (task 038 review).
+  // An edit waiting for its 600 ms debounce or for the save in flight. Sent early when the page
+  // unmounts (in-app navigation; closing or reloading the tab doesn't run it) (task 038 review).
   const pendingSaveRef = useRef<{ userId: string; keys: Set<string>; snapshot: string } | null>(null);
   // One save at a time: PUT replaces every slot, so overlapping saves could land out of order and
   // leave an older grid on the server (task 038 re-review).
@@ -175,8 +175,11 @@ export function Schedule() {
       setAvailStatus('ready');
     } catch {
       if (seq !== loadSeqRef.current) return;
-      // Leave the grid alone: autosaving it now would replace the saved slots with nothing.
-      toast.error(tRef.current('Could not load your availability', '내 일정을 불러오지 못했습니다'));
+      // Leave the grid alone: autosaving it now would replace the saved slots with nothing. One
+      // toast id, so repeated Retry failures don't stack (task 038 re-review).
+      toast.error(tRef.current('Could not load your availability', '내 일정을 불러오지 못했습니다'), {
+        id: 'availability-load-error',
+      });
       setAvailStatus('error');
     }
   }, [userId]);
@@ -317,6 +320,10 @@ export function Schedule() {
     const requestedPartnerId = searchParams.get('partnerId');
     const shouldOpen = searchParams.get('open') === '1';
     if (!requestedPartnerId || !shouldOpen) return;
+    // Like the disabled button: without loaded availability the modal would show the user as
+    // having no free times (task 038 re-review). The link waits for the load; after a failed
+    // load it opens once Retry succeeds.
+    if (availStatus !== 'ready') return;
     if (!friends.length) return;
     const exists = friends.some((f) => String(f.id) === String(requestedPartnerId));
     setModalPartnerId(exists ? String(requestedPartnerId) : String(friends[0].id));
@@ -325,7 +332,7 @@ export function Schedule() {
     setModalTopic(t('Language exchange', '언어 교환'));
     setShowScheduleModal(true);
     setSearchParams({}, { replace: true });
-  }, [friends, searchParams, setSearchParams, t]);
+  }, [availStatus, friends, searchParams, setSearchParams, t]);
 
   const weekStartDate = useMemo(() => {
     const baseMonday = mondayOf(new Date());
@@ -553,7 +560,8 @@ export function Schedule() {
     return () => window.clearTimeout(timer);
   }, [availStatus, myKeys, userId, flushPendingSave]);
 
-  // Leaving the page within 600 ms of an edit still saves it (task 038 review).
+  // Navigating away within 600 ms of an edit still saves it (task 038 review). React doesn't
+  // run this when the tab is closed or reloaded, so an edit in its last 600 ms is lost then.
   useEffect(() => () => void flushPendingSave(), [flushPendingSave]);
 
   const meetingKeys = useMemo(() => {
