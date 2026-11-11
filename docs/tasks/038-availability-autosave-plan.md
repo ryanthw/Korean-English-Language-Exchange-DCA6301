@@ -95,3 +95,29 @@ Review by brocks23 (changes requested). Decision R4 by the ticket owner, Ryan Wa
   - R4: with the partner's GET failing, the modal shows the error + Retry and not the "No availability" note. Retry loads the partner's slots.
   - AC4: in a 360 px same-origin iframe, the main error state and the modal's partner error fit in KO with no horizontal scroll (`scrollWidth` 356).
 - **Not run manually:** R2 (needs the account to change without the page unmounting, which the app's login flow doesn't do). It's covered by reading the code only.
+
+## Self re-review fixes (2026-11-11)
+
+A second review (`/code-review`, plus checking each finding against the code) before merge. No open choices; all are fixes.
+
+| # | Finding | Fix |
+|---|---|---|
+| S1 | On an account switch, the autosave effect ran once with the previous account's grid still `ready` and queued it as a pending save for the **new** account; Retry (via `loadMine`'s flush) or leaving the page would PUT it | Autosave queues nothing until the new account's slots have loaded (`sentSnapshotRef` is `null` until then). The flush in `loadMine` is removed: since D2 it never had a real edit to send. This replaces R3's "`loadMine` sends it before reloading"; leaving the page still sends a pending edit |
+| S2 | Undoing an edit while its PUT was in flight was never saved (the grid was compared with the last **confirmed** save), and two PUTs could overlap and land out of order | Saves run one at a time (`savingRef`); an edit made during a save is sent when it finishes. Autosave compares the grid with the last grid **sent** (`sentSnapshotRef`); a failed save resets it to the last confirmed save, so the next edit retries (D3 unchanged) |
+| S3 | `?partnerId=…&open=1` opened the scheduling modal after a failed load, showing the user as having no free times | The link waits for a successful load; after a failed load it opens once Retry succeeds |
+| S4 | Failed Retries stacked load-error toasts; comments claimed the unmount flush covers closing the tab | Load toast has a fixed id. Comments now say it covers in-app navigation only (React doesn't run cleanups on tab close or reload) |
+
+Dismissed: "the page spins forever when `userId` is null". `/schedule` is behind `RequireAuthLayout`, so that only lasts until auth resolves.
+
+### Results (2026-11-11)
+
+- `npm run lint`: passes. Build: passes. `tsc`: 63 errors, the same as `main` (the 2 in `Schedule.tsx` are the untouched meeting-creation lines).
+- **Manual, Chrome, both dev servers**, throwaway users (ids 2626, 2627; deleted afterwards) with 3 seeded slots and an accepted friendship. Requests logged and faults injected by patching the page's `XMLHttpRequest` (PUTs held 2 s, or sent to an unreachable host), with in-app navigation; cells edited by dispatching `mousedown`/`mouseup` (add) and `dblclick` (remove):
+  - AC1 (regression): opening Schedule sends only the GET.
+  - S2 undo: add a cell, then remove it while its PUT (5 slots) is held. A second PUT (4 slots) is sent the moment the first finishes; the server ends with 4, matching the grid. Before the fix, the undo sent nothing.
+  - S2 overlap: a second edit whose debounce ends while the first PUT is held is sent only after it finishes (PUT 5, then PUT 6); the server ends with 6.
+  - D3 (regression): two failing saves show one toast; the next edit's PUT carries every edit and saves.
+  - S3: with the GET failing, `/schedule?partnerId=…&open=1` shows the error + Retry, "Schedule a meeting" disabled, no modal, no PUT. Two failed Retries leave one load toast. When Retry succeeds, the modal opens for the partner and the link is cleared; still no PUT.
+  - R3 (regression): an edit followed by in-app navigation 100 ms later sends one PUT; the slot is saved.
+  - D2 (regression): switching EN↔KO on Schedule sends no request.
+- **Not run manually:** S1 (the app never changes account without unmounting the page), covered by reading the code. 360 px layout not re-checked: no layout change in this round.
