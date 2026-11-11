@@ -1,5 +1,6 @@
 import db from '../models/index.js';
 import { recordEvent } from './activityFeedService.js';
+import { countFriends } from './friendQueries.js';
 
 const BADGE_DEFINITIONS = [
   // -- Games category --
@@ -70,13 +71,10 @@ async function getUserStat(userId, criteriaType, loadAccount = () => db.UserAcco
   try {
     if (ACCOUNT_CRITERIA.has(criteriaType)) return statFromAccount(await loadAccount(), criteriaType);
 
-    const { Op } = await import('sequelize');
-
     switch (criteriaType) {
-      case 'friends_count': {
-        if (!db.FriendsModel) return 0;
-        return await db.FriendsModel.count({ where: { [Op.or]: [{ user1_ID: userId }, { user2_ID: userId }] } });
-      }
+      case 'friends_count':
+        // Accepted FriendRequest rows, as the dashboard's social.friends (task 037, not FriendsModel).
+        return await countFriends(userId);
 
       case 'quests_completed': {
         if (!db.UserQuestProgress) return 0;
@@ -92,8 +90,15 @@ async function getUserStat(userId, criteriaType, loadAccount = () => db.UserAcco
   }
 }
 
-export async function checkAndAwardBadges(userId) {
-  const badges = await db.Badge.findAll({ where: { isActive: true } });
+/**
+ * Awards every active badge whose goal the user meets and hasn't earned yet. `criteriaTypes`
+ * limits the check to those badge kinds (accepting a friend request only checks friends badges,
+ * task 037 review).
+ */
+export async function checkAndAwardBadges(userId, { criteriaTypes } = {}) {
+  const where = { isActive: true };
+  if (criteriaTypes) where.criteriaType = criteriaTypes;
+  const badges = await db.Badge.findAll({ where });
   const existingUserBadges = await db.UserBadge.findAll({ where: { userId } });
   const earnedBadgeIds = new Set(existingUserBadges.map(ub => ub.badgeId));
 
@@ -138,6 +143,33 @@ export async function checkAndAwardBadges(userId) {
   }
 
   return newlyEarned;
+}
+
+/**
+ * Runs `award` for each user at once, for actions whose main write must not fail because of
+ * badges. Errors are logged with their stack, never thrown. `award` is injectable for tests.
+ */
+export async function awardBadgesSafely(userIds, award = checkAndAwardBadges) {
+  await Promise.all(
+    userIds.map(async (userId) => {
+      try {
+        await award(userId);
+      } catch (err) {
+        console.warn(`awardBadgesSafely(${userId}) failed:`, err);
+      }
+    })
+  );
+}
+
+/**
+ * After a friend request is accepted: awards only the friends badges, to both users (task 037,
+ * D3 and review). Other met badges keep waiting for their own trigger, such as a game. Never
+ * throws.
+ */
+export function awardFriendsBadges(userIds) {
+  return awardBadgesSafely(userIds, (userId) =>
+    checkAndAwardBadges(userId, { criteriaTypes: ['friends_count'] })
+  );
 }
 
 export async function incrementGameStat(userId, statKey, amount = 1) {
@@ -208,8 +240,9 @@ const NEXT_LIMIT = 2;
  * The dashboard's `milestones` section (features/home-dashboard.md → Milestones) from
  * getAllBadgesWithProgress's output. `recent`: earned, newest first. `next`: not earned and
  * goal not yet met, closest to done (progress / goal) first, then the easier goal, then the
- * lower id (task 015, D3). A met but unawarded badge (checkAndAwardBadges only runs after a
- * game) would read "1/1" as the next goal, so it's left out until it's awarded (task 015, D7).
+ * lower id (task 015, D3). A met but unawarded badge (badges are awarded only after a game, and
+ * friends badges also on an accepted friend request, task 037) would read "1/1" as the next goal,
+ * so it's left out until it's awarded (task 015, D7).
  */
 export function shapeDashboardMilestones(badges) {
   const recent = badges

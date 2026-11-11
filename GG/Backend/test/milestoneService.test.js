@@ -1,6 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { shapeDashboardMilestones, statFromAccount } from '../src/Service/milestoneService.js';
+import { awardBadgesSafely, shapeDashboardMilestones, statFromAccount } from '../src/Service/milestoneService.js';
 
 // A getAllBadgesWithProgress row.
 const badge = (id, criteriaValue, currentProgress, extra = {}) => ({
@@ -81,6 +81,33 @@ describe('shapeDashboardMilestones', () => {
   test('a missing icon is null; a badge with a non-positive goal is never in next', () => {
     const { next } = shapeDashboardMilestones([badge(1, 0, 0), badge(2, 3, 1, { icon: undefined })]);
     assert.deepEqual(next.map((b) => [b.badgeId, b.icon]), [[2, null]]);
+  });
+});
+
+describe('awardBadgesSafely (task 037, D3 and review)', () => {
+  test('awards every user, all at once', async () => {
+    const started = [];
+    let release;
+    const gate = new Promise((resolve) => { release = resolve; });
+    const done = awardBadgesSafely([7, 3], async (id) => { started.push(id); await gate; });
+    await Promise.resolve();
+    // Both started before either finished: the users don't wait for each other (review).
+    assert.deepEqual(started, [7, 3]);
+    release();
+    await done;
+  });
+
+  test("one user's failure doesn't stop the next or reject", async (t) => {
+    const calls = [];
+    const warn = t.mock.method(console, 'warn', () => {});
+    await awardBadgesSafely([7, 3], async (id) => {
+      calls.push(id);
+      if (id === 7) throw new Error('boom');
+    });
+    assert.deepEqual(calls, [7, 3]);
+    // The whole error (with its stack) is logged, not only the message (review).
+    assert.equal(warn.mock.callCount(), 1);
+    assert.ok(warn.mock.calls[0].arguments.some((a) => a instanceof Error && a.message === 'boom'));
   });
 });
 
