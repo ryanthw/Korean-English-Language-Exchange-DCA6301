@@ -2,6 +2,8 @@
 
 Status: **agent-proposed; D1–D4 decided by the ticket owner, Ryan Walker, 2026-11-09 (D1, D2, D4 as recommended; D3 option (b), include award-on-accept; D3a as recommended, with pop-ups split into D6KELE-76). Plan approved 2026-11-09.**
 
+> **Superseded in review (2026-11-09/11):** D2 is now a backfill migration (R1), and accept awards **friends badges only** (R2). Sections below that say "no backfill", "no migration", "run the drift query at deploy" or "awards every met badge" describe the first version; see "Review fixes" and "Self re-review fixes" at the end for what ships.
+
 Numbered 037 because PR #43 (D6KELE-57) already uses 036. PR #43 also edits `getUserStat`; see "Merge with PR #43" below.
 
 ## Findings
@@ -18,7 +20,7 @@ Numbered 037 because PR #43 (D6KELE-57) already uses 036. PR #43 also edits `get
 | # | Question | Options | Recommendation |
 |---|---|---|---|
 | D1 | Users who earned a friends badge from `FriendsModel` rows that `FriendRequest` doesn't back | (a) Keep the `UserBadge` row. Progress may read below the goal for an earned badge (e.g. earned, 0/1). (b) Revoke via a migration that deletes unbacked friends-badge `UserBadge` rows | **(a)**, as the ticket suggests. Badges are never revoked anywhere else (removing a friend doesn't revoke either), and finding 3 suggests the case doesn't occur. The Achievements page already shows `earned` independently of progress |
-| D2 | Backfill `FriendRequest` from `FriendsModel` for pre-FriendRequest friendships | (a) No backfill; run a read-only drift count on production during the Sprint 2 deploy (D6KELE-68) and open a ticket if it's non-zero. (b) A migration that inserts an accepted `FriendRequest` for each unbacked `FriendsModel` pair | **(a)**. A backfill changes friendship data that the friends list, Discover and chat read, which is beyond this ticket; dev and dump data show no drift. I'll add the drift query to the plan's report for the deploy runbook |
+| D2 | Backfill `FriendRequest` from `FriendsModel` for pre-FriendRequest friendships | (a) No backfill; run a read-only drift count on production during the Sprint 2 deploy (D6KELE-68) and open a ticket if it's non-zero. (b) A migration that inserts an accepted `FriendRequest` for each unbacked `FriendsModel` pair | Recommended (a). **Superseded by R1: (b), migration 34** |
 | D3 | Award friends badges when a request is accepted (call `checkAndAwardBadges` for both users in `acceptFriendRequest`) | (a) Out of scope; note as a follow-up. (b) Include it here | Recommended (a). **Decided (b)** by the owner, 2026-11-09 |
 | D3a | What the accept response says about new badges | (a) No response change: badges are awarded silently, and `checkAndAwardBadges` already records a `badge_earned` activity event for each user. (b) Add `newBadges` for the accepting user to the 200 body so the frontend could toast it | **(a)**, decided by the owner 2026-11-09. Pop-ups for badges earned on accept are follow-up **D6KELE-76** |
 | D4 | One shared helper vs. two copies of the count | (a) Export `countFriends(userId, options)` from `socialStatsService.js` and call it from both services. (b) Duplicate the `FriendRequest.count` in `milestoneService.js` | **(a)**. The ticket's point is that the two numbers must match; one query guarantees it. `milestoneService` already imports nothing from `socialStatsService`, and there's no cycle (`socialStatsService` doesn't import `milestoneService`) |
@@ -34,6 +36,8 @@ Numbered 037 because PR #43 (D6KELE-57) already uses 036. PR #43 also edits `get
 No schema or frontend change, and no endpoint shape change. `GET /badges/user/:id/all`, `POST /badges/user/:id/check` and the dashboard's `milestones` section change only in the friends progress value.
 
 ### Step 2 — Award badges on accept (D3)
+
+_First version. After review (R2), accept calls `awardFriendsBadges`, which checks only `friends_count` badges for both users at once._
 
 - `GG/Backend/src/Service/milestoneService.js`: add and export
   `awardBadgesSafely(userIds, award = checkAndAwardBadges)`. It calls `award` for each id in turn and catches and logs (`console.warn`) any error, so a badge failure never fails the accept. The injectable `award` lets a unit test cover the failure path (docs/development.md → writing testable code).
@@ -65,16 +69,16 @@ Step 2:
 - `cd GG/Backend && npm run verify` and `npm run lint`.
 - Manual: with both servers running, accept a friend request between two fresh users and check the Achievements page and the dashboard activity feed for both (EN and KO).
 - DB tests with `DB_HOST` set against the docker dev DB (`milestoneService`, `socialStatsService`, `dashboardService` DB tests).
-- No migration, so no migrate / undo run.
+- No migration, so no migrate / undo run. _(Superseded: migration 34, R1.)_
 
 ## Follow-ups to note in the PR
 
-- The Sprint 2 deploy (D6KELE-68) should run the drift query below (D2).
+- ~~The Sprint 2 deploy (D6KELE-68) should run the drift query below (D2).~~ Superseded by R1: `npm run migrate` runs migration 34 at deploy; check its log line (rows added, pairs left alone).
 - D6KELE-76: return `newBadges` from accept and show the badge pop-up (D3a).
 
 ## Risks
 
-- **Production drift** (D2): if production has `FriendsModel`-only friendships, those users' friends-badge progress drops (badges they've earned stay, D1). Read-only check for the deploy:
+- _Superseded by R1 (migration 34 backfills the drift; the query is still a useful check after the deploy)._ **Production drift** (D2): if production has `FriendsModel`-only friendships, those users' friends-badge progress drops (badges they've earned stay, D1). Read-only check for the deploy:
   ```sql
   SELECT COUNT(*) FROM FriendsModel f
    WHERE NOT EXISTS (SELECT 1 FROM FriendRequest r
@@ -101,7 +105,7 @@ Run against the docker dev DB (`DB_HOST=127.0.0.1`):
 
 - The manual browser check of accepting a friend and seeing the badge on the Achievements page and in the activity feed. This is a backend-only change, and the HTTP test covers the badge row and the activity event.
 - No migration, so no migrate or undo run.
-- The production drift query (D2) belongs to the Sprint 2 deploy (D6KELE-68).
+- The production drift query (D2) belongs to the Sprint 2 deploy (D6KELE-68). _(Superseded by R1.)_
 
 Dev drift check: 1 `FriendsModel` row and 1 accepted `FriendRequest`, both for the same pair. 0 rows in either table without a match in the other. The 2 users holding "Social Butterfly" have 1 friend in each table.
 
@@ -139,3 +143,29 @@ Review by brocks23 (changes requested). R1–R3 decided by the ticket owner, Rya
 ### Merge with `main` after PR #43 (2026-11-10)
 
 Resolved as described in "Merge with PR #43": #43's `ACCOUNT_CRITERIA` structure kept, `friends_count` uses `countFriends`, the unused `Op` import dropped; both test `describe` blocks and imports kept. After the merge: `npm run verify` 558/558, lint clean, the four related DB/HTTP files 26/26, full `npm test` with `DB_HOST` 699/700 (the failure is again `questRewards.http.test.js`, which passes alone; PR #42).
+
+## Self re-review fixes (2026-11-11)
+
+A second review (`/code-review`, `/security-review`, plus checking each finding against the code) before merge. Security: no findings.
+
+| # | Finding | Fix |
+|---|---|---|
+| S1 | The plan and PR description still said "no backfill", "no migration" and "accept awards every met badge" | Superseded sections marked above; PR description rewritten |
+| S2 | Migration 34 had no automated test, and the description didn't say why (`docs/development.md`) | New `test/backfillFriendRequest.db.test.js`: requester from `requester_id`; a higher-id-first legacy row is sorted and the lower id becomes requester; pairs with a `removed` or accepted `FriendRequest` are left alone; pending legacy rows are ignored; `down` removes only the backfilled rows. Fixtures, `up` and `down` run in one transaction that is rolled back, so the migration's table-wide statements never change shared dev/CI data |
+| S3 | `shapeDashboardMilestones` comment said badges are only awarded after a game | Updated |
+| S4 | Tests replaced `db.Badge.findAll` / `console.warn` by hand | `t.mock.method` (restored automatically) |
+
+**Known limits (accepted, not fixed here):**
+
+- A `FriendsModel` pair whose `FriendRequest` row is pending, rejected, cancelled or removed is left alone (unique pair key); `up` logs how many. Measure on production from that log line.
+- `down` recognises backfilled rows by shape (accepted, `respondedAt` and `lastActionBy` NULL). An accepted row made outside the app with that shape would be removed too.
+- Backfilled friendships don't award friends badges until the user's next game or accepted request (same follow-up as R4). The dashboard hides met-but-unawarded badges (task 015 D7).
+- A legacy `FriendsModel` row stored higher id first can't be removed by `removeTrueFriend` (it deletes the sorted pair only). That bug predates this task; after the backfill such a friend also counts in the badge and dashboard count, which at least matches the friends list.
+- Dismissed: "migration 34 runs before `add-friend-request-status`". The supported setup (import `database-import-all-in-one.sql`, then migrate) already has those columns and records that migration; CI runs exactly this.
+
+### Results (2026-11-11)
+
+- `npm run verify` 558/558. `npm run lint` clean.
+- `DB_HOST=127.0.0.1`: the new migration test 5/5; friendAccept + milestone + socialStats + dashboard + migration tests 81/81.
+- The migration test fails when the requester choice is broken in the migration (checked, then reverted).
+- Full `npm test` with `DB_HOST`: 704/705. The failure is again `questRewards.http.test.js` (passes alone; PR #42).
