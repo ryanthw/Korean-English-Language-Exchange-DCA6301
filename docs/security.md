@@ -41,6 +41,8 @@ Source: DDD "Security and Privacy Considerations" (System Architecture) and "Sec
 
 **Private profile fields** (owner only, never in another user's response): `preferred_partner_gender` (task 027). Endpoints that return whole profile rows strip them through `src/Service/profilePrivacy.js` (a deny-list). ⚠️ Those endpoints (`getUserProfile`, `getProfile`, `user-preferences`, legacy `findMatch`) still return every other column and ignore `visibility = Hide`; moving them to the public allow-list above is **D6KELE-73**.
 
+**Partner suggestions** (Discover, the AI Assistant's `partnerMatching` tool, the dashboard): all come from the Matchmaking Service (task 028), which only suggests `visibility = Show` profiles and never returns private fields. Before task 028 the assistant tool also suggested hidden profiles.
+
 ## AI and voice privacy
 
 - **Only the LLM Gateway** (`src/Service/llmGateway.js`) holds the Gemini key and calls Gemini.

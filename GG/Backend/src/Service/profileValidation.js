@@ -19,6 +19,16 @@ export function getProfileCustomizationOptions() {
 }
 
 /**
+ * What `GET /api/v1/profile-customization-options` returns: the option lists, without the
+ * matching `weights` (server-only tuning, read by matchingService.js).
+ */
+export function getProfileOptionsForClient() {
+  const options = { ...loadConfig() };
+  delete options.weights;
+  return options;
+}
+
+/**
  * Validates learning goal, communication style, and commitment level.
  * @param {object} options - If options.requireAll is true (profile create), all three fields are required.
  *   Otherwise empty strings mean "omit" on update.

@@ -75,7 +75,7 @@ function formatToolResponse(toolName, result) {
       if (match.zodiac) {
         response += `   - Zodiac: ${match.zodiac}\n`;
       }
-      response += `   - Compatibility Score: ${match.compatibilityScore}\n\n`;
+      response += `   - Compatibility Score: ${match.compatibilityScore}%\n\n`;
     });
 
     return response;

@@ -1,0 +1,227 @@
+// DB tests for matchingService.findMatches (task 028, step 4): who is eligible, the batched
+// interests and availability, filters, sorting and the fixed query count. Run only when
+// DB_HOST is set. Every user created here has `stamp` in its first name, and the tests search
+// by it, so other rows in the database never affect the results.
+import { test, describe, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+
+const hasDb = Boolean(process.env.DB_HOST);
+
+describe('matchingService.findMatches', { skip: !hasDb && 'DB_HOST not set' }, () => {
+  let db;
+  let pool;
+  let findMatches;
+  let partnerMatching;
+  let loadFacts;
+  const stamp = `Mx${crypto.randomUUID().slice(0, 8)}`;
+  const users = {};
+  let interestIds = [];
+
+  const createUser = async (label, profile = {}) => {
+    const user = await db.UserAccount.create({
+      email: `test+${crypto.randomUUID()}@example.com`,
+      firstName: `${stamp}${label}`,
+      lastName: 'Test',
+    });
+    const fields = {
+      native_language: 'English',
+      target_language: 'Korean',
+      target_language_proficiency: 'Beginner',
+      age: 25,
+      gender: 'Other',
+      profession: 'Student',
+      default_time_zone: 'UTC',
+      visibility: 'Show',
+      commitment_level: 3,
+      ...profile,
+    };
+    const cols = Object.keys(fields);
+    await db.sequelize.query(
+      `INSERT INTO UserProfile (id, ${cols.join(', ')}, createdAt, updatedAt) VALUES (?, ${cols.map(() => '?').join(', ')}, NOW(), NOW())`,
+      { replacements: [user.id, ...cols.map((c) => fields[c])] }
+    );
+    users[label] = user;
+    return user;
+  };
+
+  const request = (a, b, status, blockedUntilSql = 'NULL') =>
+    db.sequelize.query(
+      `INSERT INTO FriendRequest (requesterId, recipientId, pairUser1Id, pairUser2Id, status, blockedUntil, createdAt, updatedAt)
+       VALUES (?, ?, ?, ?, ?, ${blockedUntilSql}, NOW(), NOW())`,
+      { replacements: [a.id, b.id, Math.min(a.id, b.id), Math.max(a.id, b.id), status] }
+    );
+
+  /** findMatches for the viewer, restricted to this file's users. */
+  const run = (options = {}) => findMatches(users.viewer.id, { ...options, filters: { search: stamp, ...options.filters } });
+  const labels = (matches) => matches.map((m) => m.firstName.slice(stamp.length));
+
+  before(async () => {
+    process.env.SESSION_SECRET ??= 'test-only-session-secret';
+    ({ default: db } = await import('../src/models/index.js'));
+    ({ pool } = await import('../src/config/connectDB.js'));
+    ({ findMatches } = await import('../src/Service/matchingService.js'));
+    ({ partnerMatching } = await import('../src/mcp/tools/partnerMatching.js'));
+    ({ loadFacts } = await import('../src/Service/recommendationService.js'));
+
+    const [rows] = await db.sequelize.query('SELECT id FROM Interest ORDER BY id LIMIT 3');
+    interestIds = rows.map((r) => r.id);
+    assert.equal(interestIds.length, 3, 'needs the seeded Interest rows (migration 28)');
+
+    await createUser('viewer', {
+      native_language: 'Korean', target_language: 'English', default_time_zone: 'Asia/Seoul',
+      learning_goal: 'Travel preparation', preferred_partner_gender: 'Female',
+    });
+    await createUser('show', { gender: 'Female', learning_goal: 'Travel preparation', default_time_zone: 'America/New_York', zodiac: 'Leo' });
+    await createUser('nullvis', { visibility: null });
+    await createUser('hidden', { visibility: 'Hide' });
+    await createUser('friend');
+    await createUser('pending');
+    await createUser('rejected');
+    await createUser('cooling');
+    await createUser('cooled');
+    await createUser('legacy');
+
+    await request(users.viewer, users.friend, 'accepted');
+    await request(users.pending, users.viewer, 'pending');
+    await request(users.viewer, users.rejected, 'rejected');
+    await request(users.viewer, users.cooling, 'removed', 'DATE_ADD(NOW(), INTERVAL 1 HOUR)');
+    await request(users.cooled, users.viewer, 'removed', 'DATE_SUB(NOW(), INTERVAL 1 HOUR)');
+    // The dump's FriendsModel has no timestamps (schema.mysql.sql lists them), so insert only these columns.
+    await db.sequelize.query(
+      "INSERT INTO FriendsModel (user1_ID, user2_ID, status) VALUES (?, ?, 'accepted')",
+      { replacements: [users.legacy.id, users.viewer.id] }
+    );
+
+    // Shared interests and availability between viewer and show: Seoul Mon 07:00–10:00 vs New York Sun 17:00–21:00 = 3 h.
+    for (const [user, ids] of [[users.viewer, interestIds], [users.show, interestIds.slice(0, 2)]]) {
+      for (const interestId of ids) {
+        await db.sequelize.query('INSERT INTO UserInterest (user_id, interest_id, createdAt, updatedAt) VALUES (?, ?, NOW(), NOW())', {
+          replacements: [user.id, interestId],
+        });
+      }
+    }
+    await db.UserAvailability.create({ user_id: users.viewer.id, day_of_week: 'Monday', start_time: '07:00:00', end_time: '10:00:00' });
+    await db.UserAvailability.create({ user_id: users.show.id, day_of_week: 'Sunday', start_time: '17:00:00', end_time: '21:00:00' });
+  });
+
+  after(async () => {
+    if (!db) return;
+    const ids = Object.values(users).map((u) => u.id);
+    if (ids.length) {
+      await db.sequelize.query('DELETE FROM FriendRequest WHERE requesterId IN (?) OR recipientId IN (?)', { replacements: [ids, ids] });
+      await db.sequelize.query('DELETE FROM FriendsModel WHERE user1_ID IN (?) OR user2_ID IN (?)', { replacements: [ids, ids] });
+      await db.sequelize.query('DELETE FROM UserProfile WHERE id IN (?)', { replacements: [ids] }); // cascades to UserInterest, UserAvailability
+      await db.UserAccount.destroy({ where: { id: ids } });
+    }
+    await db.sequelize.close().catch(() => {});
+    await Promise.resolve(pool?.end?.()).catch(() => {});
+  });
+
+  test('only eligible candidates: hidden, self, friends, pending, legacy friends and cooling pairs are left out', async () => {
+    const { viewer, matches } = await run({ sort: 'name' });
+    assert.equal(viewer.id, users.viewer.id);
+    assert.deepEqual(labels(matches), ['cooled', 'nullvis', 'rejected', 'show']);
+  });
+
+  test('every match has a 0–100 score and at least one reason; private fields are not returned', async () => {
+    const { matches } = await run();
+    for (const m of matches) {
+      assert.ok(Number.isInteger(m.score) && m.score >= 0 && m.score <= 100, `${m.firstName}: ${m.score}`);
+      assert.ok(m.reasons.length > 0, m.firstName);
+      assert.equal('preferred_partner_gender' in m, false);
+      assert.equal('availability' in m, false);
+      assert.equal('interestIds' in m, false);
+    }
+  });
+
+  test('interests, availability, goal and gender preference come from the batched rows', async () => {
+    const { matches } = await run();
+    assert.equal(labels(matches)[0], 'show', 'the best match ranks first');
+    const show = matches[0];
+    const keys = show.reasons.map((r) => r.key);
+    assert.equal(keys[0], 'languageSwap');
+    assert.ok(keys.includes('learningGoal'));
+    assert.ok(keys.includes('genderPreference'));
+    assert.deepEqual(show.reasons.find((r) => r.key === 'sharedInterests'), { key: 'sharedInterests', params: { count: 2 } });
+    assert.deepEqual(show.reasons.find((r) => r.key === 'availabilityOverlap'), { key: 'availabilityOverlap', params: { hours: 3 } });
+    // swap 50 + goal 40 + commitment 25 + interests 10 + availability 15 + gender 10 = 150 of 245.
+    assert.equal(show.score, Math.round((100 * 150) / 245));
+    assert.equal(show.interestNames.split('||').length, 2, 'Discover columns are still there');
+  });
+
+  test('filters and sorting still work', async () => {
+    const { matches } = await run({ filters: { learningGoal: 'Travel preparation' } });
+    assert.deepEqual(labels(matches), ['show']);
+    const byName = await run({ sort: 'name' });
+    assert.deepEqual(labels(byName.matches), [...labels(byName.matches)].sort());
+    const page = await run({ sort: 'name', offset: 1, limit: 2 });
+    assert.deepEqual(labels(page.matches), labels(byName.matches).slice(1, 3));
+  });
+
+  test('a fixed number of queries, whatever the candidate count (no N+1)', async (t) => {
+    let calls = 0;
+    const count = (name) => {
+      const original = pool[name].bind(pool);
+      t.mock.method(pool, name, (...args) => {
+        calls += 1;
+        return original(...args);
+      });
+    };
+    count('execute');
+    count('query');
+    await run({ filters: { search: `${stamp}show` } });
+    const one = calls;
+    calls = 0;
+    const { matches } = await run();
+    assert.ok(matches.length >= 4);
+    assert.equal(calls, one);
+    assert.equal(one, 4, 'viewer, candidates, interests, availability');
+  });
+
+  test('a viewer without a profile gets no matches', async () => {
+    assert.deepEqual(await findMatches(999999999), { viewer: null, matches: [] });
+  });
+
+  test('the assistant tool gives the same score and reasons as Discover, from the same candidates (AC1)', async () => {
+    const result = await partnerMatching({ userId: users.viewer.id, criteria: { zodiac: 'leo' } });
+    assert.equal(result.success, true);
+    const { matches: all } = await findMatches(users.viewer.id);
+    const byId = new Map(all.map((m) => [m.id, m]));
+    assert.ok(result.matches.length > 0 && result.matches.length <= 10);
+    assert.equal(result.totalMatches, all.length);
+    for (const m of result.matches) {
+      assert.ok(byId.has(m.userId), `${m.userId} is an eligible candidate`);
+      assert.equal(m.compatibilityScore, byId.get(m.userId).score);
+      assert.deepEqual(m.reasons, byId.get(m.userId).reasons);
+    }
+    // The criterion puts the Leo first without changing scores; hidden profiles and friends never appear.
+    assert.equal(result.matches[0].userId, users.show.id);
+    assert.equal(result.matches[0].sharedInterests.length, 2);
+    const ids = result.matches.map((m) => m.userId);
+    for (const label of ['hidden', 'friend', 'pending', 'cooling', 'legacy', 'viewer']) {
+      assert.equal(ids.includes(users[label].id), false, label);
+    }
+  });
+
+  test('the assistant tool still reports a missing profile', async () => {
+    assert.equal((await partnerMatching({ userId: 999999999 })).error, 'User profile not found');
+    assert.equal((await partnerMatching({})).error, 'userId is required');
+  });
+
+  test('the dashboard\'s find-partner card names the same top match Discover ranks first (AC1)', async () => {
+    const { matches } = await findMatches(users.viewer.id);
+    const facts = await loadFacts(users.viewer.id, { social: { friends: 0 } });
+    assert.equal(facts.topMatchName, matches[0].firstName);
+    const withFriends = await loadFacts(users.viewer.id, { social: { friends: 2 } });
+    assert.equal(withFriends.topMatchName, null, 'not looked up when the user has friends');
+  });
+
+  test('a failing match lookup leaves the card without a name instead of failing the dashboard', async (t) => {
+    t.mock.method(pool, 'execute', async () => { throw new Error('boom'); });
+    t.mock.method(console, 'warn', () => {});
+    const facts = await loadFacts(users.viewer.id, { social: { friends: 0 } });
+    assert.equal(facts.topMatchName, null);
+    assert.equal(facts.friendsCount, 0);
+  });
+});

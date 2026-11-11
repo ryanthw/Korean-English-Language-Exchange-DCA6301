@@ -1,20 +1,35 @@
 import db from "../../models/index.js";
-import { Op } from "sequelize";
+import { findMatches } from "../../Service/matchingService.js";
+
+const MAX_MATCHES = 10;
+
+const sameText = (a, b) =>
+  a != null && b != null && String(a).trim() !== "" && String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
 
 /**
- * Partner Matching Tool
- * Finds compatible language practice partners based on:
- * - Language swap (most important): native/target languages should be swapped
- * - Similar interests
- * - Close in age
- * - Same gender
- * - Optional: zodiac sign, MBTI (if specified in criteria)
+ * Partners matching the optional `criteria` ({ zodiac, mbti }) first, each group still in score
+ * order. The criteria only re-rank (task 028, plan D6): the score is the Matchmaking Service's,
+ * the same one Discover shows for this pair.
+ */
+export function rankByCriteria(matches, criteria = {}) {
+  const wanted = [
+    ["zodiac", criteria.zodiac],
+    ["mbti", criteria.mbti],
+  ].filter(([, value]) => value != null && String(value).trim() !== "");
+  if (wanted.length === 0) return matches;
+  const fits = (m) => wanted.every(([field, value]) => sameText(m[field], value));
+  return [...matches.filter(fits), ...matches.filter((m) => !fits(m))];
+}
+
+/**
+ * Partner Matching Tool (AI Assistant). Suggests practice partners from the Matchmaking
+ * Service (task 028, D6KELE-30): the same candidates, score and reasons as Discover (visible
+ * profiles only; no friends, pending requests or pairs in their re-add cooldown). Optional
+ * `criteria.zodiac` / `criteria.mbti` (from the user's message) put matching partners first.
  */
 export async function partnerMatching(args) {
   try {
     const { userId, criteria = {} } = args;
-
-    console.log(`[partnerMatching] Called with userId: ${userId} (type: ${typeof userId}), criteria:`, criteria);
 
     if (!userId) {
       return {
@@ -22,155 +37,38 @@ export async function partnerMatching(args) {
       };
     }
 
-    // Ensure userId is a number
-    const numericUserId = typeof userId === 'string' ? parseInt(userId, 10) : userId;
+    const numericUserId = typeof userId === "string" ? parseInt(userId, 10) : userId;
     if (isNaN(numericUserId)) {
       return {
         error: "Invalid userId",
-        details: `userId must be a number, got: ${userId} (type: ${typeof userId})`
+        details: `userId must be a number, got: ${userId} (type: ${typeof userId})`,
       };
     }
 
-    // Fetch the requesting user's profile with interests
-    const user = await db.UserProfile.findOne({
-      where: { id: numericUserId },
-      include: [
-        {
-          model: db.Interest,
-          through: { attributes: [] },
-          attributes: ["id", "interest_name"],
-        },
-      ],
-    });
-
+    // The viewer's interest names (for "shared interests") and account (for the reply's header).
+    const [user, userAccount] = await Promise.all([
+      db.UserProfile.findOne({
+        where: { id: numericUserId },
+        include: [{ model: db.Interest, through: { attributes: [] }, attributes: ["id", "interest_name"] }],
+      }),
+      db.UserAccount.findByPk(numericUserId),
+    ]);
     if (!user) {
-      console.log(`[partnerMatching] User profile not found for userId: ${numericUserId}`);
       return {
         error: "User profile not found",
-        details: `No profile found for userId: ${numericUserId}`
+        details: `No profile found for userId: ${numericUserId}`,
       };
     }
-
-    console.log(`[partnerMatching] Found user: ${numericUserId}, native: ${user.native_language}, target: ${user.target_language}`);
-
-    // Fetch user account for name
-    const userAccount = await db.UserAccount.findByPk(numericUserId);
     if (!userAccount) {
-      console.log(`[partnerMatching] UserAccount not found for userId: ${numericUserId}`);
       return {
         error: "User account not found",
-        details: `No account found for userId: ${numericUserId}`
+        details: `No account found for userId: ${numericUserId}`,
       };
     }
 
-    // Find all other users whose native language matches user's target language
-    // and whose target language matches user's native language (language swap)
-    const potentialMatches = await db.UserProfile.findAll({
-      where: {
-        id: { [Op.ne]: numericUserId }, // Exclude self
-        native_language: user.target_language,
-        target_language: user.native_language,
-      },
-      include: [
-        {
-          model: db.Interest,
-          through: { attributes: [] },
-          attributes: ["id", "interest_name"],
-        },
-      ],
-    });
-
-    console.log(`[partnerMatching] Found ${potentialMatches.length} potential matches with language swap`);
-
-    // Calculate compatibility scores
-    const matchesWithScores = [];
-
-    for (const match of potentialMatches) {
-      // Fetch match's account for name
-      const matchAccount = await db.UserAccount.findByPk(match.id);
-
-      if (!matchAccount) continue;
-
-      let score = 0;
-
-      // Language swap is already guaranteed by the query, but we give it high weight
-      // This ensures language swap is the most important factor
-      score += 100; // Base score for language swap match
-
-      // Calculate shared interests
-      const userInterestNames = (user.Interests || []).map((i) => i.interest_name);
-      const matchInterestNames = (match.Interests || []).map((i) => i.interest_name);
-      const sharedInterests = matchInterestNames.filter((n) =>
-        userInterestNames.includes(n)
-      );
-      score += 2 * sharedInterests.length; // 2 points per shared interest
-
-      // Age compatibility (closer age = higher score)
-      const ageDiff = Math.abs((user.age || 0) - (match.age || 0));
-      score += Math.max(0, 10 - ageDiff * 0.3); // Up to 10 points, decreases with age difference
-
-      // Gender match (same gender = bonus)
-      if (user.gender && match.gender && user.gender === match.gender) {
-        score += 6;
-      }
-
-      // Optional criteria: Zodiac sign
-      if (criteria.zodiac && match.zodiac && match.zodiac === criteria.zodiac) {
-        score += 5;
-      }
-
-      // Optional criteria: MBTI
-      if (criteria.mbti && match.mbti && match.mbti === criteria.mbti) {
-        score += 5;
-      }
-
-      // Profession match (bonus)
-      if (user.profession && match.profession && user.profession === match.profession) {
-        score += 5;
-      }
-
-      if (user.learning_goal && match.learning_goal && user.learning_goal === match.learning_goal) {
-        score += 8;
-      }
-      if (user.communication_style && match.communication_style && user.communication_style === match.communication_style) {
-        score += 8;
-      }
-      const uc = user.commitment_level;
-      const mc = match.commitment_level;
-      if (uc != null && uc !== '' && mc != null && mc !== '') {
-        const u = Number(uc);
-        const m = Number(mc);
-        if (u === m) score += 45;
-        else score += Math.max(0, 12 - Math.abs(u - m) * 2);
-      }
-
-      matchesWithScores.push({
-        userId: match.id,
-        firstName: matchAccount.firstName,
-        lastName: matchAccount.lastName,
-        age: match.age,
-        gender: match.gender,
-        profession: match.profession,
-        nativeLanguage: match.native_language,
-        targetLanguage: match.target_language,
-        targetLanguageProficiency: match.target_language_proficiency,
-        mbti: match.mbti,
-        zodiac: match.zodiac,
-        learningGoal: match.learning_goal,
-        communicationStyle: match.communication_style,
-        commitmentLevel: match.commitment_level,
-        sharedInterests: sharedInterests,
-        compatibilityScore: parseFloat(score.toFixed(2)),
-      });
-    }
-
-    // Sort by compatibility score (highest first)
-    matchesWithScores.sort((a, b) => b.compatibilityScore - a.compatibilityScore);
-
-    // Return top 10 matches
-    const topMatches = matchesWithScores.slice(0, 10);
-
-    console.log(`[partnerMatching] Returning ${topMatches.length} top matches out of ${matchesWithScores.length} total`);
+    const { matches } = await findMatches(numericUserId, { sort: "best_match" });
+    const myInterests = new Set((user.Interests || []).map((i) => i.interest_name));
+    const ranked = rankByCriteria(matches, criteria).slice(0, MAX_MATCHES);
 
     return {
       success: true,
@@ -183,8 +81,28 @@ export async function partnerMatching(args) {
         learningGoal: user.learning_goal,
         communicationStyle: user.communication_style,
       },
-      matches: topMatches,
-      totalMatches: matchesWithScores.length,
+      matches: ranked.map((match) => ({
+        userId: match.id,
+        firstName: match.firstName,
+        lastName: match.lastName,
+        age: match.age,
+        gender: match.gender,
+        profession: match.profession,
+        nativeLanguage: match.native_language,
+        targetLanguage: match.target_language,
+        targetLanguageProficiency: match.target_language_proficiency,
+        mbti: match.mbti,
+        zodiac: match.zodiac,
+        learningGoal: match.learning_goal,
+        communicationStyle: match.communication_style,
+        commitmentLevel: match.commitment_level,
+        sharedInterests: String(match.interestNames || "")
+          .split("||")
+          .filter((name) => name && myInterests.has(name)),
+        compatibilityScore: match.score,
+        reasons: match.reasons,
+      })),
+      totalMatches: matches.length,
     };
   } catch (error) {
     console.error("partnerMatching error:", error);
@@ -194,4 +112,3 @@ export async function partnerMatching(args) {
     };
   }
 }
-
