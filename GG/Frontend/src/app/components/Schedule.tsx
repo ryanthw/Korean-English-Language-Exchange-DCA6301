@@ -101,8 +101,12 @@ export function Schedule() {
   const [weekOffset, setWeekOffset] = useState(0);
   const clickScheduleTimeoutRef = useRef<number | null>(null);
   const meetingCardClickTimeoutRef = useRef<number | null>(null);
-  // The slots as last loaded or saved; autosave only runs when the grid differs (task 038).
+  // The slots as last loaded or confirmed saved (task 038).
   const savedSnapshotRef = useRef<string | null>(null);
+  // The slots the server will hold once the save in flight lands: the loaded slots, or the last
+  // grid sent. Autosave compares the grid with this, so undoing an edit while it is still saving
+  // saves the undo too (task 038 re-review). null until this user's slots have loaded.
+  const sentSnapshotRef = useRef<string | null>(null);
   // `t` is a new function on every LanguageProvider render; reading it through a ref keeps
   // loadMine stable, so switching language doesn't reload availability (task 038, D2).
   const tRef = useRef(t);
@@ -113,24 +117,37 @@ export function Schedule() {
   // another user is dropped (task 038 review).
   const gridUserIdRef = useRef<string | null>(null);
   const loadSeqRef = useRef(0);
-  // An edit waiting for its 600 ms debounce. Sent early if the grid is about to reload or the
-  // page closes, so the edit isn't lost (task 038 review).
+  // An edit waiting for its 600 ms debounce or for the save in flight. Sent early if the page
+  // closes, so the edit isn't lost (task 038 review).
   const pendingSaveRef = useRef<{ userId: string; keys: Set<string>; snapshot: string } | null>(null);
+  // One save at a time: PUT replaces every slot, so overlapping saves could land out of order and
+  // leave an older grid on the server (task 038 re-review).
+  const savingRef = useRef(false);
 
   const flushPendingSave = useCallback(async () => {
-    const pending = pendingSaveRef.current;
-    pendingSaveRef.current = null;
-    if (!pending || pending.userId !== gridUserIdRef.current) return;
+    // The save in flight sends the pending edit when it finishes.
+    if (savingRef.current) return;
+    savingRef.current = true;
     try {
-      await replaceUserAvailability(pending.userId, gridKeysToApiSlots(pending.keys));
-      // What was sent, not the current grid: an edit made during the request still saves.
-      if (pending.userId === gridUserIdRef.current) savedSnapshotRef.current = pending.snapshot;
-    } catch {
-      // The snapshot is unchanged, so the next edit retries the save (task 038, D3). One toast
-      // id, so repeated failures replace each other instead of stacking.
-      toast.error(tRef.current('Could not save your availability', '가능 시간을 저장하지 못했습니다'), {
-        id: 'availability-save-error',
-      });
+      for (let pending = pendingSaveRef.current; pending; pending = pendingSaveRef.current) {
+        pendingSaveRef.current = null;
+        if (pending.userId !== gridUserIdRef.current) continue;
+        sentSnapshotRef.current = pending.snapshot;
+        try {
+          await replaceUserAvailability(pending.userId, gridKeysToApiSlots(pending.keys));
+          // What was sent, not the current grid: an edit made during the request still saves.
+          if (pending.userId === gridUserIdRef.current) savedSnapshotRef.current = pending.snapshot;
+        } catch {
+          // Back to the last confirmed save, so the next edit retries (task 038, D3). One toast
+          // id, so repeated failures replace each other instead of stacking.
+          if (pending.userId === gridUserIdRef.current) sentSnapshotRef.current = savedSnapshotRef.current;
+          toast.error(tRef.current('Could not save your availability', '가능 시간을 저장하지 못했습니다'), {
+            id: 'availability-save-error',
+          });
+        }
+      }
+    } finally {
+      savingRef.current = false;
     }
   }, []);
 
@@ -141,6 +158,7 @@ export function Schedule() {
       gridUserIdRef.current = userId;
       pendingSaveRef.current = null;
       savedSnapshotRef.current = null;
+      sentSnapshotRef.current = null;
       setMyKeys(new Set());
     }
     if (!userId) {
@@ -148,12 +166,11 @@ export function Schedule() {
       return;
     }
     setAvailStatus('loading');
-    // Save a pending edit before reloading, or the load would replace it.
-    await flushPendingSave();
     try {
       const keys = apiSlotsToGridKeys(await getUserAvailability(userId));
       if (seq !== loadSeqRef.current) return;
       savedSnapshotRef.current = availabilitySnapshot(keys);
+      sentSnapshotRef.current = savedSnapshotRef.current;
       setMyKeys(keys);
       setAvailStatus('ready');
     } catch {
@@ -162,7 +179,7 @@ export function Schedule() {
       toast.error(tRef.current('Could not load your availability', '내 일정을 불러오지 못했습니다'));
       setAvailStatus('error');
     }
-  }, [userId, flushPendingSave]);
+  }, [userId]);
 
   const loadFriends = useCallback(async () => {
     if (!userId) return;
@@ -521,9 +538,13 @@ export function Schedule() {
 
   useEffect(() => {
     // PUT replaces every slot, so save only user edits to successfully loaded data (task 038).
-    if (!userId || availStatus !== 'ready') return;
+    // The snapshot check also covers an account switch: in that render the status is still
+    // 'ready' with the previous account's grid, but loadMine has already cleared the snapshot,
+    // so that grid is never queued for the new account (task 038 re-review).
+    if (!userId || availStatus !== 'ready' || gridUserIdRef.current !== userId) return;
+    if (sentSnapshotRef.current === null) return;
     const snapshot = availabilitySnapshot(myKeys);
-    if (snapshot === savedSnapshotRef.current) {
+    if (snapshot === sentSnapshotRef.current) {
       pendingSaveRef.current = null;
       return;
     }
