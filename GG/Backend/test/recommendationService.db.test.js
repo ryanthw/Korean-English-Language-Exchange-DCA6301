@@ -86,6 +86,9 @@ describe('recommendationService', { skip: !hasDb && 'DB_HOST not set' }, () => {
       await db.UserAccount.destroy({ where: { id: ids } }); // cascades to Session, GameSession, UserDailyActivity, RecommendationDismissal
     }
     await db.sequelize.close().catch(() => {});
+    // Rule 5 asks the Matchmaking Service (task 028), which uses the mysql2 pool.
+    const { pool } = await import('../src/config/connectDB.js');
+    await Promise.resolve(pool?.end?.()).catch(() => {});
   });
 
   test("the session store's touch moves Session.updatedAt (rule 3's online signal)", async () => {

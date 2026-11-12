@@ -11,7 +11,7 @@ Source: DDD "Data Exchange" (Table 8, API conventions, the Tutor and Dashboard e
 | Express → Browser (images) | Static files under `/uploads/...` | No auth today (see security.md) |
 | Chat updates | HTTPS polling every 3 s | `Chat.tsx`. Not Socket.io. |
 | Express → MySQL | Sequelize / mysql2 over localhost or socket | |
-| Express (LLM Gateway) → Gemini | HTTPS, `@google/generative-ai` SDK | API key server-side only |
+| Express (LLM Gateway) → Gemini | HTTPS, `@google/genai` SDK (`src/Service/llmGateway.js`). The v5 assistant, translator and pronunciation tool still use `@google/generative-ai` until they're migrated | API key server-side only |
 | Browser ↔ Web Speech API | Browser-internal | Only resulting **text** is sent to our server |
 | Browser → Express → Agora | `POST /api/v1/agora/token` returns a token valid 1 h (`AGORA_TOKEN_EXPIRE_SECONDS`) | Media flows browser↔Agora |
 
@@ -30,7 +30,7 @@ Note for Plesk: only paths under `/api` and `/uploads` reliably reach Node in pr
 
 - **Identity comes from the session, never from the request.** New endpoints must not accept `userId` in the path, query or body for "who am I". Use `req.user.id` (set by the auth middleware; see `tasks/001-session-auth.md`). A `:userId` path param is only for reading **another** user's public data.
 - **Status codes:** 200 OK / 201 Created / 400 invalid input / 401 not logged in / 403 not yours / 404 not found / 429 rate limit / 500 server error.
-- **Error body:** `{ "message": "<human readable>", "code": "<MACHINE_CODE>" }`. Codes in use: `UNAUTHENTICATED`, `FORBIDDEN`, `VALIDATION_ERROR`, `NOT_FOUND`, `RATE_LIMITED`, `AI_UNAVAILABLE`. v5 endpoints return `{ errorCode, message }` with mixed statuses. Don't change them unless a task says to.
+- **Error body:** `{ "message": "<human readable>", "code": "<MACHINE_CODE>" }`. Codes in use: `UNAUTHENTICATED`, `FORBIDDEN`, `VALIDATION_ERROR`, `NOT_FOUND`, `RATE_LIMITED`, `AI_UNAVAILABLE`, `SESSION_NOT_ACTIVE` (409, AI Tutor). v5 endpoints return `{ errorCode, message }` with mixed statuses. Don't change them unless a task says to.
 - **Validation:** validate bodies with `zod` (already a backend dependency). Return 400 with the field errors in `details`.
 - **JSON naming:** camelCase in new endpoints. v5 profile fields stay snake_case (`target_language`, …) because the frontend already depends on them.
 - **Times:** ISO-8601 with offset. The server converts to the user's `default_time_zone` where the DDD says so (dashboard meetings, daily activity).
@@ -41,21 +41,37 @@ Note for Plesk: only paths under `/api` and `/uploads` reliably reach Node in pr
 - `POST /api/v1/create-profile` and `PUT /api/v1/update-profile` (and the legacy `/CreateProfile`, `/UpdateProfile`) accept an optional `preferred_partner_gender`: one of `genderOptions`, or `null` / `""` / `"No preference"` (stored as `NULL`). Omitted means `NULL` for a new profile and "unchanged" otherwise. Anything else → 400 `{ errorCode: 2, message, validationErrors: ["preferred_partner_gender must be one of the allowed values"] }` (the existing v5 shape of these endpoints).
 - The field is **private**: `GET /api/v1/getUserProfile/:userId` and `GET /api/getProfile/:userId` return it only to the owner. `GET /api/v1/user-preferences` and `GET /api/findMatch/...` never return it, and Discover doesn't select it (`src/Service/profilePrivacy.js`).
 
+## Changed v5 endpoint — Discover (task 028)
+
+`GET /api/v1/discover-users?requesterId=` (`requesterId` must be the session user; same query params as v5: `learningGoal`, `communicationStyle`, `commitmentLevel`, `commitmentFlex`, `search`, `sort=best_match|name`). `search` matches first and last names only (no longer email, task 042). Each row keeps its v5 fields except `email` (never public, security.md; removed in task 042) and adds:
+
+- `score`: 0–100 from the Matchmaking Service (features/matching.md → Implemented);
+- `reasons`: `[{ key, params? }]`, strongest first, at least one (keys in matching.md);
+- `matchScore`: the same value as `score`. **Deprecated**, kept for compatibility.
+
+Candidates now also exclude pairs in the 24 h re-add cooldown after a removal, and profiles with no native language (task 042). 403 `PROFILE_INCOMPLETE` is unchanged. A 500 returns only `{ message }`, without the raw error text (task 042). The fallback response for DBs without migration 15 (`discoverFallback: true`) is gone.
+
 ## New endpoints — AI Tutor
 
 DDD gives the message contract (example in DDD p.29). The other routes were proposed to deliver features/ai-tutor.md and **approved by the team on 2026-10-11**.
 
 | Method & path | Body | Response | Errors |
 |---|---|---|---|
-| `GET /api/tutor/scenarios` | — | `[{ id, slug, titleEn, titleKo, description, targetLanguage, difficulty }]` filtered to `isActive` and the caller's target language. **No `systemPrompt`.** | 401 |
-| `POST /api/tutor/sessions` | `{ scenarioId: number \| null, voiceEnabled?: boolean, saveHistory?: boolean }` | 201 `{ session, openingMessage }` | 400, 401, 404 scenario, 429 |
-| `GET /api/tutor/sessions` | — | Caller's sessions, newest first, paginated `?limit&before` | 401 |
+| `GET /api/tutor/scenarios` | — | `[{ id, slug, titleEn, titleKo, descriptionEn, descriptionKo, targetLanguage, difficulty }]` filtered to `isActive` and the caller's target language, Beginner → Advanced. `[]` if the profile has no target language. **No `systemPrompt`.** | 401 |
+| `POST /api/tutor/sessions` | `{ scenarioId: number \| null, voiceEnabled?: boolean, saveHistory?: boolean }` | 201 `{ session, openingMessage }`. If the opening-line AI call fails, no session is created | 400 (incl. profile without target language or level), 401, 404 scenario (unknown, inactive or another target language), 429, 503 |
+| `GET /api/tutor/sessions` | — | `session[]`: the caller's sessions, newest first. `?limit` (default 20, max 50) and `?before=<session id>` for the next page | 401 |
 | `GET /api/tutor/sessions/:id` | — | `{ session, messages[] }` | 401, 403, 404 |
-| `POST /api/tutor/sessions/:id/messages` | `{ content: string (1..1000), inputMode: "text"\|"voice", speechDurationMs?: number }` | `{ userMessage, reply, newVocabulary[], xpEarned }` (DDD example) | 400, 401, 403, 404, 409 session not active, 429, 503 `AI_UNAVAILABLE` |
-| `PATCH /api/tutor/sessions/:id` | `{ voiceEnabled?, saveHistory? }` | `{ session }` | 400, 401, 403 |
+| `POST /api/tutor/sessions/:id/messages` | `{ content: string (1..1000), inputMode: "text"\|"voice", speechDurationMs?: number }` | `{ userMessage, reply, newVocabulary[], xpEarned }` (DDD example): `userMessage` and `reply` are message objects, `newVocabulary` is `[{ term, translation }]`, `xpEarned` is this turn's XP | 400, 401, 403, 404, 409 `SESSION_NOT_ACTIVE`, 429, 503 `AI_UNAVAILABLE` |
+| `PATCH /api/tutor/sessions/:id` | `{ voiceEnabled?, saveHistory? }` (at least one; no other fields) | `{ session }` | 400, 401, 403, 404 |
 | `POST /api/tutor/sessions/:id/end` | — | `{ session }` incl. `summary`, `xpEarned` | 401, 403, 409 |
-| `DELETE /api/tutor/sessions/:id` | — | 204 | 401, 403 |
+| `DELETE /api/tutor/sessions/:id` | — | 204. Messages are deleted with the session; vocabulary is kept | 401, 403, 404 |
 | `GET /api/tutor/vocabulary` | `?mastered=true\|false` | `[{ term, translation, language, timesSeen, mastered, lastSeenAt }]` | 401 |
+
+**Objects** (task 026, D11). None of them ever contains `systemPrompt`, `contextSummary`, `tokenCount` or `userId`.
+
+- `session`: `{ id, scenario: { id, slug, titleEn, titleKo } | null, targetLanguage, proficiencyLevel, status: "active"|"completed"|"abandoned", messageCount, xpEarned, saveHistory, voiceEnabled, summary: object | null, startedAt, endedAt }`. `messageCount` counts learner messages. `summary` is the recap JSON from `/end` (research/tutor-scenarios.md section 5).
+- message: `{ id, role: "user"|"assistant", inputMode: "text"|"voice"|null, content, correctedText: string | null, feedback: [{ type, original, suggestion, note }], createdAt }`. `inputMode`, `correctedText` and `feedback` are set on learner messages only.
+- 429 from the learner's own daily limit: `{ code: "RATE_LIMITED", message, retryAfterSeconds, scope: "user" }`, plus a `Retry-After` header. The same body with `scope: "service"` comes from the LLM Gateway (see "AI rate limiting").
 
 ## New endpoint — Home Dashboard
 
@@ -114,6 +130,9 @@ The v5 `GET /api/v1/dashboard/:userId` was removed in task 009 (D6KELE-19): noth
 
 - Applies to every endpoint that calls the LLM Gateway (tutor messages, session start/end, AI assistant, translate).
 - Per user per **local day** (user's time zone): **50 tutor messages** and **20 other AI calls** (team decision 2026-10-11). Set by `AI_DAILY_TUTOR_MESSAGES` (default 50) and `AI_DAILY_OTHER_CALLS` (default 20).
-- Counters survive restarts and work across processes (stored in MySQL: tutor messages via `UserDailyActivity.tutorMessages`, other calls via a counter column or table added with the limiter task). `TutorMessage.tokenCount` is recorded for measuring real quota use.
-- Over limit → 429 `{ code: "RATE_LIMITED", message, retryAfterSeconds }` (seconds until local midnight).
+- Counters survive restarts and work across processes (stored in MySQL: tutor messages via `UserDailyActivity.tutorMessages`, other calls via `UserDailyActivity.aiOtherCalls`, task 026). The check happens before the AI call and the counter goes up when the result is saved, so a failed AI call isn't counted. Two requests from the same user at the same moment can go one over the limit (task 026, D9). `TutorMessage.tokenCount` is recorded for measuring real quota use.
+- Over limit → 429 `{ code: "RATE_LIMITED", message, retryAfterSeconds, scope }`. `scope` tells the UI which limit was hit (llm-options.md D1, approved 2026-11-03 in task 025):
+  - `"user"`: the learner's own daily limit. `retryAfterSeconds` = seconds until the learner's local midnight.
+  - `"service"`: the shared Gemini free-tier quota is used up on every model (LLM Gateway). `retryAfterSeconds` comes from Google: its retry delay for per-minute limits, or the seconds until **midnight Pacific** for daily limits.
+- The AI is unreachable, too slow (> 10 s), overloaded or misconfigured, or returns invalid output twice → 503 `{ code: "AI_UNAVAILABLE", message }`.
 - Revisit the values after measuring real usage against the Gemini free-tier quota.

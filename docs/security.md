@@ -37,9 +37,11 @@ Source: DDD "Security and Privacy Considerations" (System Architecture) and "Sec
 | Teams | Members read; owner edits/kicks/disbands |
 | Catalog admin (`POST/PUT/DELETE /api/quests`, `POST /api/badges/sync`, `POST /api/v1/interests`) | No admin role exists yet. Require login, and return **403 in production** until an admin role is designed (team decision 2026-10-11). |
 
-**Public profile fields** (what other users may see): `id, firstName, profileImage, native_language, target_language, target_language_proficiency, bio, interests, matchScore`. Showing `age, gender, profession, mbti, zodiac` on Discover cards is a v5 product decision; keep it. **Email is never public.** v5 `getDiscoverUsers` currently returns `ua.email`; remove it in task 002.
+**Public profile fields** (what other users may see): `id, firstName, profileImage, native_language, target_language, target_language_proficiency, bio, interests, matchScore`. Showing `age, gender, profession, mbti, zodiac` on Discover cards is a v5 product decision; keep it. **Email is never public.** Discover no longer returns `ua.email` or matches `search` against it (task 042).
 
 **Private profile fields** (owner only, never in another user's response): `preferred_partner_gender` (task 027). Endpoints that return whole profile rows strip them through `src/Service/profilePrivacy.js` (a deny-list). ⚠️ Those endpoints (`getUserProfile`, `getProfile`, `user-preferences`, legacy `findMatch`) still return every other column and ignore `visibility = Hide`; moving them to the public allow-list above is **D6KELE-73**.
+
+**Partner suggestions** (Discover, the AI Assistant's `partnerMatching` tool, the dashboard): all come from the Matchmaking Service (task 028), which only suggests `visibility = Show` profiles and never returns private fields. Before task 028 the assistant tool also suggested hidden profiles.
 
 ## AI and voice privacy
 

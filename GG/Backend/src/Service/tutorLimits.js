@@ -1,0 +1,46 @@
+// Per-user daily AI limits (api.md → AI rate limiting; tasks/026-tutor-backend.md, D8–D9).
+// Counted per local day in UserDailyActivity (MySQL), so they survive restarts and work across
+// Passenger processes:
+//   - "tutor": tutor messages (tutorMessages), AI_DAILY_TUTOR_MESSAGES, default 50;
+//   - "other": other AI calls such as tutor session start/end (aiOtherCalls), AI_DAILY_OTHER_CALLS, default 20.
+// The check happens before the AI call; the counter goes up when the result is saved (D9).
+import db from '../models/index.js';
+import { localDateFor, secondsUntilMidnight } from './localDate.js';
+
+export const AI_LIMIT_COUNTERS = Object.freeze({ tutor: 'tutorMessages', other: 'aiOtherCalls' });
+const DEFAULT_LIMITS = Object.freeze({ tutor: 50, other: 20 });
+const ENV_KEYS = Object.freeze({ tutor: 'AI_DAILY_TUTOR_MESSAGES', other: 'AI_DAILY_OTHER_CALLS' });
+
+/** The daily limits from the environment; a missing or invalid value (not a whole number ≥ 1) uses the default. */
+export function readAiLimits(env = process.env) {
+  const limits = {};
+  for (const kind of Object.keys(DEFAULT_LIMITS)) {
+    const value = Number(env?.[ENV_KEYS[kind]]);
+    limits[kind] = Number.isInteger(value) && value >= 1 ? value : DEFAULT_LIMITS[kind];
+  }
+  return limits;
+}
+
+/** Pure: true if a user with today's counters `row` (or none) may make one more `kind` call. */
+export function isWithinLimit(row, kind, limits) {
+  if (!(kind in AI_LIMIT_COUNTERS)) throw new TypeError(`tutorLimits: unknown kind "${kind}"`);
+  const used = Number(row?.[AI_LIMIT_COUNTERS[kind]] ?? 0) || 0;
+  return used < limits[kind];
+}
+
+/**
+ * Checks the caller's allowance for one more AI call of `kind` ('tutor' | 'other') today.
+ * @returns {Promise<null | { retryAfterSeconds: number, limit: number }>} null when allowed.
+ */
+export async function checkAiAllowance(userId, kind, { at = new Date(), env = process.env } = {}) {
+  const limits = readAiLimits(env);
+  const profile = await db.UserProfile.findByPk(userId, { attributes: ['default_time_zone'], raw: true });
+  const timeZone = profile?.default_time_zone;
+  const row = await db.UserDailyActivity.findOne({
+    where: { userId, activityDate: localDateFor(at, timeZone) },
+    attributes: Object.values(AI_LIMIT_COUNTERS),
+    raw: true,
+  });
+  if (isWithinLimit(row, kind, limits)) return null;
+  return { retryAfterSeconds: secondsUntilMidnight(at, timeZone), limit: limits[kind] };
+}
