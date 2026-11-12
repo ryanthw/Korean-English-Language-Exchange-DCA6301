@@ -1,6 +1,6 @@
-# Task 035 — Fix the flaky DB tests (questRewards FK race and shared fixtures)
+# Task 043 — Fix the flaky DB tests (questRewards FK race and shared fixtures)
 
-Jira: **D6KELE-56** · Follow-up from D6KELE-44 / PR #19 review · Plan: [035-flaky-db-tests-plan.md](035-flaky-db-tests-plan.md)
+Jira: **D6KELE-56** · Follow-up from D6KELE-44 / PR #19 review · Plan: [043-flaky-db-tests-plan.md](043-flaky-db-tests-plan.md) · First numbered 035, which `035-preferred-partner-gender-dropdown` already used; renumbered in the PR #42 review
 
 ## Problem
 

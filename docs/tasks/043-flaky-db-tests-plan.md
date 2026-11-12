@@ -1,8 +1,8 @@
-# Task 035 plan — Fix the flaky DB tests
+# Task 043 plan — Fix the flaky DB tests
 
-Status: **approved by the ticket owner (Davis Ryan), 2026-11-09: all recommendations (D1–D4) as written.** Implemented on `task/035-flaky-db-tests`.
+Status: **approved by the ticket owner (Davis Ryan), 2026-11-09: all recommendations (D1–D4) as written.** Implemented on `task/035-flaky-db-tests`, renamed `task/043-flaky-db-tests` in the PR #42 review (the number 035 was taken).
 
-Task: [035-flaky-db-tests.md](035-flaky-db-tests.md) · Jira D6KELE-56 · Branch `task/035-flaky-db-tests` from `origin/main` at `10922f9` (after #35 and #36).
+Task: [043-flaky-db-tests.md](043-flaky-db-tests.md) · Jira D6KELE-56 · Branch `task/035-flaky-db-tests` from `origin/main` at `10922f9` (after #35 and #36).
 
 ## What I found
 
@@ -67,3 +67,52 @@ Node 22 and MySQL 8 in throwaway containers, fresh import plus `npm run migrate`
 
 - **The flake can't be shown failing naturally here**, so the evidence is the forced reproduction plus clean runs. CI is the real test; if it goes red again, the failing test name will tell us whether it's a third case.
 - Other DB tests may share rows in ways I haven't found. The new docs rule is meant to stop new ones.
+
+## Review changes (PR #42, Brock's review)
+
+Brock requested changes on 2026-11-12. Status: **approved by Davis on 2026-11-12, every recommendation as written** (also posted on D6KELE-56).
+
+### Findings
+
+| # | Comment | Verdict |
+|---|---|---|
+| B1 | Task number 035 is already used by `035-preferred-partner-gender-dropdown` | **Real.** The next free number on `origin/main` and the remote branches is **043**. |
+| B2 | `identityGuards` cleanup isn't failure-safe | **Real.** In `before`, a user created just before a failed insert is never recorded, so `after` returns early. In `after`, one failed delete skips the rest. The handler writes only `FriendsModel` (delete) and `FriendRequest` (insert). The session lives in the in-memory store, not the DB. No notification or activity rows are written, so the existing deletes cover everything. |
+| B3 | Raw `INSERT INTO UserProfile` | **Valid.** `db.UserProfile.create({ id, profession, default_time_zone })` is what the tutor tests use, and it follows the model. |
+| B4 | `...fields` can override `gameType` back to NULL | **Valid but latent.** No current call passes `gameType`. I checked the other quest fixtures: `questRewards` and `activityEvents` already use a random `gameType`, and `milestoneService` creates a NULL-gameType quest that is `isActive: false`, which the route never matches. |
+| B5 | Escaped backticks in `development.md` render badly | **Real.** |
+| B6 | The plan landed in the same PR as the code | **Partly true.** You approved the plan before I coded, but only in our session, so nothing in the repo or Jira shows it. |
+
+Also: the branch is **61 commits behind `main`**. A trial merge has no conflicts.
+
+### Decisions
+
+| # | Question | Options | Recommendation |
+|---|---|---|---|
+| B1 | How to renumber | (a) Rename the files to `043-*` and rename the branch to `task/043-flaky-db-tests` with GitHub's branch rename, which moves PR #42 along with it and keeps the review history (you have push access). (b) Open a new PR from a new branch and close #42 | **(a).** It keeps the review thread in one place. Local worktrees then need `git branch -m` plus a fetch. |
+| B2 | Making cleanup failure-safe | Record each user in `pair` right after it's created. In `after`, run each delete in its own try/catch, run them all, and log the failures. Don't add deletes for rows the handler never writes | Do it. |
+| B3 | Creating the profile | Use `db.UserProfile.create` | Do it. |
+| B4 | Enforcing the marker | (a) Put `gameType` after `...fields` and assert it's a non-null string. (b) Also add a shared test helper for quests | **(a).** It's small. (b) is a refactor of three other files that are already safe. |
+| B5 | The docs example | Write it as plain text: a random `gameType` such as `test-<random>` | Do it. |
+| B6 | Recording the plan approval | (a) Reply that you approved the plan before coding, but in a working session. From now on, post the plan to the Jira ticket and get approval there before coding. (b) Split the plan into its own PR now | **(a)**, plus post this follow-up plan on D6KELE-56 so this round's approval is on record. (b) would be ceremony after the fact. |
+| B7 | `main` is 61 commits behind | Rebase onto `origin/main` (no conflicts), then force-push with lease | **Rebase.** It needs a force-push to the PR branch, which AGENTS.md says not to do ("never force-push"). **Alternative:** merge `origin/main` into the branch (no force-push). **I recommend the merge**, to respect AGENTS.md. |
+
+### Tests
+
+- `npm run verify` with a DB **10 runs in a row** (the ticket's "done when"), and without a DB. `npm run lint`.
+- Force a failure in `before` (second user) and in `after` (first delete), and check that no `Guard*` users remain.
+- B4: `gameType` goes after `...fields`, so `make({ gameType: null })` can't override it, and an assert checks every created quest kept the file's marker.
+
+Then: commit, push, reply to each comment, and post a Jira comment.
+
+### Review results
+
+- **Merged `origin/main`** (61 commits, no conflicts) instead of rebasing, so the PR branch needs no force-push.
+- **Renumbered to 043:** the files are renamed, and the branch is renamed on GitHub when this is pushed.
+- **`npm run verify` with a DB (MySQL 8, Node 22, fresh sample import plus `npm run migrate`): 10 of 10 runs passed**, 763 tests each, 0 failures. Run 1 skipped one test, "ringing call invites", because the `VideoCallInvite` table exists only after `sequelize.sync` creates it during that first run. It's unrelated to this task. Runs 2–10 skipped nothing. The `removeTrueFriend` test now runs on every build.
+- **`npm run verify` without a DB:** 549 of 549 passed. **`npm run lint`:** clean.
+- **Leftover users:** 0 `Guard*` users after the 10 runs.
+- **Forced failures (B2):**
+  - A `before` that fails after creating the second user leaves **0** users behind. The first user was recorded before the failure.
+  - An `after` whose first delete fails still runs the other three deletes and leaves **0** users. The suite is reported `not ok` with "cleanup failed for test users …".
+  - Note: Node 22's test runner doesn't count a suite-hook failure in `# fail` and exits 0, so a cleanup failure shows in the log but doesn't turn CI red.
