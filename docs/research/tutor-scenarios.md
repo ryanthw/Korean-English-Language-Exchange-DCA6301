@@ -682,7 +682,7 @@ The recap is stored as JSON in `TutorSession.summary` and returned by `POST /api
 | `stats.learnerMessages`, `stats.xpEarned` | Server: `TutorSession.messageCount`, `xpEarned` |
 | `stats.durationMinutes` | Server: `endedAt − startedAt`, rounded |
 | `stats.corrections` | Server: count of this session's `TutorMessage.feedback` items by `type` |
-| `newVocabulary` | Server: this session's `TutorVocabulary` rows (`sessionId`), up to 10, most recent first |
+| `newVocabulary` | Server: the learner's `TutorVocabulary` rows in the session's language seen since it started (`lastSeenAt ≥ startedAt`), repeats included, up to 10, most recent first. `sessionId` is only where a word was first seen, so it would miss repeats |
 | `commonMistakes` | **AI**: up to 3 patterns, from this session's stored feedback items |
 | `tips` | **AI**: 1–2 short tips |
 
@@ -692,7 +692,7 @@ Translations come from the vocabulary rows saved during the session, and counts 
 
 **Empty case (G7, decided):** a session with 0 learner messages makes no AI call, gets status `abandoned` and `summary = null`. The UI shows "This session had no messages" instead of a recap. A session with messages but no feedback items skips the AI call too: `commonMistakes: []` and a fixed encouraging tip per language.
 
-**Fixed tip (task 031 D1; the Korean is a draft for Dr. Kim's review):** used when there is no AI call or the model returns no tips, in the learner's feedback language. It can appear in a session that had corrections, so it doesn't say there were none.
+**Fixed tip (task 031 D1; the Korean is a draft for Dr. Kim's review):** used when there is no AI call, the call can't run (daily limit, AI busy or down), a message with new corrections arrived during the call, or the model returns no tips, in the learner's feedback language. In those cases `commonMistakes` is `[]`. It can appear in a session that had corrections, so it doesn't say there were none.
 
 - English: "Great work practicing today! Next time, try longer sentences or a new topic."
 - Korean: "오늘 연습 정말 잘했어요! 다음에는 더 긴 문장이나 새로운 주제에 도전해 보세요."

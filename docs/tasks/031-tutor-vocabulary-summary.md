@@ -43,7 +43,7 @@ Turn what the tutor reports into what the learner keeps: the vocabulary list, ma
 3. Bonus: 5 messages → +10 XP (within the daily cap); 4 messages → no bonus; cap reached → bonus trimmed.
 4. With `saveHistory=false`, no `TutorMessage` rows remain after `/end`, and the counts are kept.
 5. `GET /vocabulary` returns only the caller's rows, and the filter works. Logged out → 401. Another user's `/end` → 403.
-6. The 21st "other" AI call of the day makes `/end` return 429 `RATE_LIMITED`.
+6. ~~The 21st "other" AI call of the day makes `/end` return 429 `RATE_LIMITED`.~~ **Changed in the PR #38 review (Davis, 2026-11-12):** at the limit `/end` makes no AI call and still completes the session, with the fixed tip and no `commonMistakes`, so the learner isn't stuck until the next day. The ticket's AC should be updated to match.
 7. BE checks: `cd GG/Backend && npm run verify && npm run lint` pass with no new warnings. Tests in `GG/Backend/test/` ship in the same commit as the code.
 
 **Testing guidelines (from the ticket):** extend `test/tutor.http.test.js` with the gateway stubbed (`t.mock.method(llmGateway, 'generateSessionSummary')`). Assert the call count for the empty and no-feedback cases. DB cases run when `DB_HOST` is set.
