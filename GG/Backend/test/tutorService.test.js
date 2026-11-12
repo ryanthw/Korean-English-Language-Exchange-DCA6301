@@ -23,6 +23,7 @@ import {
   shapeSession,
   shapeVocabulary,
   shouldSummarize,
+  wasUsedIn,
   TutorError,
 } from '../src/Service/tutorService.js';
 
@@ -181,6 +182,38 @@ describe('feedback helpers', () => {
   it('countCorrections always has the three types and ignores unknown ones', () => {
     assert.deepEqual(countCorrections([]), { grammar: 0, vocabulary: 0, spelling: 0 });
     assert.deepEqual(countCorrections([{ type: 'vocabulary' }, { type: 'style' }]), { grammar: 0, vocabulary: 1, spelling: 0 });
+  });
+
+  it('feedbackItemsOf drops items that are not objects, so bad stored feedback cannot break /end (review R3)', () => {
+    assert.deepEqual(
+      feedbackItemsOf([{ feedback: [null, 'grammar', 7, ['x'], { type: 'grammar' }] }, { feedback: '[null, {"type":"spelling"}]' }]),
+      [{ type: 'grammar' }, { type: 'spelling' }],
+    );
+  });
+
+  it('countCorrections ignores inherited names and items that are not objects (review R3)', () => {
+    const items = [{ type: 'constructor' }, { type: 'toString' }, { type: '__proto__' }, null, undefined, 'grammar', { type: 'grammar' }];
+    assert.deepEqual(countCorrections(items), { grammar: 1, vocabulary: 0, spelling: 0 });
+  });
+});
+
+describe('wasUsedIn (review R7b)', () => {
+  it('needs the term in the learner\'s message, ignoring case and Unicode form', () => {
+    assert.equal(wasUsedIn('잔', '커피 한 잔 주세요'), true);
+    assert.equal(wasUsedIn('Oat Milk', 'With OAT MILK please'), true);
+    assert.equal(wasUsedIn('사이즈', `큰 ${'사이즈'.normalize('NFD')}요`), true);
+    assert.equal(wasUsedIn('영수증', '커피 한 잔 주세요'), false, 'a word the model reported but the learner never wrote');
+    assert.equal(wasUsedIn('잔', ''), false);
+    assert.equal(wasUsedIn('', '잔'), false);
+    assert.equal(wasUsedIn(null, '잔'), false);
+  });
+
+  it('matches a Korean verb or adjective in dictionary form by its stem', () => {
+    assert.equal(wasUsedIn('먹다', '어제 밥을 먹었어요'), true);
+    assert.equal(wasUsedIn('공부하다', '한국어를 공부해요'), true);
+    assert.equal(wasUsedIn('하다', '숙제를 해요'), false, 'a bare 하다 needs 하');
+    assert.equal(wasUsedIn('듣다', '음악을 들어요'), false, 'irregular stems are not matched');
+    assert.equal(wasUsedIn('Soda', 'Sod'), false, 'only Korean terms ending in 다');
   });
 });
 

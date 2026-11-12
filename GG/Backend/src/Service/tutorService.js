@@ -8,12 +8,13 @@
 //   language reach the AI. No names, emails or other profile fields (security.md).
 // - A message's AI call happens outside the transaction; saving both messages, the counts, the XP and
 //   the daily activity is one transaction. A failed AI call stores and counts nothing (D9).
-// - Row locks are always taken in the same order: session → today's activity → account.
+// - Row locks are always taken in the same order: session → account → today's activity
+//   (lockTodayActivity), so one user's writes queue on their account row.
 // Vocabulary, end of session, the recap and the session bonus XP: tasks/031-tutor-vocabulary-summary.md.
 
 import { z } from 'zod';
 import db from '../models/index.js';
-import llmGateway, { MAX_HISTORY_TURNS } from './llmGateway.js';
+import llmGateway, { LlmError, MAX_HISTORY_TURNS } from './llmGateway.js';
 import { buildSystemPrompt, feedbackLanguage, normalizeLanguage, normalizeLevel } from './tutorPrompts.js';
 import { checkAiAllowance } from './tutorLimits.js';
 import { recordActivity } from './dailyActivityService.js';
@@ -255,18 +256,41 @@ export function parseMasteredFilter(value) {
   return null;
 }
 
-/** Every feedback item of the stored learner messages, oldest first. */
+const isPlainObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+/**
+ * Every feedback item of the stored learner messages, oldest first. Items that aren't objects are
+ * dropped, so one bad stored value can't make every /end fail.
+ */
 export function feedbackItemsOf(messages) {
   return messages.flatMap((message) => {
     const items = parseJson(message.feedback, []);
-    return Array.isArray(items) ? items : [];
+    return Array.isArray(items) ? items.filter(isPlainObject) : [];
   });
 }
 
 export function countCorrections(feedbackItems) {
   const counts = { grammar: 0, vocabulary: 0, spelling: 0 };
-  for (const { type } of feedbackItems) if (type in counts) counts[type] += 1;
+  for (const item of feedbackItems) {
+    if (isPlainObject(item) && Object.hasOwn(counts, item.type)) counts[item.type] += 1;
+  }
   return counts;
+}
+
+/**
+ * True if the learner's message contains `term` (NFC, ignoring case), so the model can't mark a word
+ * mastered that the learner never wrote. A Korean term in dictionary form is matched by its stem,
+ * because conjugations keep it: 먹다 → 먹 (먹었어요), 공부하다 → 공부 (공부해요). Irregular stems
+ * (듣다 → 들어요) don't match; a missed mastery is safer than a false one.
+ */
+export function wasUsedIn(term, text) {
+  const haystack = termKey(cleanText(text));
+  const needle = termKey(cleanText(term));
+  if (!needle || !haystack) return false;
+  if (haystack.includes(needle)) return true;
+  if (!/[\uAC00-\uD7A3]다$/u.test(needle)) return false;
+  const stem = needle.endsWith('하다') && charCount(needle) > 2 ? needle.slice(0, -2) : needle.slice(0, -1);
+  return stem.length > 0 && haystack.includes(stem);
 }
 
 export const fixedTip = (language) => FIXED_TIPS[language] ?? FIXED_TIPS.English;
@@ -328,6 +352,25 @@ async function addAccountXp(userId, amount, transaction) {
   if (!account) return;
   const { xp, level } = addXpToLevel(account.xp, account.level, amount);
   await account.update({ xp, level }, { transaction });
+}
+
+/**
+ * Locks the caller's account row, then their UserDailyActivity row for `activityDate`, and returns
+ * its tutorXpEarned (0 if there is no row yet). Review R1: a locking read of a missing row takes a
+ * gap lock, and two transactions holding it deadlock when each then inserts the row. Locking the
+ * account first means only one such transaction per user gets this far at a time. Any other insert
+ * into UserDailyActivity (or TutorVocabulary, TutorSession) needs a shared lock on the account row
+ * for its foreign key check, so it waits too, before it can reach the gap.
+ */
+export async function lockTodayActivity(userId, activityDate, transaction) {
+  await db.UserAccount.findByPk(userId, { attributes: ['id'], transaction, lock: transaction.LOCK.UPDATE });
+  const row = await db.UserDailyActivity.findOne({
+    where: { userId, activityDate },
+    attributes: ['tutorXpEarned'],
+    transaction,
+    lock: transaction.LOCK.UPDATE,
+  });
+  return row?.tutorXpEarned ?? 0;
 }
 
 /**
@@ -488,13 +531,8 @@ export async function sendMessage(userId, rawId, body, { at = new Date() } = {})
     const locked = await db.TutorSession.findByPk(session.id, { transaction, lock: transaction.LOCK.UPDATE });
     if (!locked || locked.status !== 'active') throw notActive();
 
-    const today = await db.UserDailyActivity.findOne({
-      where: { userId, activityDate: localDateFor(at, profile?.default_time_zone) },
-      attributes: ['tutorXpEarned'],
-      transaction,
-      lock: transaction.LOCK.UPDATE,
-    });
-    const xp = messageXp(today?.tutorXpEarned);
+    const tutorXpToday = await lockTodayActivity(userId, localDateFor(at, profile?.default_time_zone), transaction);
+    const xp = messageXp(tutorXpToday);
     const firstLearnerMessage = locked.messageCount === 0;
 
     const userMessage = await db.TutorMessage.create({
@@ -523,7 +561,7 @@ export async function sendMessage(userId, rawId, body, { at = new Date() } = {})
       sessionId: locked.id,
       language: locked.targetLanguage,
       newWords,
-      usedTerms: cleanUsedTerms(turn.usedVocabulary),
+      usedTerms: cleanUsedTerms(turn.usedVocabulary).filter((term) => wasUsedIn(term, input.content)),
       at,
     }, transaction);
     await addAccountXp(userId, xp, transaction);
@@ -544,14 +582,16 @@ export async function sendMessage(userId, rawId, body, { at = new Date() } = {})
 }
 
 /**
- * POST /api/tutor/sessions/:id/end. At most one AI call, outside any transaction. On a limit or AI
- * error nothing changes and the session stays active, so the learner can retry (task 031 D2).
+ * POST /api/tutor/sessions/:id/end. At most one AI call, outside any transaction. If the call can't
+ * run (the daily "other" limit, or the AI fails), the session still ends with the fixed tip and no
+ * commonMistakes, so the learner is never stuck in it (task 031 D2, changed in review R2).
  * Everything else is one transaction that re-checks the session under its lock, so two requests at
  * the same moment save one recap and one bonus (D7).
  */
 export async function endSession(userId, rawId, { at = new Date() } = {}) {
   const session = await ownedSession(userId, rawId);
   if (session.status !== 'active') throw notActive();
+  const messageCountRead = session.messageCount;
 
   const [profile, learnerMessages] = await Promise.all([
     loadProfile(userId),
@@ -559,18 +599,7 @@ export async function endSession(userId, rawId, { at = new Date() } = {}) {
   ]);
   const language = feedbackLanguage(profile?.native_language, session.targetLanguage);
   const feedbackForAi = feedbackItemsOf(learnerMessages);
-
-  let ai = null;
-  if (feedbackForAi.length > 0) {
-    const limited = await checkAiAllowance(userId, 'other', { at });
-    if (limited) throw rateLimited(limited);
-    ai = await llmGateway.generateSessionSummary({
-      targetLanguage: session.targetLanguage,
-      level: session.proficiencyLevel,
-      nativeLanguage: language,
-      feedbackItems: feedbackForAi,
-    });
-  }
+  const ai = feedbackForAi.length > 0 ? await summarize(userId, session, language, feedbackForAi, at) : null;
 
   return db.sequelize.transaction(async (transaction) => {
     const locked = await db.TutorSession.findByPk(session.id, { transaction, lock: transaction.LOCK.UPDATE });
@@ -581,19 +610,24 @@ export async function endSession(userId, rawId, { at = new Date() } = {}) {
     if (locked.messageCount === 0) {
       await locked.update({ status: 'abandoned', summary: null, endedAt: at }, { transaction }); // G7 (a)
     } else {
-      // The locked row wins over what was read before the AI call: a message may have just been saved.
-      const today = locked.messageCount >= TUTOR.tutorSessionBonusMinMessages
-        ? await db.UserDailyActivity.findOne({
-          where: { userId, activityDate: localDateFor(at, profile?.default_time_zone) },
-          attributes: ['tutorXpEarned'],
-          transaction,
-          lock: transaction.LOCK.UPDATE,
-        })
-        : null;
-      const bonus = sessionBonusXp(locked.messageCount, today?.tutorXpEarned);
-      const messages = await db.TutorMessage.findAll({ where: { sessionId: locked.id, role: 'user' }, attributes: ['feedback'], raw: true, transaction });
+      // The locked row wins over what was read before the AI call. messageCount only grows with a
+      // saved learner message, so while it is unchanged the first read is still complete (R8).
+      let feedbackItems = feedbackForAi;
+      let aiPart = ai;
+      if (locked.messageCount !== messageCountRead) {
+        const messages = await db.TutorMessage.findAll({ where: { sessionId: locked.id, role: 'user' }, attributes: ['feedback'], raw: true, transaction });
+        feedbackItems = feedbackItemsOf(messages);
+        // The AI never saw the new feedback, so its half would disagree with the counts (R4).
+        if (feedbackItems.length !== feedbackForAi.length) aiPart = null;
+      }
+      const tutorXpToday = locked.messageCount >= TUTOR.tutorSessionBonusMinMessages
+        ? await lockTodayActivity(userId, localDateFor(at, profile?.default_time_zone), transaction)
+        : 0;
+      const bonus = sessionBonusXp(locked.messageCount, tutorXpToday);
+      // Every word seen since the session started, repeats included (R6). The recap is saved now, so
+      // later sessions don't change it; two sessions open at once in one language share their words.
       const words = await db.TutorVocabulary.findAll({
-        where: { sessionId: locked.id },
+        where: { userId, language: locked.targetLanguage, lastSeenAt: { [db.Sequelize.Op.gte]: locked.startedAt } },
         order: [['lastSeenAt', 'DESC'], ['id', 'DESC']],
         limit: RECAP_MAX_WORDS,
         raw: true,
@@ -609,14 +643,14 @@ export async function endSession(userId, rawId, { at = new Date() } = {}) {
           scenario,
           xpEarned,
           endedAt: at,
-          feedbackItems: feedbackItemsOf(messages),
+          feedbackItems,
           words,
-          ai,
+          ai: aiPart,
           language,
         })),
       }, { transaction });
       await addAccountXp(userId, bonus, transaction);
-      await recordActivity(userId, { xpEarned: bonus, tutorXpEarned: bonus, aiOtherCalls: ai ? 1 : 0 }, { transaction, at });
+      await recordActivity(userId, { xpEarned: bonus, tutorXpEarned: bonus }, { transaction, at });
     }
 
     // Last: the recap above reads these messages (tutor-scenarios.md 5.1).
@@ -624,6 +658,30 @@ export async function endSession(userId, rawId, { at = new Date() } = {}) {
 
     return { session: shapeSession(locked, scenario) };
   });
+}
+
+/**
+ * The AI half of the recap, or null when the call can't run: the daily "other" limit is reached or
+ * the gateway fails (R2). A successful call is counted at once in its own write, so it counts even
+ * if this request then loses a race to another /end (R5).
+ */
+async function summarize(userId, session, language, feedbackItems, at) {
+  if (await checkAiAllowance(userId, 'other', { at })) return null;
+  let ai;
+  try {
+    ai = await llmGateway.generateSessionSummary({
+      targetLanguage: session.targetLanguage,
+      level: session.proficiencyLevel,
+      nativeLanguage: language,
+      feedbackItems,
+    });
+  } catch (err) {
+    if (!(err instanceof LlmError)) throw err;
+    console.warn(`[tutor] session ${session.id} ended without an AI summary (${err.code})`);
+    return null;
+  }
+  await recordActivity(userId, { aiOtherCalls: 1 }, { at });
+  return ai;
 }
 
 /** GET /api/tutor/vocabulary: the caller's words, most recently seen first. */
