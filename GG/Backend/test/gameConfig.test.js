@@ -13,8 +13,8 @@ const DEFAULTS = {
   tutorEnabled: false,
 };
 
-test('the shipped config matches the contract defaults', () => {
-  assert.deepEqual({ ...DASHBOARD }, DEFAULTS);
+test('the shipped config matches the contract defaults, except tutorEnabled (on since the tutor UI shipped, task 041)', () => {
+  assert.deepEqual({ ...DASHBOARD }, { ...DEFAULTS, tutorEnabled: true });
 });
 
 test('a missing block or missing keys use the defaults', () => {

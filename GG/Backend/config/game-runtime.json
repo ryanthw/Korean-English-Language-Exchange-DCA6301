@@ -13,6 +13,6 @@
     "weakPronunciationScore": 70,
     "weakPronunciationWindow": 5,
     "dismissHours": 24,
-    "tutorEnabled": false
+    "tutorEnabled": true
   }
 }
