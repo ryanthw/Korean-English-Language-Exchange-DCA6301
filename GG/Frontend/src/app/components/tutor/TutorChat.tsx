@@ -59,6 +59,8 @@ export function TutorChat() {
   const [replyPending, setReplyPending] = useState(false);
   const pendingRef = useRef(false);
   const [error, setError] = useState<PageError | null>(null);
+  // Sticky: the daily limit still applies after the banner is dismissed or a later send clears `error`.
+  const [limitReached, setLimitReached] = useState(false);
   const [ending, setEnding] = useState(false);
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [noticeShown, setNoticeShown] = useState(() => !hasAcknowledgedNotice(userId));
@@ -85,6 +87,7 @@ export function TutorChat() {
   useEffect(() => {
     setVocab({});
     setError(null);
+    setLimitReached(false);
     setDraft('');
     void load();
   }, [load]);
@@ -122,6 +125,7 @@ export function TutorChat() {
           await load();
         } else {
           lastFailed.current = payload;
+          if (info.kind === 'rate-user') setLimitReached(true);
           setError({ info, retry: () => void send(payload) });
         }
         return false;
@@ -212,7 +216,6 @@ export function TutorChat() {
     );
   }
 
-  const limitReached = error?.info.kind === 'rate-user';
   const title = sessionTitle(session, language);
   const switchId = 'tutor-save-history';
 

@@ -38,15 +38,13 @@ export function sessionTitle(session: Pick<TutorSession, 'scenario'>, lang: 'en'
 }
 
 /** Scenario difficulty, easiest first. Unknown values sort last. */
-export const DIFFICULTY_ORDER = ['Beginner', 'Elementary', 'Intermediate', 'Proficient', 'Fluent'];
+export const DIFFICULTY_ORDER = ['Beginner', 'Intermediate', 'Advanced'];
 
 /** [English, 한국어 draft for Dr. Kim] */
 export const DIFFICULTY_LABEL: Record<string, [string, string]> = {
   Beginner: ['Beginner', '초급'],
-  Elementary: ['Elementary', '초중급'],
   Intermediate: ['Intermediate', '중급'],
-  Proficient: ['Proficient', '중고급'],
-  Fluent: ['Fluent', '고급'],
+  Advanced: ['Advanced', '고급'],
 };
 
 /** Groups scenarios by difficulty in DIFFICULTY_ORDER, keeping the server's order inside a group. */

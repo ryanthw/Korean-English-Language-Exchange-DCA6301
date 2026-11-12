@@ -19,8 +19,6 @@ export interface TutorSummary {
   proficiencyLevel?: string;
   stats?: {
     learnerMessages?: number; durationMinutes?: number; xpEarned?: number;
-    /** Proposed for D6KELE-32 (task 031 plan D3): the session bonus part of xpEarned. */
-    bonusXp?: number;
     corrections?: Partial<Record<TutorFeedbackType, number>>;
   };
   newVocabulary?: { term: string; translation: string; timesSeen?: number }[];
@@ -31,7 +29,7 @@ export interface TutorSummary {
   tips?: string[];
 }
 
-export type TutorDifficulty = 'Beginner' | 'Elementary' | 'Intermediate' | 'Proficient' | 'Fluent' | string;
+export type TutorDifficulty = 'Beginner' | 'Intermediate' | 'Advanced' | string;
 
 export interface TutorScenario {
   id: number; slug: string;
@@ -123,7 +121,7 @@ export const sendTutorMessage = (id: number, body: SendTutorMessageBody) =>
 export const updateSession = (id: number, body: { voiceEnabled?: boolean; saveHistory?: boolean }) =>
   http.patch(`/api/tutor/sessions/${id}`, body) as Promise<{ session: TutorSession }>;
 
-/** Can fail with 429/503 and then leaves the session active (retryable). */
+/** Completes the session with the fixed tip (no LLM call), so it doesn't return 429/503. 409 if not active. */
 export const endSession = (id: number) =>
   http.post(`/api/tutor/sessions/${id}/end`) as Promise<{ session: TutorSession }>;
 
