@@ -150,7 +150,9 @@ describe('recommendationService', { skip: !hasDb && 'DB_HOST not set' }, () => {
     // from another test file would write progress for them while this file deletes them (D6KELE-56).
     const gameType = `rec-${crypto.randomUUID().slice(0, 8)}`;
     const make = async (fields) => {
-      const quest = await db.Quest.create({ title: `Test quest ${crypto.randomUUID()}`, description: 'test', type: 'individual', gameType, goal: 3, resetType: 'permanent', ...fields });
+      // gameType goes last, so no call can set it back to NULL (PR #42 review).
+      const quest = await db.Quest.create({ title: `Test quest ${crypto.randomUUID()}`, description: 'test', type: 'individual', goal: 3, resetType: 'permanent', ...fields, gameType });
+      assert.equal(quest.gameType, gameType, 'every quest here keeps this file\'s own gameType');
       created.quests.push(quest);
       return quest;
     };

@@ -324,29 +324,40 @@ describe('removeTrueFriend records the session user', { skip: hasDb ? false : 'D
   // FriendsModel references UserProfile, so this creates its own two users and profiles. Picking
   // existing profiles could grab another test file's temporary users while that file deletes them
   // (D6KELE-56), and a fresh sample DB has no such pair, so the test used to skip.
+  const created = []; // every user id, recorded as soon as it exists, so `after` can always delete it
   let pair;
   before(async () => {
-    const ids = [];
     for (const label of ['Caller', 'Partner']) {
       const user = await db.UserAccount.create({
         email: `test+${crypto.randomUUID()}@example.com`,
         firstName: `Guard${label}`,
         lastName: 'Test',
       });
-      await db.sequelize.query(
-        'INSERT INTO UserProfile (id, profession, default_time_zone, createdAt, updatedAt) VALUES (?, ?, ?, NOW(), NOW())',
-        { replacements: [user.id, 'Student', 'UTC'] }
-      );
-      ids.push(user.id);
+      created.push(user.id);
+      // The model, not a raw INSERT, so a new column with a default doesn't break this (PR #42 review).
+      await db.UserProfile.create({ id: user.id, profession: 'Student', default_time_zone: 'UTC' });
     }
-    pair = ids.sort((x, y) => x - y);
+    pair = [...created].sort((x, y) => x - y);
   });
   after(async () => {
-    if (!pair) return;
-    await pool.execute('DELETE FROM FriendsModel WHERE user1_ID IN (?, ?) OR user2_ID IN (?, ?)', [...pair, ...pair]);
-    await pool.execute('DELETE FROM FriendRequest WHERE pairUser1Id = ? AND pairUser2Id = ?', pair);
-    await db.sequelize.query('DELETE FROM UserProfile WHERE id IN (?)', { replacements: [pair] });
-    await db.UserAccount.destroy({ where: { id: pair } });
+    if (created.length === 0) return;
+    const ids = created.join(', '); // integers from the DB
+    // Each delete runs even if an earlier one fails, so a lock timeout can't leave the users behind.
+    // The handler writes only FriendsModel and FriendRequest rows; the session lives in the memory store.
+    const failures = [];
+    for (const remove of [
+      () => pool.query(`DELETE FROM FriendsModel WHERE user1_ID IN (${ids}) OR user2_ID IN (${ids})`),
+      () => pool.query(`DELETE FROM FriendRequest WHERE pairUser1Id IN (${ids}) OR pairUser2Id IN (${ids})`),
+      () => db.UserProfile.destroy({ where: { id: created } }),
+      () => db.UserAccount.destroy({ where: { id: created } }),
+    ]) {
+      try {
+        await remove();
+      } catch (err) {
+        failures.push(err);
+      }
+    }
+    if (failures.length) throw new AggregateError(failures, `cleanup failed for test users ${ids}`);
   });
 
   test('the caller sends the partner as userId1: the row says the caller removed it', async () => {

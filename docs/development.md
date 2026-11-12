@@ -110,7 +110,7 @@ Convention set 2026-10-22 (Ryan Walker, with task 003).
 **DB and HTTP test rules**
 
 - Create your own rows (unique emails/markers, e.g. `test+<random>@example.com`), never rely on the sample data's ids, and delete what you created in `after`. Your local dev DB is the test DB, so leftovers pollute it.
-- Test files run in parallel against one database, so never touch another file's rows (D6KELE-56). Don't pick existing rows with a query (e.g. "any two profiles without a friendship"): you may get another file's temporary users while it deletes them. Don't create rows that a route matches for everyone either, e.g. an active quest with `gameType` NULL ("any game"), which every `POST /api/quests/user/increment` writes progress for. Give such rows a random marker of your own (`gameType: \`test-${random}\``).
+- Test files run in parallel against one database, so never touch another file's rows (D6KELE-56). Don't pick existing rows with a query (e.g. "any two profiles without a friendship"): you may get another file's temporary users while it deletes them. Don't create rows that a route matches for everyone either, e.g. an active quest with `gameType` NULL ("any game"), which every `POST /api/quests/user/increment` writes progress for. Give such rows a random marker of your own, for example a `gameType` of test- plus a random suffix, and apply it after any per-call overrides so a fixture can't set it back to NULL.
 - Close DB pools in `after` (`db.sequelize.close()`, `pool.end()`), or the test process hangs.
 - Tests must never call Gemini or Agora. Stub the LLM Gateway.
 
