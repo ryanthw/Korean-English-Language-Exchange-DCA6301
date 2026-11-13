@@ -8,11 +8,13 @@
 //   language reach the AI. No names, emails or other profile fields (security.md).
 // - A message's AI call happens outside the transaction; saving both messages, the counts, the XP and
 //   the daily activity is one transaction. A failed AI call stores and counts nothing (D9).
-// End of session, the recap, the session bonus XP and vocabulary are D6KELE-32.
+// - Row locks are always taken in the same order: session → account → today's activity
+//   (lockTodayActivity), so one user's writes queue on their account row.
+// Vocabulary, end of session, the recap and the session bonus XP: tasks/031-tutor-vocabulary-summary.md.
 
 import { z } from 'zod';
 import db from '../models/index.js';
-import llmGateway, { MAX_HISTORY_TURNS } from './llmGateway.js';
+import llmGateway, { LlmError, MAX_HISTORY_TURNS } from './llmGateway.js';
 import { buildSystemPrompt, feedbackLanguage, normalizeLanguage, normalizeLevel } from './tutorPrompts.js';
 import { checkAiAllowance } from './tutorLimits.js';
 import { recordActivity } from './dailyActivityService.js';
@@ -24,6 +26,17 @@ export const MAX_SPEECH_DURATION_MS = 10 * 60 * 1000;
 export const SESSION_PAGE_DEFAULT = 20;
 export const SESSION_PAGE_MAX = 50;
 const DIFFICULTY_ORDER = ['Beginner', 'Intermediate', 'Advanced'];
+// TutorVocabulary column sizes (MySQL counts characters).
+export const MAX_TERM_LENGTH = 100;
+export const MAX_TRANSLATION_LENGTH = 255;
+export const RECAP_VERSION = 1;
+export const RECAP_MAX_WORDS = 10;
+// Used when a recap has no AI-written tips (tutor-scenarios.md 5.1). It can appear in a session that
+// did have corrections, so it must not say there were none. The Korean is a draft for Dr. Kim's review.
+export const FIXED_TIPS = Object.freeze({
+  English: 'Great work practicing today! Next time, try longer sentences or a new topic.',
+  Korean: '오늘 연습 정말 잘했어요! 다음에는 더 긴 문장이나 새로운 주제에 도전해 보세요.',
+});
 
 export class TutorError extends Error {
   /**
@@ -170,6 +183,141 @@ export function messageXp(tutorXpToday, config = TUTOR) {
   return Math.min(config.tutorXpPerMessage, room);
 }
 
+/** The session bonus for a session with `messageCount` learner messages, after the daily cap (Behavior 5). */
+export function sessionBonusXp(messageCount, tutorXpToday, config = TUTOR) {
+  if ((Number(messageCount) || 0) < config.tutorSessionBonusMinMessages) return 0;
+  const room = Math.max(0, config.tutorDailyXpCap - (Number(tutorXpToday) || 0));
+  return Math.min(config.tutorSessionBonusXp, room);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Vocabulary and recap (task 031). Pure.
+
+const cleanText = (value) => (typeof value === 'string' ? value.trim().normalize('NFC') : '');
+const charCount = (text) => [...text].length;
+const termKey = (term) => term.toLowerCase();
+
+/**
+ * The model's newVocabulary, safe to store: trimmed, NFC, without blank or over-long items (D3) and
+ * without repeats (the unique key ignores case). A bad word never costs the learner their turn.
+ */
+export function cleanVocabulary(items) {
+  const seen = new Set();
+  const clean = [];
+  for (const item of Array.isArray(items) ? items : []) {
+    const term = cleanText(item?.term);
+    const translation = cleanText(item?.translation);
+    if (!term || !translation) continue;
+    if (charCount(term) > MAX_TERM_LENGTH || charCount(translation) > MAX_TRANSLATION_LENGTH) continue;
+    if (seen.has(termKey(term))) continue;
+    seen.add(termKey(term));
+    clean.push({ term, translation });
+  }
+  return clean;
+}
+
+/** The model's usedVocabulary, cleaned the same way. */
+export function cleanUsedTerms(terms) {
+  const unique = new Map();
+  for (const value of Array.isArray(terms) ? terms : []) {
+    const term = cleanText(value);
+    if (term && charCount(term) <= MAX_TERM_LENGTH && !unique.has(termKey(term))) unique.set(termKey(term), term);
+  }
+  return [...unique.values()];
+}
+
+/**
+ * One atomic upsert. A term already stored only gets timesSeen and lastSeenAt: its first sessionId and
+ * translation stay, and seeing it again doesn't touch mastered.
+ */
+export function buildVocabularyUpsert({ userId, sessionId, language, term, translation, at }) {
+  const sql =
+    'INSERT INTO TutorVocabulary (userId, sessionId, term, translation, language, timesSeen, mastered, lastSeenAt, createdAt, updatedAt) ' +
+    'VALUES (?, ?, ?, ?, ?, 1, 0, ?, ?, ?) ' +
+    'ON DUPLICATE KEY UPDATE timesSeen = timesSeen + 1, lastSeenAt = ?, updatedAt = ?';
+  return { sql, replacements: [userId, sessionId, term, translation, language, at, at, at, at, at] };
+}
+
+export function shapeVocabulary(row) {
+  return {
+    term: row.term,
+    translation: row.translation,
+    language: row.language,
+    timesSeen: row.timesSeen,
+    mastered: Boolean(row.mastered),
+    lastSeenAt: iso(row.lastSeenAt),
+  };
+}
+
+/** ?mastered=true|false → a boolean. Anything else means no filter (like parsePage). */
+export function parseMasteredFilter(value) {
+  if (value === 'true') return true;
+  if (value === 'false') return false;
+  return null;
+}
+
+const isPlainObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+/**
+ * Every feedback item of the stored learner messages, oldest first. Items that aren't objects are
+ * dropped, so one bad stored value can't make every /end fail.
+ */
+export function feedbackItemsOf(messages) {
+  return messages.flatMap((message) => {
+    const items = parseJson(message.feedback, []);
+    return Array.isArray(items) ? items.filter(isPlainObject) : [];
+  });
+}
+
+export function countCorrections(feedbackItems) {
+  const counts = { grammar: 0, vocabulary: 0, spelling: 0 };
+  for (const item of feedbackItems) {
+    if (isPlainObject(item) && Object.hasOwn(counts, item.type)) counts[item.type] += 1;
+  }
+  return counts;
+}
+
+/**
+ * True if the learner's message contains `term` (NFC, ignoring case), so the model can't mark a word
+ * mastered that the learner never wrote. A Korean term in dictionary form is matched by its stem,
+ * because conjugations keep it: 먹다 → 먹 (먹었어요), 공부하다 → 공부 (공부해요). Irregular stems
+ * (듣다 → 들어요) don't match; a missed mastery is safer than a false one.
+ */
+export function wasUsedIn(term, text) {
+  const haystack = termKey(cleanText(text));
+  const needle = termKey(cleanText(term));
+  if (!needle || !haystack) return false;
+  if (haystack.includes(needle)) return true;
+  if (!/[\uAC00-\uD7A3]다$/u.test(needle)) return false;
+  const stem = needle.endsWith('하다') && charCount(needle) > 2 ? needle.slice(0, -2) : needle.slice(0, -1);
+  return stem.length > 0 && haystack.includes(stem);
+}
+
+export const fixedTip = (language) => FIXED_TIPS[language] ?? FIXED_TIPS.English;
+
+/**
+ * The recap stored in TutorSession.summary (tutor-scenarios.md 5.1–5.2). Words and counts come from
+ * the database; only commonMistakes and tips come from the AI (`ai`, null when no call was made).
+ */
+export function buildRecap({ session, scenario, xpEarned, endedAt, feedbackItems, words, ai, language }) {
+  const tips = (ai?.tips ?? []).filter((tip) => cleanText(tip));
+  return {
+    version: RECAP_VERSION,
+    scenario: scenario ? { slug: scenario.slug, titleEn: scenario.title_en, titleKo: scenario.title_ko } : null,
+    targetLanguage: session.targetLanguage,
+    proficiencyLevel: session.proficiencyLevel,
+    stats: {
+      learnerMessages: session.messageCount,
+      durationMinutes: Math.max(0, Math.round((new Date(endedAt) - new Date(session.startedAt)) / 60000)),
+      xpEarned,
+      corrections: countCorrections(feedbackItems),
+    },
+    newVocabulary: words.slice(0, RECAP_MAX_WORDS).map(({ term, translation, timesSeen }) => ({ term, translation, timesSeen })),
+    commonMistakes: ai?.commonMistakes ?? [],
+    tips: tips.length ? tips : [fixedTip(language)],
+  };
+}
+
 // ---------------------------------------------------------------------------------------------
 // DB helpers
 
@@ -204,6 +352,44 @@ async function addAccountXp(userId, amount, transaction) {
   if (!account) return;
   const { xp, level } = addXpToLevel(account.xp, account.level, amount);
   await account.update({ xp, level }, { transaction });
+}
+
+/**
+ * Locks the caller's account row, then their UserDailyActivity row for `activityDate`, and returns
+ * its tutorXpEarned (0 if there is no row yet). Review R1: a locking read of a missing row takes a
+ * gap lock, and two transactions holding it deadlock when each then inserts the row. Locking the
+ * account first means only one such transaction per user gets this far at a time. Any other insert
+ * into UserDailyActivity (or TutorVocabulary, TutorSession) needs a shared lock on the account row
+ * for its foreign key check, so it waits too, before it can reach the gap.
+ */
+export async function lockTodayActivity(userId, activityDate, transaction) {
+  await db.UserAccount.findByPk(userId, { attributes: ['id'], transaction, lock: transaction.LOCK.UPDATE });
+  const row = await db.UserDailyActivity.findOne({
+    where: { userId, activityDate },
+    attributes: ['tutorXpEarned'],
+    transaction,
+    lock: transaction.LOCK.UPDATE,
+  });
+  return row?.tutorXpEarned ?? 0;
+}
+
+/**
+ * Saves one turn's vocabulary inside the message transaction. Mastery runs first, so a word first
+ * introduced in this turn can't be mastered by this turn (AC1: "on a later turn"), and it's an UPDATE,
+ * so it never creates a row. Terms are upserted in sorted order so concurrent turns lock in one order.
+ */
+async function saveTurnVocabulary({ userId, sessionId, language, newWords, usedTerms, at }, transaction) {
+  if (usedTerms.length) {
+    await db.TutorVocabulary.update(
+      { mastered: true },
+      { where: { userId, language, term: usedTerms, mastered: false }, transaction },
+    );
+  }
+  const sorted = [...newWords].sort((a, b) => (termKey(a.term) < termKey(b.term) ? -1 : 1));
+  for (const { term, translation } of sorted) {
+    const { sql, replacements } = buildVocabularyUpsert({ userId, sessionId, language, term, translation, at });
+    await db.sequelize.query(sql, { replacements, transaction });
+  }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -337,17 +523,16 @@ export async function sendMessage(userId, rawId, body, { at = new Date() } = {})
     userText: input.content,
   });
 
+  const newWords = cleanVocabulary(turn.newVocabulary);
+  const skippedWords = (turn.newVocabulary?.length ?? 0) - newWords.length;
+  if (skippedWords > 0) console.warn(`[tutor] skipped ${skippedWords} unusable vocabulary item(s) in session ${session.id}`);
+
   return db.sequelize.transaction(async (transaction) => {
     const locked = await db.TutorSession.findByPk(session.id, { transaction, lock: transaction.LOCK.UPDATE });
     if (!locked || locked.status !== 'active') throw notActive();
 
-    const today = await db.UserDailyActivity.findOne({
-      where: { userId, activityDate: localDateFor(at, profile?.default_time_zone) },
-      attributes: ['tutorXpEarned'],
-      transaction,
-      lock: transaction.LOCK.UPDATE,
-    });
-    const xp = messageXp(today?.tutorXpEarned);
+    const tutorXpToday = await lockTodayActivity(userId, localDateFor(at, profile?.default_time_zone), transaction);
+    const xp = messageXp(tutorXpToday);
     const firstLearnerMessage = locked.messageCount === 0;
 
     const userMessage = await db.TutorMessage.create({
@@ -371,6 +556,14 @@ export async function sendMessage(userId, rawId, body, { at = new Date() } = {})
       xpEarned: locked.xpEarned + xp,
       ...(summarizeOlder && turn.contextSummary ? { contextSummary: turn.contextSummary } : {}),
     }, { transaction });
+    await saveTurnVocabulary({
+      userId,
+      sessionId: locked.id,
+      language: locked.targetLanguage,
+      newWords,
+      usedTerms: cleanUsedTerms(turn.usedVocabulary).filter((term) => wasUsedIn(term, input.content)),
+      at,
+    }, transaction);
     await addAccountXp(userId, xp, transaction);
     await recordActivity(userId, {
       tutorMessages: 1,
@@ -382,10 +575,124 @@ export async function sendMessage(userId, rawId, body, { at = new Date() } = {})
     return {
       userMessage: shapeMessage(userMessage),
       reply: shapeMessage(reply),
-      newVocabulary: turn.newVocabulary,
+      newVocabulary: newWords,
       xpEarned: xp,
     };
   });
+}
+
+/**
+ * POST /api/tutor/sessions/:id/end. At most one AI call, outside any transaction. If the call can't
+ * run (the daily "other" limit, or the AI fails), the session still ends with the fixed tip and no
+ * commonMistakes, so the learner is never stuck in it (task 031 D2, changed in review R2).
+ * Everything else is one transaction that re-checks the session under its lock, so two requests at
+ * the same moment save one recap and one bonus (D7).
+ */
+export async function endSession(userId, rawId, { at = new Date() } = {}) {
+  const session = await ownedSession(userId, rawId);
+  if (session.status !== 'active') throw notActive();
+  const messageCountRead = session.messageCount;
+
+  const [profile, learnerMessages] = await Promise.all([
+    loadProfile(userId),
+    db.TutorMessage.findAll({ where: { sessionId: session.id, role: 'user' }, attributes: ['feedback'], raw: true }),
+  ]);
+  const language = feedbackLanguage(profile?.native_language, session.targetLanguage);
+  const feedbackForAi = feedbackItemsOf(learnerMessages);
+  const ai = feedbackForAi.length > 0 ? await summarize(userId, session, language, feedbackForAi, at) : null;
+
+  return db.sequelize.transaction(async (transaction) => {
+    const locked = await db.TutorSession.findByPk(session.id, { transaction, lock: transaction.LOCK.UPDATE });
+    if (!locked || locked.status !== 'active') throw notActive();
+
+    const scenario = await scenarioSummary(locked.scenarioId, transaction);
+
+    if (locked.messageCount === 0) {
+      await locked.update({ status: 'abandoned', summary: null, endedAt: at }, { transaction }); // G7 (a)
+    } else {
+      // The locked row wins over what was read before the AI call. messageCount only grows with a
+      // saved learner message, so while it is unchanged the first read is still complete (R8).
+      let feedbackItems = feedbackForAi;
+      let aiPart = ai;
+      if (locked.messageCount !== messageCountRead) {
+        const messages = await db.TutorMessage.findAll({ where: { sessionId: locked.id, role: 'user' }, attributes: ['feedback'], raw: true, transaction });
+        feedbackItems = feedbackItemsOf(messages);
+        // The AI never saw the new feedback, so its half would disagree with the counts (R4).
+        if (feedbackItems.length !== feedbackForAi.length) aiPart = null;
+      }
+      const tutorXpToday = locked.messageCount >= TUTOR.tutorSessionBonusMinMessages
+        ? await lockTodayActivity(userId, localDateFor(at, profile?.default_time_zone), transaction)
+        : 0;
+      const bonus = sessionBonusXp(locked.messageCount, tutorXpToday);
+      // Every word seen since the session started, repeats included (R6). The recap is saved now, so
+      // later sessions don't change it; two sessions open at once in one language share their words.
+      const words = await db.TutorVocabulary.findAll({
+        where: { userId, language: locked.targetLanguage, lastSeenAt: { [db.Sequelize.Op.gte]: locked.startedAt } },
+        order: [['lastSeenAt', 'DESC'], ['id', 'DESC']],
+        limit: RECAP_MAX_WORDS,
+        raw: true,
+        transaction,
+      });
+      const xpEarned = locked.xpEarned + bonus;
+      await locked.update({
+        status: 'completed',
+        endedAt: at,
+        xpEarned,
+        summary: JSON.stringify(buildRecap({
+          session: locked,
+          scenario,
+          xpEarned,
+          endedAt: at,
+          feedbackItems,
+          words,
+          ai: aiPart,
+          language,
+        })),
+      }, { transaction });
+      await addAccountXp(userId, bonus, transaction);
+      await recordActivity(userId, { xpEarned: bonus, tutorXpEarned: bonus }, { transaction, at });
+    }
+
+    // Last: the recap above reads these messages (tutor-scenarios.md 5.1).
+    if (!locked.saveHistory) await db.TutorMessage.destroy({ where: { sessionId: locked.id }, transaction });
+
+    return { session: shapeSession(locked, scenario) };
+  });
+}
+
+/**
+ * The AI half of the recap, or null when the call can't run: the daily "other" limit is reached or
+ * the gateway fails (R2). A successful call is counted at once in its own write, so it counts even
+ * if this request then loses a race to another /end (R5).
+ */
+async function summarize(userId, session, language, feedbackItems, at) {
+  if (await checkAiAllowance(userId, 'other', { at })) return null;
+  let ai;
+  try {
+    ai = await llmGateway.generateSessionSummary({
+      targetLanguage: session.targetLanguage,
+      level: session.proficiencyLevel,
+      nativeLanguage: language,
+      feedbackItems,
+    });
+  } catch (err) {
+    if (!(err instanceof LlmError)) throw err;
+    console.warn(`[tutor] session ${session.id} ended without an AI summary (${err.code})`);
+    return null;
+  }
+  await recordActivity(userId, { aiOtherCalls: 1 }, { at });
+  return ai;
+}
+
+/** GET /api/tutor/vocabulary: the caller's words, most recently seen first. */
+export async function listVocabulary(userId, query = {}) {
+  const mastered = parseMasteredFilter(query.mastered);
+  const rows = await db.TutorVocabulary.findAll({
+    where: { userId, ...(mastered === null ? {} : { mastered }) },
+    order: [['lastSeenAt', 'DESC'], ['id', 'DESC']],
+    raw: true,
+  });
+  return rows.map(shapeVocabulary);
 }
 
 /** PATCH /api/tutor/sessions/:id { voiceEnabled?, saveHistory? }. */

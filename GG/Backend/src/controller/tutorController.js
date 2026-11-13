@@ -4,9 +4,11 @@ import { LlmError } from '../Service/llmGateway.js';
 import {
   TutorError,
   deleteSession as deleteTutorSession,
+  endSession as endTutorSession,
   getSession as getTutorSession,
   listScenarios,
   listSessions,
+  listVocabulary,
   sendMessage as sendTutorMessage,
   startSession as startTutorSession,
   updateSession as updateTutorSession,
@@ -56,6 +58,12 @@ export const postMessage = handle('message', async (req, res) =>
 
 export const patchSession = handle('update session', async (req, res) =>
   res.status(200).json(await updateTutorSession(req.user.id, req.params.id, req.body)));
+
+export const endSession = handle('end session', async (req, res) =>
+  res.status(200).json(await endTutorSession(req.user.id, req.params.id)));
+
+export const getVocabulary = handle('vocabulary', async (req, res) =>
+  res.status(200).json(await listVocabulary(req.user.id, req.query)));
 
 export const deleteSession = handle('delete session', async (req, res) => {
   await deleteTutorSession(req.user.id, req.params.id);

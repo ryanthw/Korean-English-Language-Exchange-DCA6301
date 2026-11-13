@@ -63,9 +63,9 @@ DDD gives the message contract (example in DDD p.29). The other routes were prop
 | `GET /api/tutor/sessions/:id` | — | `{ session, messages[] }` | 401, 403, 404 |
 | `POST /api/tutor/sessions/:id/messages` | `{ content: string (1..1000), inputMode: "text"\|"voice", speechDurationMs?: number }` | `{ userMessage, reply, newVocabulary[], xpEarned }` (DDD example): `userMessage` and `reply` are message objects, `newVocabulary` is `[{ term, translation }]`, `xpEarned` is this turn's XP | 400, 401, 403, 404, 409 `SESSION_NOT_ACTIVE`, 429, 503 `AI_UNAVAILABLE` |
 | `PATCH /api/tutor/sessions/:id` | `{ voiceEnabled?, saveHistory? }` (at least one; no other fields) | `{ session }` | 400, 401, 403, 404 |
-| `POST /api/tutor/sessions/:id/end` | — | `{ session }` incl. `summary`, `xpEarned` | 401, 403, 409 |
+| `POST /api/tutor/sessions/:id/end` | — | `{ session }` incl. `summary`, `xpEarned` (with the session bonus). A session with no learner messages becomes `abandoned` with `summary: null`. Only a session with corrections makes an AI call. If that call can't run (the daily "other" limit, or the AI is busy or down), the session still ends: the recap has `commonMistakes: []` and the fixed tip (task 031, PR #38 review) | 401, 403, 404, 409 `SESSION_NOT_ACTIVE` |
 | `DELETE /api/tutor/sessions/:id` | — | 204. Messages are deleted with the session; vocabulary is kept | 401, 403, 404 |
-| `GET /api/tutor/vocabulary` | `?mastered=true\|false` | `[{ term, translation, language, timesSeen, mastered, lastSeenAt }]` | 401 |
+| `GET /api/tutor/vocabulary` | `?mastered=true\|false` (any other value means no filter) | `[{ term, translation, language, timesSeen, mastered, lastSeenAt }]`: the caller's words, most recently seen first | 401 |
 
 **Objects** (task 026, D11). None of them ever contains `systemPrompt`, `contextSummary`, `tokenCount` or `userId`.
 
