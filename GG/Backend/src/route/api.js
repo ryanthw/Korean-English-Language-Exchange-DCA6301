@@ -92,7 +92,6 @@ const initAPIRoute = (app) => {
     router.put('/update-profile', self('body.id'), userController.handleProfileUpdate);
     router.delete('/delete-user/:id', self('params.id'), APIController.deleteUser);
     router.get('/discover-users', self('query.requesterId'), APIController.getDiscoverUsers);
-    router.get('/user-preferences', APIController.getUserPreferences);
     router.post('/addFriend', APIController.addFriend);
     router.get('/getUserProfile/:userId', APIController.getUserProfile);
     router.get('/profile-customization-options', APIController.getProfileCustomizationOptions);

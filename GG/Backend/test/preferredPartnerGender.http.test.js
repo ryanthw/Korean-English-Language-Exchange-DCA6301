@@ -243,18 +243,6 @@ describe('with MySQL: another user never sees it', { skip: hasDb ? false : 'DB_H
     assert.equal(FIELD in data, false);
   });
 
-  test('GET /api/getProfile/:id of another user omits it', async () => {
-    const data = await getAsViewer(`/api/getProfile/${users.O.id}`);
-    assert.equal(data.id, users.O.id);
-    assert.equal(FIELD in data, false);
-  });
-
-  test('GET /api/v1/user-preferences omits it from every row', async () => {
-    const { data } = await getAsViewer('/api/v1/user-preferences');
-    assert.ok(data.some((r) => r.id === users.O.id), 'O is listed');
-    for (const r of data) assert.equal(FIELD in r, false, `row ${r.id}`);
-  });
-
   test('GET /api/v1/discover-users never includes it', async () => {
     const { data } = await getAsViewer(`/api/v1/discover-users?requesterId=${users.V.id}`);
     assert.ok(data.some((r) => r.id === users.O.id), 'O is discoverable');

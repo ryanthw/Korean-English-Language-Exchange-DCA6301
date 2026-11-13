@@ -7,14 +7,14 @@ Requirement R-01. Sources: DDD Table 2 ("Matching logic lives in one service wit
 There are **three** separate scoring implementations:
 
 1. `APIController.getDiscoverUsers` (`GET /api/v1/discover-users`). This is the one users see on Discover. It's a SQL expression with hard-coded weights (raw max 210, normalized to 0–100): language tandem 50 (perfect swap) / 25 (one-way), learning goal 40, communication style 40, commitment closeness up to 25, MBTI 15, zodiac 15, shared interests 5 each (cap 25).
-2. `Service/matchingService.js` (`GET /api/findMatch/...`, legacy) has different weights (gender, profession, age, …).
+2. ~~`Service/matchingService.js` (`GET /api/findMatch/...`, legacy)~~ had different weights (gender, profession, age, …). Removed in task 044 (D6KELE-73).
 3. `mcp/tools/partnerMatching.js`, used by the AI Assistant.
 
 It does **not** consider availability overlap, and it doesn't explain scores.
 
 ## Implemented (task 028, D6KELE-30)
 
-`src/Service/matchingService.js` is the Matchmaking Service. Discover, the AI Assistant's `partnerMatching` tool and the dashboard's find-partner card (rule 5) all call `findMatches`, so a pair gets the same score and reasons everywhere. The legacy `checkFriends` (`GET /api/findMatch`) is untouched and deprecated (D6KELE-73).
+`src/Service/matchingService.js` is the Matchmaking Service. Discover, the AI Assistant's `partnerMatching` tool and the dashboard's find-partner card (rule 5) all call `findMatches`, so a pair gets the same score and reasons everywhere. The legacy `checkFriends` (`GET /api/findMatch`) was removed in task 044 (D6KELE-73).
 
 - **Weights:** `config/profile-matching.json` → `weights` (the block below), read once at startup by `readMatchingWeights`. A missing or invalid key falls back to its default with a warning. `GET /api/v1/profile-customization-options` doesn't return the weights.
 - **Score** (`scorePair`): language pair (swap or one side), shared interests (by id, capped), learning goal, communication style, commitment closeness, MBTI and zodiac are always applied (max 210 with the default weights, the same 0–100 as v5 for these factors). **Availability** is applied only when both users have slots: weekly overlap in hours, with each slot read as wall-clock time in its owner's `default_time_zone` and converted to UTC for the current week (DST-aware; slots may cross midnight). Under `availabilityMinHours` = 0 points; from there `availabilityMax × min(h, availabilityCapHours) / availabilityCapHours` (1 h = 5, 3 h = 15, ≥ 5 h = 25 with the defaults). **Gender preference** is applied only when the viewer has `preferred_partner_gender`: the full weight if the candidate's `gender` matches, else 0. Nobody is filtered out. `score = round(100 × earned / max of the applied factors)`.

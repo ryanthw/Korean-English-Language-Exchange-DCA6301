@@ -19,7 +19,7 @@ Source: DDD "Data Exchange" (Table 8, API conventions, the Tutor and Dashboard e
 
 | Prefix | Defined in | Contents |
 |---|---|---|
-| `/api/login`, `/api/logout`, `/api/getUser/:userId`, `/api/getProfile/:userId`, `/api/findMatch/...` + legacy non-`/api` routes (`/Register`, `/Chat`, …) | `src/route/web.js` | Auth and legacy routes |
+| `/api/login`, `/api/logout`, `/api/getUser/:userId` + legacy non-`/api` routes (`/Register`, `/Chat`, …) | `src/route/web.js` | Auth and legacy routes |
 | `/api/v1/*` | `src/route/api.js` | Most features: users, profile, friends, discover, meetings, chats/messages, postcards, AI assistant, translate, agora token |
 | `/api/games`, `/api/teams`, `/api/quests`, `/api/badges`, `/api/challenges`, `/api/upload` | `src/route/*Routes.js` | Feature routers |
 | `/api/health`, `/api/db-health` | `server.js` | Ops checks (public) |
@@ -39,7 +39,8 @@ Note for Plesk: only paths under `/api` and `/uploads` reliably reach Node in pr
 
 - `GET /api/v1/profile-customization-options`: `data` also has `genderOptions` (`["Male", "Female", "Other"]`, from `config/profile-matching.json`). The frontend builds the preferred-partner-gender dropdown from it and adds "No preference" itself.
 - `POST /api/v1/create-profile` and `PUT /api/v1/update-profile` (and the legacy `/CreateProfile`, `/UpdateProfile`) accept an optional `preferred_partner_gender`: one of `genderOptions`, or `null` / `""` / `"No preference"` (stored as `NULL`). Omitted means `NULL` for a new profile and "unchanged" otherwise. Anything else → 400 `{ errorCode: 2, message, validationErrors: ["preferred_partner_gender must be one of the allowed values"] }` (the existing v5 shape of these endpoints).
-- The field is **private**: `GET /api/v1/getUserProfile/:userId` and `GET /api/getProfile/:userId` return it only to the owner. `GET /api/v1/user-preferences` and `GET /api/findMatch/...` never return it, and Discover doesn't select it (`src/Service/profilePrivacy.js`).
+- The field is **private**: `GET /api/v1/getUserProfile/:userId` returns it only to the owner, and Discover doesn't select it (`src/Service/profilePrivacy.js`).
+- `GET /api/v1/getUserProfile/:userId` (task 044, D6KELE-73): the owner gets the whole `UserProfile` row. Anyone else gets only the public fields (`id, native_language, target_language, target_language_proficiency, bio, age, gender, profession, mbti, zodiac`) and **404** `{ message: 'User not found' }` when the profile is hidden (`visibility` other than `Show`; NULL or blank counts as `Show`). A non-numeric id is 400. `GET /api/v1/user-preferences`, `GET /api/getProfile/:userId` and `GET /api/findMatch/...` were removed (no callers; they returned other users' whole profile rows).
 
 ## Changed v5 endpoint — Discover (task 028)
 
