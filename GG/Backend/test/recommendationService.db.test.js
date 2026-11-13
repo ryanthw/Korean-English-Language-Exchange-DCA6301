@@ -86,6 +86,9 @@ describe('recommendationService', { skip: !hasDb && 'DB_HOST not set' }, () => {
       await db.UserAccount.destroy({ where: { id: ids } }); // cascades to Session, GameSession, UserDailyActivity, RecommendationDismissal
     }
     await db.sequelize.close().catch(() => {});
+    // Rule 5 asks the Matchmaking Service (task 028), which uses the mysql2 pool.
+    const { pool } = await import('../src/config/connectDB.js');
+    await Promise.resolve(pool?.end?.()).catch(() => {});
   });
 
   test("the session store's touch moves Session.updatedAt (rule 3's online signal)", async () => {
@@ -143,8 +146,13 @@ describe('recommendationService', { skip: !hasDb && 'DB_HOST not set' }, () => {
   });
 
   test('quests: active individual quests with this user\'s progress, completed ones dropped', async () => {
+    // A gameType of their own: with gameType NULL ("any game"), every POST /api/quests/user/increment
+    // from another test file would write progress for them while this file deletes them (D6KELE-56).
+    const gameType = `rec-${crypto.randomUUID().slice(0, 8)}`;
     const make = async (fields) => {
-      const quest = await db.Quest.create({ title: `Test quest ${crypto.randomUUID()}`, description: 'test', type: 'individual', goal: 3, resetType: 'permanent', ...fields });
+      // gameType goes last, so no call can set it back to NULL (PR #42 review).
+      const quest = await db.Quest.create({ title: `Test quest ${crypto.randomUUID()}`, description: 'test', type: 'individual', goal: 3, resetType: 'permanent', ...fields, gameType });
+      assert.equal(quest.gameType, gameType, 'every quest here keeps this file\'s own gameType');
       created.quests.push(quest);
       return quest;
     };

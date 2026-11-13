@@ -80,3 +80,8 @@ export async function createAgoraTokenApi(body: {
 }) {
   return http.post<AgoraTokenResponse>('/api/v1/agora/token', body);
 }
+
+/** Tells the server this user saw their partner in a scheduled call (counts toward the streak, once per day). */
+export async function reportMeetingConnectedApi(meetingId: number | string) {
+  return http.post<void>(`/api/v1/meetings/${meetingId}/connected`);
+}

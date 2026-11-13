@@ -2,6 +2,7 @@
 // Integration contract → `SocialStats`). The dashboard summary (D6KELE-19) calls getSocialStats
 // with the session user's id. The date helpers and shaping are pure and exported for tests.
 import db from '../models/index.js';
+import { countFriends } from './friendQueries.js';
 import { localDateFor, normalizeTimeZone, weekStart } from './localDate.js';
 import { localToInstant } from './meetingSchedule.js';
 import { toPublicUser } from './upcomingService.js';
@@ -94,9 +95,7 @@ export async function getSocialStats(userId, { at = new Date() } = {}) {
   const { monday, since } = weekWindow(now, profile?.default_time_zone);
 
   const [friends, messagesThisWeek, callsThisWeek, partner] = await Promise.all([
-    db.FriendRequest.count({
-      where: { status: 'accepted', [Op.or]: [{ requesterId: userId }, { recipientId: userId }] },
-    }),
+    countFriends(userId),
     // No upper bound on either: rows stamped after `at` (clock skew) still count this week.
     db.MessageModel.count({ where: { senderId: userId, createdAt: { [Op.gte]: since } } }),
     db.UserDailyActivity.sum('callsCompleted', { where: { userId, activityDate: { [Op.gte]: monday } } }),

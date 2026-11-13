@@ -13,7 +13,7 @@ import * as assistantController from "../controller/assistantController.js";
 import * as aiAssistantController from "../controller/aiAssistantController.js";
 import { translate } from "../controller/translateController.js";
 import recordingController from "../controller/recordingController.js"; // Add this
-import { getMeetingsForUser } from "../controller/meetingController.js";
+import { getMeetingsForUser, reportMeetingConnected } from "../controller/meetingController.js";
 import fs from "fs";
 import gameRoutes from './gameRoutes.js';
 import gameLogicRoutes from './gameLogicRoutes.js';
@@ -27,7 +27,9 @@ import { submitFeedback } from '../controller/feedbackController.js';
 import postcardController from '../controller/postcardController.js';
 import callInviteRoutes from './callInviteRoutes.js';
 import dashboardRoutes from './dashboardRoutes.js';
+import tutorRoutes from './tutorRoutes.js';
 import { devOnly, self, selfAny } from '../middleware/auth.js';
+import { requireAiAllowance } from '../middleware/aiLimit.js';
 
 // ES module equivalent of __dirname
 const __filename = fileURLToPath(import.meta.url);
@@ -91,7 +93,6 @@ const initAPIRoute = (app) => {
     router.put('/update-profile', self('body.id'), userController.handleProfileUpdate);
     router.delete('/delete-user/:id', self('params.id'), APIController.deleteUser);
     router.get('/discover-users', self('query.requesterId'), APIController.getDiscoverUsers);
-    router.get('/user-preferences', APIController.getUserPreferences);
     router.post('/addFriend', APIController.addFriend);
     router.get('/getUserProfile/:userId', APIController.getUserProfile);
     router.get('/profile-customization-options', APIController.getProfileCustomizationOptions);
@@ -110,6 +111,7 @@ const initAPIRoute = (app) => {
     router.put('/friendRequests/:requestId/accept', self('body.userId'), APIController.acceptFriendRequest);
     router.put('/friendRequests/:requestId/reject', self('body.userId'), APIController.rejectFriendRequest);
 
+    router.post('/meetings/:meetingId/connected', reportMeetingConnected);
     router.post('/createMeeting', self('body.user1_id'), APIController.createMeeting);
     router.post('/zoom/create-meeting', APIController.createZoomMeetingLink);
     router.post('/agora/token', APIController.createAgoraRtcToken);
@@ -163,6 +165,7 @@ const initAPIRoute = (app) => {
           dbHealth: '/api/db-health',
           discoverUsers: 'GET /api/v1/discover-users?requesterId=',
           dashboard: 'GET /api/dashboard/summary?range=7d|30d|all',
+          tutor: 'GET /api/tutor/scenarios, /api/tutor/sessions',
           chats: 'GET /api/v1/chats/:userId',
           conversation: 'GET /api/v1/conversation/:senderId/:receiverId',
           messages: 'GET /api/v1/messages/:chatId',
@@ -179,8 +182,8 @@ const initAPIRoute = (app) => {
     router.post('/ai-assistant/parse/:chatId', self('body.userId'), assistantController.parseConversation);
 
     // AI routes (chat, history, parse — unified under /ai-assistant)
-    router.post('/translate', translate);
-    router.post('/ai-assistant/chat', memoryUpload.single('audioFile'), self('body.userId'), aiAssistantController.chatWithAssistant);
+    router.post('/translate', requireAiAllowance('other'), translate);
+    router.post('/ai-assistant/chat', memoryUpload.single('audioFile'), self('body.userId'), requireAiAllowance('other'), aiAssistantController.chatWithAssistant);
     router.post('/ai-assistant/save', self('body.userId'), aiAssistantController.saveConversation);
     router.post('/ai-assistant/load', self('body.userId'), aiAssistantController.loadConversationFromDB);
     router.post('/ai-assistant/clear', self('body.userId'), aiAssistantController.clearConversation);
@@ -198,6 +201,7 @@ const initAPIRoute = (app) => {
     app.use('/api/challenges', challengeRoutes);
     app.use('/api/upload', uploadRoutes);
     app.use('/api/dashboard', dashboardRoutes);
+    app.use('/api/tutor', tutorRoutes);
 
     app.use('/api/v1/call-invite', callInviteRoutes);
     return app.use('/api/v1/', router)

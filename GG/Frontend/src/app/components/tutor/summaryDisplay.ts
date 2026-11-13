@@ -44,7 +44,8 @@ export function safeSummary(raw: TutorSummary | string | null | undefined): Safe
     learnerMessages: num(o.stats?.learnerMessages),
     durationMinutes: num(o.stats?.durationMinutes),
     xpEarned: num(o.stats?.xpEarned),
-    bonusXp: num(o.stats?.bonusXp),
+    // Not in the /end contract (D6KELE-32 didn't add it); read loosely so the split shows if it's added.
+    bonusXp: num((o.stats as { bonusXp?: unknown } | undefined)?.bonusXp),
     corrections,
     newVocabulary: list<{ term?: unknown; translation?: unknown }>(o.newVocabulary)
       .map((w) => ({ term: str(w?.term), translation: str(w?.translation) }))

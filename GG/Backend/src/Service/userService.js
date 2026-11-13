@@ -330,23 +330,6 @@ let getUserInfoById = async (userId) => {
     }
 }
 
-let getProfileById = async (userId) => {
-    console.log("Fifth Check")
-    let user = await db.UserProfile.findOne({
-        where: {id: userId},
-        include: [
-            { model: db.Interest, through: { attributes: [] } },
-            { model: db.UserAvailability }
-        ]
-    })
-    console.log(userId)
-    if (user){
-        return user;
-    }else {
-        return [];
-    }
-}
-
 let handleTranslator = async (en, ko) => {
     await db.UserTranslations.create({
         en: en,
@@ -383,7 +366,6 @@ const userService = {
     handleProfileUpdate,
     getUserInfoById,
     handleTranslator,
-    getProfileById,
     handleDataPopulation,
     handleUserLogout
   };

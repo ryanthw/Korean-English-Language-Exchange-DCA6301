@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { ArrowRight, BookOpen, Gamepad2, Loader2, Mic, Target } from 'lucide-react';
+import { ArrowRight, BookOpen, Gamepad2, Loader2, Lock, Mic, Target } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import { genderLabel } from '../constants/genderLabels';
 import { UserAvatar } from './UserAvatar';
 import {
   fetchUserAccount,
@@ -16,16 +17,24 @@ import { fetchUserInterestNames } from '@/api/matchmakingProfileApi';
 interface InfoCardProps {
   label: string;
   value: string | number | null | undefined;
+  /** Small line under the value, e.g. a privacy hint. */
+  note?: string;
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-function InfoCard({ label, value }: InfoCardProps) {
+function InfoCard({ label, value, note }: InfoCardProps) {
   if (value === '' || value === null || value === undefined) return null;
   return (
     <div className="rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2">
       <p className="text-xs text-neutral-500 mb-0.5">{label}</p>
       <p className="text-sm font-medium text-neutral-900">{String(value)}</p>
+      {note ? (
+        <p className="mt-0.5 flex items-center gap-1 text-xs text-neutral-500">
+          <Lock className="h-3 w-3 shrink-0" aria-hidden />
+          {note}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -52,6 +61,8 @@ export function ViewProfile() {
   const [targetLanguageProficiency, setTargetLanguageProficiency] = useState('');
   const [age, setAge] = useState<string | number>('');
   const [gender, setGender] = useState('');
+  // undefined = no profile loaded (card hidden); null = no preference.
+  const [preferredPartnerGender, setPreferredPartnerGender] = useState<string | null | undefined>(undefined);
   const [profession, setProfession] = useState('');
   const [mbti, setMbti] = useState('');
   const [zodiac, setZodiac] = useState('');
@@ -95,6 +106,7 @@ export function ViewProfile() {
           setTargetLanguageProficiency(profileRow.target_language_proficiency || '');
           setAge(profileRow.age ?? '');
           setGender(profileRow.gender || '');
+          setPreferredPartnerGender(profileRow.preferred_partner_gender || null);
           setProfession(profileRow.profession || '');
           setMbti(profileRow.mbti || '');
           setZodiac(profileRow.zodiac || '');
@@ -194,11 +206,24 @@ export function ViewProfile() {
             <p className="text-sm font-semibold text-neutral-900 mb-2">{t('About', '소개')}</p>
             <div className="grid grid-cols-2 gap-2">
               <InfoCard label={t('Age', '나이')} value={age} />
-              <InfoCard label={t('Gender', '성별')} value={gender} />
+              <InfoCard label={t('Gender', '성별')} value={gender ? genderLabel(gender, t) : ''} />
               <InfoCard label={t('Profession', '직업')} value={profession} />
               <InfoCard label="MBTI" value={mbti} />
               <InfoCard label={t('Zodiac', '별자리')} value={zodiac} />
             </div>
+            {preferredPartnerGender !== undefined && (
+              <div className="mt-2">
+                <InfoCard
+                  label={t('Preferred partner gender', '선호하는 파트너 성별')}
+                  value={
+                    preferredPartnerGender
+                      ? genderLabel(preferredPartnerGender, t)
+                      : t('No preference', '선호 없음')
+                  }
+                  note={t('Only you can see this', '나만 볼 수 있음')}
+                />
+              </div>
+            )}
           </div>
 
           {/* ── Bio ── */}
