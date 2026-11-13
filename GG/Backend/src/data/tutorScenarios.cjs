@@ -1,9 +1,9 @@
 'use strict';
 
 // The AI Tutor scenario catalog: the 14 rows of docs/research/tutor-scenarios.md section 3,
-// copied verbatim (generated from that file for task 026; Korean text is [KO draft] until Dr. Kim's
-// review). Loaded by migration 31seed-TutorScenario (upsert by slug). To change a prompt after
-// review, edit it here and add a new migration that calls upsertTutorScenarios again (task 026, D2).
+// copied verbatim (generated from that file for task 026; Korean text approved by Dr. Kim
+// 2026-11-13, D6KELE-64). Loaded by migration 31seed-TutorScenario (upsert by slug). To change a
+// prompt, edit it here and add a new migration that calls upsertTutorScenarios again (task 026, D2).
 // systemPrompt is only the scenario part; tutorPrompts.js adds the shared rules around it.
 
 const TUTOR_SCENARIOS = Object.freeze([

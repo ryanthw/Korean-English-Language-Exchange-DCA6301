@@ -1,5 +1,6 @@
 // The tutor's persona (research/tutor-scenarios.md section 1). The final name comes from the
-// client review (D6KELE-64): change it here and nowhere else. [KO draft] text awaits Dr. Kim.
+// client review (D6KELE-64): change it here and nowhere else. Dr. Kim approved the name and the
+// Korean text on 2026-11-13.
 
 export const TUTOR_PERSONA = {
   name: ['Nuri', '누리'] as [string, string],

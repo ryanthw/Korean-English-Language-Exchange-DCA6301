@@ -1,4 +1,4 @@
-// First-visit privacy notice (security.md → Notices; wording approved 2026-10-11, Korean pending Dr. Kim).
+// First-visit privacy notice (security.md → Notices; wording approved 2026-10-11, Korean approved by Dr. Kim 2026-11-13).
 // The acknowledgement is a per-user, per-device convenience, so localStorage is fine; it may throw
 // (private window, blocked site data), in which case the notice simply shows again.
 
