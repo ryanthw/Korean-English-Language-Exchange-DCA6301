@@ -11,7 +11,7 @@ import { endUserSession } from '../config/session.js';
 import { createZoomMeeting, hasZoomConfig } from '../Service/zoomService.js';
 import { recordEvent } from '../Service/activityFeedService.js';
 import { awardFriendsBadges } from '../Service/milestoneService.js';
-import { forViewer, withoutPrivateFields } from '../Service/profilePrivacy.js';
+import { forViewer, isHidden } from '../Service/profilePrivacy.js';
 import { findMatches } from '../Service/matchingService.js';
 import agoraToken from 'agora-token';
 
@@ -157,21 +157,6 @@ let deleteUser = async (req, res) => { // DELETE function
         if (conn) conn.release();
     }
 };
-const getUserPreferences = async (req , res) => {
-  try {
-    const [userPreferences] = await pool.execute(`SELECT * FROM UserProfile`); 
-    res.status(200).json({
-      message: 'ok',
-      data: userPreferences.map(withoutPrivateFields)
-    });
-  } catch (error) {
-    console.error('Error retrieving user names:', error); // Log error details
-    res.status(500).json({
-      message: 'Error retrieving preferences',
-      error: error.message
-    });
-  }
-}
 /**
  * Discover users for Find Friends (task 028): eligible partners from the Matchmaking Service,
  * each with `score` (0–100), `reasons` ([{ key, params }], strongest first) and `matchScore`
@@ -270,15 +255,18 @@ let addFriend = async (req, res) => {
 };
 
 let getUserProfile = async (req, res) => {
-    const userId = req.params.userId;
-    if (!userId) {
+    const userId = Number(req.params.userId);
+    if (!Number.isInteger(userId) || userId <= 0) {
         return res.status(400).json({
-            message: 'Missing userId parameter'
+            message: 'Missing or invalid userId parameter'
         });
     }
     try {
         const [rows] = await pool.execute('SELECT * FROM UserProfile WHERE id = ?', [userId]);
-        if (rows.length > 0) {
+        const isOwner = req.user?.id != null && Number(req.user.id) === userId;
+        // The owner gets the whole row. Anyone else gets the public fields only, and a hidden
+        // profile looks like a missing one (task 044).
+        if (rows.length > 0 && (isOwner || !isHidden(rows[0]))) {
             return res.status(200).json({
                 message: 'ok',
                 data: forViewer(rows[0], req.user?.id)
@@ -1210,7 +1198,7 @@ let moveMeeting = async (req, res) => {
 };
 
 const APIController = {
-    addFriend, deleteUser, getDiscoverUsers, getUserPreferences, getUserProfile, getProfileCustomizationOptions, updateRating,
+    addFriend, deleteUser, getDiscoverUsers, getUserProfile, getProfileCustomizationOptions, updateRating,
     addComment, getUserProficiencyAndRating, addToFriendsList, getFriendsList, removeFriend, addTrueFriend, removeTrueFriend,
     getTrueFriendsList, getFriendsLeaderboard, getUserAvailability, createMeeting, deleteMeeting, moveMeeting, createZoomMeetingLink, createAgoraRtcToken,
     getFriendRequests, acceptFriendRequest, rejectFriendRequest

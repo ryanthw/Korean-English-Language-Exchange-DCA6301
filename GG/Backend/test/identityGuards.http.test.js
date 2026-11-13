@@ -177,9 +177,6 @@ const actingAsB = {
     ['POST', `/api/v1/call-invite/${NO_ROW}/decline`, { userId: B }],
     ['POST', `/api/v1/call-invite/${NO_ROW}/cancel`, { userId: B }],
   ],
-  'web.js (legacy)': [
-    ['GET', `/api/findMatch/${B}/English/Korean`],
-  ],
 };
 
 // [method, path, body] where the acting user is A; must not be stopped by a guard.
@@ -287,6 +284,10 @@ const removedRoutes = [
   ['GET', `/api/v1/user-names?requesterId=${A}`],
   // Removed in task 009 (D6KELE-19): replaced by GET /api/dashboard/summary.
   ['GET', `/api/v1/dashboard/${B}`],
+  // Removed in task 044 (D6KELE-73): no callers, and they returned other users' whole profile rows.
+  ['GET', `/api/findMatch/${A}/English/Korean`],
+  ['GET', `/api/getProfile/${B}`],
+  ['GET', '/api/v1/user-preferences'],
 ];
 
 describe('logged in as A, removed legacy routes → 404', () => {
