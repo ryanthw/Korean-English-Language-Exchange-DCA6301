@@ -1,4 +1,5 @@
 import { GoogleGenerativeAI } from "@google/generative-ai";
+import { recordAiOtherCall } from "../Service/tutorLimits.js";
 import dotenv from "dotenv";
 dotenv.config();
 
@@ -47,6 +48,7 @@ export async function translate(req, res) {
       return res.status(502).json({ error: "Translation returned empty result." });
     }
 
+    await recordAiOtherCall(req.user.id);
     return res.status(200).json({ translatedText: translated });
   } catch (err) {
     const msg = String(err?.message || err || "");

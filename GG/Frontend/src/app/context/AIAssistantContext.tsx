@@ -8,6 +8,8 @@ import {
 } from 'react';
 import { toast } from 'sonner';
 import { useAuth } from './AuthContext';
+import { useLanguage } from './LanguageContext';
+import { dailyLimitMessage, dailyLimitRetrySeconds } from '../utils/aiLimit';
 import {
   postAssistantChatJson,
   postAssistantChatAudio,
@@ -37,7 +39,9 @@ function normalizeServerConversation(raw: unknown): AIMessage[] {
   }));
 }
 
-function errorToAssistantText(err: unknown): string {
+function errorToAssistantText(err: unknown, t: (en: string, ko: string) => string): string {
+  const limitSeconds = dailyLimitRetrySeconds(err);
+  if (limitSeconds !== null) return dailyLimitMessage(limitSeconds, t);
   const ax = err as {
     response?: { status?: number; data?: AssistantErrorBody | string };
     message?: string;
@@ -72,6 +76,9 @@ const AIAssistantContext = createContext<AIAssistantContextType | undefined>(und
 
 export function AIAssistantProvider({ children }: { children: ReactNode }) {
   const { userId } = useAuth();
+  const { t } = useLanguage();
+  const tRef = useRef(t); // keeps the send callbacks stable while still using the current language
+  tRef.current = t;
   const [isAssistantOpen, setIsAssistantOpen] = useState(false);
   const [messages, setMessages] = useState<AIMessage[]>([]);
   const [isSending, setIsSending] = useState(false);
@@ -139,7 +146,7 @@ export function AIAssistantProvider({ children }: { children: ReactNode }) {
           {
             id: `a-${Date.now()}`,
             role: 'assistant',
-            content: errorToAssistantText(err),
+            content: errorToAssistantText(err, tRef.current),
             timestamp: new Date(),
           },
         ]);
@@ -193,7 +200,7 @@ export function AIAssistantProvider({ children }: { children: ReactNode }) {
           {
             id: `a-${Date.now()}`,
             role: 'assistant',
-            content: errorToAssistantText(err),
+            content: errorToAssistantText(err, tRef.current),
             timestamp: new Date(),
           },
         ]);
