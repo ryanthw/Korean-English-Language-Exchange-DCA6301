@@ -157,10 +157,12 @@ export async function scheduleMeeting(args) {
 
     console.log(`[scheduleMeeting] Selected slot: ${selectedSlot.day_of_week} ${selectedSlot.start_time} - ${selectedSlot.end_time}`);
     
-    // Check if either user already has a meeting during this time slot
+    // Check if either user already has a meeting during this time slot. The table name comes from the
+    // model (MeetingModel, or MEETING_TABLE_NAME): Linux MySQL table names are case-sensitive (D6KELE-61).
     try {
+        const meetingTable = db.sequelize.getQueryInterface().quoteIdentifier(db.Meeting.getTableName());
         const [existingMeetings] = await pool.execute(
-        `SELECT * FROM meetingmodel 
+        `SELECT * FROM ${meetingTable}
         WHERE ((user1_id = ? OR user2_id = ?) OR (user1_id = ? OR user2_id = ?))
             AND day_of_week = ?
             AND NOT (end_time <= ? OR start_time >= ?)`,
@@ -209,31 +211,22 @@ export async function scheduleMeeting(args) {
         };
     }
     
-    // Create the meeting
+    // Create the meeting (through the model, like createMeeting in APIController: D6KELE-61)
     try {
-      const [results] = await db.sequelize.query(
-        `
-        INSERT INTO meetingmodel (user1_id, user2_id, day_of_week, start_time, end_time)
-        VALUES (?, ?, ?, ?, ?)
-        `,
-        {
-          replacements: [
-            numericUserId,
-            targetUserId,
-            selectedSlot.day_of_week,
-            selectedSlot.start_time,
-            selectedSlot.end_time
-          ]
-        }
-      );
-      // Activity feed (task 022). A raw INSERT returns the MySQL result header (insertId). Never throws.
-      const meetingId = typeof results === 'number' ? results : results?.insertId;
+      const meeting = await db.Meeting.create({
+        user1_id: numericUserId,
+        user2_id: targetUserId,
+        day_of_week: selectedSlot.day_of_week,
+        start_time: selectedSlot.start_time,
+        end_time: selectedSlot.end_time
+      });
+      // Activity feed (task 022). Never throws.
       await recordEvent({
         recipientId: targetUserId,
         actorId: numericUserId,
         eventType: 'meeting',
         entityType: 'meeting',
-        entityId: meetingId,
+        entityId: meeting.id,
         previewText: '',
       });
 
