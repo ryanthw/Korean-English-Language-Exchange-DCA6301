@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { Loader2, MessageCircle, Trash2, UserRoundCog } from 'lucide-react';
+import { BookOpen, Loader2, MessageCircle, Trash2, UserRoundCog } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   createTutorSession,
@@ -205,7 +205,7 @@ export function TutorHome() {
             </section>
           ) : (
             <>
-              <section aria-labelledby="tutor-free">
+              <section aria-labelledby="tutor-free" className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
                 <Button
                   id="tutor-free"
                   type="button"
@@ -219,6 +219,12 @@ export function TutorHome() {
                     <MessageCircle className="h-4 w-4" aria-hidden />
                   )}
                   {t('Free conversation', '자유 대화')}
+                </Button>
+                <Button asChild variant="outline" className="w-full sm:w-auto">
+                  <Link to="/tutor/vocabulary">
+                    <BookOpen className="h-4 w-4" aria-hidden />
+                    {t('View vocabulary', '단어장 보기')}
+                  </Link>
                 </Button>
               </section>
 
