@@ -68,3 +68,34 @@ export function dateRange(start, end) {
   }
   return dates;
 }
+
+function zoneOffsetMs(at, timeZone) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: 'numeric',
+    second: 'numeric',
+  }).formatToParts(at);
+  const get = (type) => Number(parts.find((p) => p.type === type).value);
+  const wallClockAsUtc = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second'));
+  return wallClockAsUtc - Math.floor(at.getTime() / 1000) * 1000;
+}
+
+/**
+ * Seconds from `at` until the next midnight in `timeZone` (UTC if invalid or unset), at least 1.
+ * Used for retryAfterSeconds of daily limits (api.md → AI rate limiting).
+ */
+export function secondsUntilMidnight(at = new Date(), timeZone = DEFAULT_TIME_ZONE) {
+  const zone = normalizeTimeZone(timeZone);
+  const instant = new Date(at);
+  const [y, m, d] = addDays(localDateFor(instant, zone), 1).split('-').map(Number);
+  const midnightAsUtc = Date.UTC(y, m - 1, d);
+  // The offset at midnight can differ from now's on a daylight-saving day, so look it up twice.
+  let midnight = midnightAsUtc - zoneOffsetMs(instant, zone);
+  midnight = midnightAsUtc - zoneOffsetMs(new Date(midnight), zone);
+  return Math.max(1, Math.ceil((midnight - instant.getTime()) / 1000));
+}

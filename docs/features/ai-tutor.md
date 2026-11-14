@@ -17,7 +17,7 @@ Let learners practice a natural conversation in their target language **when no 
 1. **Choose a mode.** The learner picks a role-play scenario (filtered to their `target_language`, grouped by difficulty) or "Free conversation" (`scenarioId = null`).
 2. **Start a session.** The server copies `target_language` and `target_language_proficiency` from `UserProfile` into the session. The tutor sends an opening line in character.
 3. **Each learner turn returns, in one response:** the tutor's in-character reply (mainly in the target language, pitched at the session's proficiency, usually ending with a follow-up question to keep the conversation going), `correctedText` for the learner's message (`null` if correct), a `feedback[]` list of specific notes written in the learner's **native** language, `newVocabulary[]`, and `xpEarned`.
-4. **Context:** the tutor remembers the whole session. The server sends Gemini the scenario `systemPrompt`, target language + level, and the **last 12 turns** plus a short running summary of older turns (team decision 2026-10-11). Store the running summary on the session (`TutorSession.summary` is reused at the end for the recap).
+4. **Context:** the tutor remembers the whole session. The server sends Gemini the scenario `systemPrompt`, target language + level, and the **last 12 turns** plus a short running summary of older turns (team decision 2026-10-11). Store the running summary on the session in `TutorSession.contextSummary` (G4, task 026); `TutorSession.summary` is only the end-of-session recap. The server asks the model for a new summary on every turn once the session has 12 or more stored messages (G11, task 026 D6).
 5. **XP (team decision 2026-10-11):** **2 XP per learner message**, credited when the message is answered. **+10 XP** when a session with **≥ 5 learner messages** is ended. Tutor XP is **capped at 100 per user per local day** (`UserDailyActivity`). XP goes to `useraccount.xp` through the existing XP/level logic (`game-runtime.json` `xpPerLevel`). Put the values in `game-runtime.json` (`tutorXpPerMessage`, `tutorSessionBonusXp`, `tutorSessionBonusMinMessages`, `tutorDailyXpCap`), not in code.
 6. **End session:** an AI-written summary with **new vocabulary (with translations), the learner's most common mistakes, and one or two tips** (IP US2 AC2). The session bonus is applied, and `UserDailyActivity` is updated. Sessions and summaries can be reopened from history (IP US2 AC3).
 7. **History:** learners can view past sessions, turn off `saveHistory` (messages deleted at session end, counts kept), and delete sessions.
@@ -27,16 +27,38 @@ Let learners practice a natural conversation in their target language **when no 
    - Decline inappropriate or off-topic requests politely and steer back to language practice. Never claim to be human (IP US1 AC8).
    - Corrections (`grammar`, `vocabulary` = word choice, `spelling`) are returned as structured feedback and shown as a **highlighted note** on the learner's message. The reply itself carries on the conversation normally (IP US2 AC1).
    - The tutor has **no tools**: it never schedules, matches partners, or triggers any AI Assistant function (IP US1 AC2).
-9. **Vocabulary:** new terms are upserted into `TutorVocabulary` (`timesSeen++`). `mastered = true` when the model reports the learner used the term correctly in a later turn.
+9. **Vocabulary:** new terms are upserted into `TutorVocabulary` (`timesSeen++`). `mastered = true` when the model reports the learner used the term correctly in a later turn **and** the term is in the learner's message (ignoring case; a Korean dictionary-form verb or adjective matches by its stem, e.g. 먹다 → 먹었어요). Terms are matched with the table's case- and accent-insensitive collation, the same one its unique key uses, so `cafe` and `café` are one row.
 
 ## LLM Gateway contract (server)
 
-`src/Service/llmGateway.js`. This is the only module importing `@google/generative-ai`.
+The tutor's system instruction is built by `src/Service/tutorPrompts.js` (`buildSystemPrompt`) from the text in `src/data/tutorPromptText.js` and the scenario's `systemPrompt`, both copied from research/tutor-scenarios.md (tests check they stay in sync). `src/Service/tutorService.js` runs sessions and messages (task 026, D6KELE-12), plus vocabulary, end of session, the recap and the bonus XP (task 031, D6KELE-32).
 
-- `generateTutorTurn({ systemPrompt, targetLanguage, level, nativeLanguage, history, userText })` → `{ reply, correctedText, feedback, newVocabulary, tokenCount }`
-- Uses Gemini **structured JSON output** (response schema). Validate the parsed result with zod. On a parse failure, retry once, then return 503 `AI_UNAVAILABLE`.
-- Model from `GEMINI_MODEL` (default `gemini-2.5-flash-lite`). Timeout ~10 s.
-- Maps Gemini quota errors (HTTP 429 / `RESOURCE_EXHAUSTED`) to our 429 `RATE_LIMITED`.
+`src/Service/llmGateway.js` (task 025, D6KELE-8). This is the only module importing `@google/genai` (a test enforces it). Callers use the default export `llmGateway` (tests stub its methods). `createLlmGateway({ client, env, … })` builds one with a fake client for the gateway's own tests.
+
+- **`generateTutorTurn({ systemPrompt, targetLanguage, level, nativeLanguage, history, contextSummary, summarizeOlder, inputMode, userText })`** → `{ reply, correctedText, feedback, newVocabulary, usedVocabulary, contextSummary, tokenCount, model }`
+  - `systemPrompt` is the **finished** system instruction (shared rules + scenario + level row + language notes), built by `tutorService` (D6KELE-12) from research/tutor-scenarios.md. `targetLanguage`, `level` and `nativeLanguage` are already in it and aren't sent again.
+  - The gateway appends only trusted control lines: `INPUT MODE: text|voice` (G12), and `SUMMARIZE OLDER TURNS …` when `summarizeOlder` is true (G11).
+  - `history`: `[{ role: 'user' | 'assistant', content }]`, oldest first (`TutorMessage` rows). Only `role` and `content` are read, and only the last 12 are sent.
+  - `contextSummary` (the stored running summary, or `null`) is sent as a labelled user-role message before the history, never in the system instruction.
+  - `userText` is the learner's message, always sent as the last user turn. Pass `null` at session start to get the tutor's opening line. That call returns no corrections.
+  - Output:
+    - `feedback`: at most 3 items `{ type: 'grammar' | 'vocabulary' | 'spelling', original, suggestion, note }`. `spelling` items are removed for voice turns.
+    - `newVocabulary`: at most 3 items `{ term, translation }`.
+    - `usedVocabulary`: earlier terms the learner used correctly, `string[]` (G3, for `mastered`).
+    - `contextSummary`: the updated running summary, only when `summarizeOlder` was true, otherwise `null`.
+    - `tokenCount`: Gemini's `totalTokenCount`, including a retried attempt, for `TutorMessage.tokenCount`.
+    - `model`: the model that answered.
+- **`generateSessionSummary({ targetLanguage, level, nativeLanguage, feedbackItems })`** → `{ commonMistakes, tips, tokenCount, model }`. This is only the AI-written part of the recap (tutor-scenarios.md 5.1). The gateway holds the 5.3 instruction and sends only `type, original, suggestion, note` of each feedback item. `tutorService.endSession` builds the rest of the recap from the database and makes no call for an empty session (G7) or a session with no corrections. If the call can't run (the daily limit, or an `LlmError`), the session still ends with the fixed tip. A successful call counts toward `aiOtherCalls` as soon as it returns, even if a simultaneous `/end` saves first.
+- Uses Gemini **structured JSON output** (`responseJsonSchema`, generated from the zod schemas). Validates the parsed result with zod. Invalid, empty or blocked output is retried once, then the call fails with 503 `AI_UNAVAILABLE`.
+- **Models:** `GEMINI_MODEL` (default `gemini-3.5-flash-lite`), then `GEMINI_FALLBACK_MODEL` (default `gemini-3.1-flash-lite`), which has its own quota (research/llm-options.md sections 3–4).
+- **Time budget:** 10 s for the whole call, including retries and the fallback. Each attempt is aborted when the budget runs out. A timeout → 503 `AI_UNAVAILABLE`, with no fallback.
+- **Gemini errors:**
+  - Per-minute 429: retry once on the same model if Google's `RetryInfo` asks for ≤ 2 s and that fits the budget. Otherwise use the fallback.
+  - Per-day 429: use the fallback.
+  - 5xx (overloaded): use the fallback.
+  - Every model out of quota: 429 `RATE_LIMITED` with `scope: "service"` and `retryAfterSeconds`. That's the shortest wait across the models: Google's retry delay for per-minute limits, or the time until midnight Pacific for daily limits (60 s if Google doesn't say).
+  - Rejected key, missing key or any other error: 503 `AI_UNAVAILABLE`, and the server log names the problem.
+- **Errors are thrown as `LlmError`** `{ code, status, message, retryAfterSeconds?, scope? }`. Controllers turn them into the api.md error body. The server starts without a key: the Gemini client is created on the first call.
 
 ## Non-functional requirements
 

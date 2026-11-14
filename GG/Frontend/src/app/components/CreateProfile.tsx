@@ -6,9 +6,17 @@ import { toast } from 'sonner';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { fetchUserInterestNames, replaceUserInterestsApi, resolveInterestIds } from '@/api/matchmakingProfileApi';
-import { fetchUserAccount, fetchUserProfilePayload, uploadProfileImage, createProfile } from '@/api/profileApi';
+import {
+  fetchUserAccount,
+  fetchUserProfilePayload,
+  fetchProfileOptions,
+  uploadProfileImage,
+  createProfile,
+} from '@/api/profileApi';
 import { PROFILE_INTEREST_OPTIONS } from '../constants/profileInterests';
+import { genderLabel } from '../constants/genderLabels';
 import { UserAvatar } from './UserAvatar';
+import { PreferredPartnerGenderSelect } from './PreferredPartnerGenderSelect';
 
 // ─── Option lists ─────────────────────────────────────────────────────────────
 
@@ -134,6 +142,7 @@ export function CreateProfile() {
   const [starting, setStarting] = useState(false);
   const [bootLoading, setBootLoading] = useState(true);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [genderOptions, setGenderOptions] = useState<string[] | undefined>(undefined);
 
   const clearError = (field: string) =>
     setErrors((prev) => {
@@ -150,6 +159,7 @@ export function CreateProfile() {
     level: 'Beginner',
     age: '' as number | '',
     gender: '',
+    preferredPartnerGender: '',
     profession: '',
     mbti: '',
     zodiac: '',
@@ -173,11 +183,13 @@ export function CreateProfile() {
     setBootLoading(true);
     let skipSpinnerOff = false;
     try {
-      const [account, payload, interestNames] = await Promise.all([
+      const [account, payload, interestNames, options] = await Promise.all([
         fetchUserAccount(userId),
         fetchUserProfilePayload(userId),
         fetchUserInterestNames(userId).catch(() => [] as string[]),
+        fetchProfileOptions(),
       ]);
+      setGenderOptions(options?.genderOptions);
       if (profileMeetsDiscoverMinimum(payload)) {
         skipSpinnerOff = true;
         navigate('/home', { replace: true });
@@ -242,6 +254,7 @@ export function CreateProfile() {
         target_language_proficiency: profile.level,
         age: profile.age === '' ? undefined : profile.age,
         gender: profile.gender,
+        preferred_partner_gender: profile.preferredPartnerGender || null,
         profession: profile.profession,
         mbti: profile.mbti,
         zodiac: profile.zodiac,
@@ -457,7 +470,7 @@ export function CreateProfile() {
               >
                 <option value="" disabled>{t('Select gender', '성별 선택')}</option>
                 {GenderOptions.map((o) => (
-                  <option key={o.value} value={o.value}>{o.label}</option>
+                  <option key={o.value} value={o.value}>{genderLabel(o.value, t)}</option>
                 ))}
               </select>
               {fieldError('gender')}
@@ -479,6 +492,13 @@ export function CreateProfile() {
               {fieldError('profession')}
             </div>
           </div>
+
+          {/* ── Preferred partner gender ── */}
+          <PreferredPartnerGenderSelect
+            value={profile.preferredPartnerGender}
+            onChange={(v) => set('preferredPartnerGender', v)}
+            options={genderOptions}
+          />
 
           {/* ── MBTI & Zodiac ── */}
           <div className="grid grid-cols-2 gap-4">

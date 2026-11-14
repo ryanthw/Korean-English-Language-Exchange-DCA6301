@@ -35,6 +35,10 @@ describe('cleanDeltas', () => {
     const all = Object.fromEntries(DAILY_ACTIVITY_COUNTERS.map((name) => [name, 1]));
     assert.deepEqual(cleanDeltas(all), all);
   });
+
+  test('keeps the AI Tutor counters (task 026, migration 29)', () => {
+    assert.deepEqual(cleanDeltas({ aiOtherCalls: 1, tutorXpEarned: 2 }), { aiOtherCalls: 1, tutorXpEarned: 2 });
+  });
 });
 
 describe('buildUpsert', () => {

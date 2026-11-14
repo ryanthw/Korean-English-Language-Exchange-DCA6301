@@ -23,5 +23,21 @@
     "min": 1,
     "max": 5,
     "default": 3
+  },
+  "weights": {
+    "languageSwap": 50,
+    "languageOneWay": 25,
+    "learningGoal": 40,
+    "communicationStyle": 40,
+    "commitmentMax": 25,
+    "commitmentStepPenalty": 5,
+    "interestEach": 5,
+    "interestCap": 25,
+    "mbti": 15,
+    "zodiac": 15,
+    "availabilityMax": 25,
+    "availabilityMinHours": 1,
+    "availabilityCapHours": 5,
+    "genderPreference": 10
   }
 }

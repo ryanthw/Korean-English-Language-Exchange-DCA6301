@@ -1,7 +1,7 @@
 import dotenv from 'dotenv';
 dotenv.config();
 import {
-  getProfileCustomizationOptions as loadProfileCustomizationConfig,
+  getProfileOptionsForClient,
   validateProfileCustomizationFields,
 } from '../Service/profileValidation.js';
 import { pool } from '../config/connectDB.js'; //TOWNSHEND: this was formally connected to sequelize...
@@ -10,7 +10,9 @@ import db from '../models/index.js';
 import { endUserSession } from '../config/session.js';
 import { createZoomMeeting, hasZoomConfig } from '../Service/zoomService.js';
 import { recordEvent } from '../Service/activityFeedService.js';
-import { forViewer, withoutPrivateFields } from '../Service/profilePrivacy.js';
+import { awardFriendsBadges } from '../Service/milestoneService.js';
+import { forViewer, isHidden } from '../Service/profilePrivacy.js';
+import { findMatches } from '../Service/matchingService.js';
 import agoraToken from 'agora-token';
 
 const { RtcTokenBuilder, RtcRole } = agoraToken;
@@ -43,26 +45,9 @@ const getProfileByUserId = async (userId) => {
   return rows[0] || null;
 };
 
-/** MySQL / Postgres “column missing” — e.g. migration 15 not applied on server */
-const isMissingColumnDbError = (error) => {
-  if (!error) return false;
-  if (error.code === 'ER_BAD_FIELD_ERROR' || error.errno === 1054) return true;
-  if (error.code === '42703') return true;
-  const msg = String(error.message || '');
-  if (/Unknown column/i.test(msg)) return true;
-  if (/does not exist/i.test(msg) && /column/i.test(msg)) return true;
-  return false;
-};
-
-const isMissingBioColumnDbError = (error) => {
-  if (!isMissingColumnDbError(error)) return false;
-  const msg = String(error.message || error.sqlMessage || '');
-  return /\bbio\b/i.test(msg);
-};
-
 const getProfileCustomizationOptions = (req, res) => {
   try {
-    return res.status(200).json({ message: 'ok', data: loadProfileCustomizationConfig() });
+    return res.status(200).json({ message: 'ok', data: getProfileOptionsForClient() });
   } catch (error) {
     return res.status(500).json({ message: error.message });
   }
@@ -172,33 +157,17 @@ let deleteUser = async (req, res) => { // DELETE function
         if (conn) conn.release();
     }
 };
-const getUserPreferences = async (req , res) => {
-  try {
-    const [userPreferences] = await pool.execute(`SELECT * FROM UserProfile`); 
-    res.status(200).json({
-      message: 'ok',
-      data: userPreferences.map(withoutPrivateFields)
-    });
-  } catch (error) {
-    console.error('Error retrieving user names:', error); // Log error details
-    res.status(500).json({
-      message: 'Error retrieving preferences',
-      error: error.message
-    });
-  }
-}
 /**
- * Discover users for Find Friends: join account + profile, optional filters on learning goal,
- * communication style, commitment, optional name/email search; sort by affinity or name.
+ * Discover users for Find Friends (task 028): eligible partners from the Matchmaking Service,
+ * each with `score` (0–100), `reasons` ([{ key, params }], strongest first) and `matchScore`
+ * (same as score, kept for compatibility). Optional filters on learning goal, communication
+ * style, commitment and name search; sort by best match or name. The viewer is the
+ * session user (`requesterId` must match it: the route's self() guard).
  */
 const getDiscoverUsers = async (req, res) => {
   try {
-    const requesterId = Number(req.query.requesterId || 0);
-    if (!requesterId) {
-      return res.status(400).json({ message: 'requesterId is required' });
-    }
-
-    const requesterProfile = await getProfileByUserId(requesterId);
+    const viewerId = req.user.id;
+    const requesterProfile = await getProfileByUserId(viewerId);
     if (!isProfileComplete(requesterProfile)) {
       return res.status(403).json({
         message: 'Complete your profile before searching for friends.',
@@ -234,227 +203,24 @@ const getDiscoverUsers = async (req, res) => {
       }
     }
 
-    let whereExtra = '';
-    const execParams = [requesterId, requesterId, requesterId, requesterId, requesterId, requesterId];
-    const relationshipExclusionClause = `
-      AND NOT EXISTS (
-        SELECT 1
-        FROM FriendRequest fr
-        WHERE fr.pairUser1Id = LEAST(ua.id, ?)
-          AND fr.pairUser2Id = GREATEST(ua.id, ?)
-          AND fr.status IN ('pending', 'accepted')
-      )
-      AND NOT EXISTS (
-        SELECT 1
-        FROM FriendsModel f
-        WHERE (
-          (f.user1_ID = ua.id AND f.user2_ID = ?)
-          OR (f.user2_ID = ua.id AND f.user1_ID = ?)
-        )
-          AND (f.status IS NULL OR f.status = 'accepted')
-      )
-    `;
-
-    if (flg) {
-      whereExtra += ' AND up.learning_goal = ? ';
-      execParams.push(flg);
-    }
-    if (fcs) {
-      whereExtra += ' AND up.communication_style = ? ';
-      execParams.push(fcs);
-    }
-    if (fcl !== null && !Number.isNaN(fcl)) {
-      if (commitmentFlex === 0) {
-        whereExtra += ' AND up.commitment_level = ? ';
-        execParams.push(fcl);
-      } else {
-        whereExtra += ' AND up.commitment_level IS NOT NULL AND ABS(up.commitment_level - ?) <= ? ';
-        execParams.push(fcl, commitmentFlex);
-      }
-    }
-
-    let searchClause = '';
-    const searchParams = [];
-    const rawSearch = req.query.search != null ? String(req.query.search) : '';
-    const searchTrim = rawSearch.trim().slice(0, 120);
-    if (searchTrim) {
-      const escaped = searchTrim
-        .replace(/\\/g, '\\\\')
-        .replace(/%/g, '\\%')
-        .replace(/_/g, '\\_');
-      const pattern = `%${escaped}%`;
-      searchClause = ` AND (
-        ua.firstName LIKE ? OR ua.lastName LIKE ? OR ua.email LIKE ? OR
-        CONCAT(COALESCE(ua.firstName, ''), ' ', COALESCE(ua.lastName, '')) LIKE ?
-      )`;
-      searchParams.push(pattern, pattern, pattern, pattern);
-    }
-
-    /**
-     * Language-exchange "dating app" style affinity (max raw PROFILE_MATCH_MAX_RAW):
-     * - Language tandem (highest): perfect swap (you speak what they learn & vice versa) = 50;
-     *   partial one-way fit = 25.
-     * - Learning goal + communication style (exact) = 40 each.
-     * - Commitment closeness = up to 25.
-     * - MBTI + zodiac when both set = 15 each.
-     * - Shared interests = 5 pts each, cap 25.
-     * Final matchScore = ROUND(100 * raw / PROFILE_MATCH_MAX_RAW), clamped 0–100.
-     */
-    const PROFILE_MATCH_MAX_RAW = 210;
-    const langTandemExpr = `(
-      CASE
-        WHEN TRIM(COALESCE(up.native_language, '')) <> ''
-         AND TRIM(COALESCE(rp.native_language, '')) <> ''
-         AND TRIM(COALESCE(up.target_language, '')) <> ''
-         AND TRIM(COALESCE(rp.target_language, '')) <> ''
-         AND LOWER(TRIM(up.native_language)) = LOWER(TRIM(rp.target_language))
-         AND LOWER(TRIM(up.target_language)) = LOWER(TRIM(rp.native_language))
-        THEN 50
-        WHEN (
-          LOWER(TRIM(COALESCE(up.native_language, ''))) = LOWER(TRIM(COALESCE(rp.target_language, '')))
-          AND TRIM(COALESCE(rp.target_language, '')) <> ''
-        ) OR (
-          LOWER(TRIM(COALESCE(up.target_language, ''))) = LOWER(TRIM(COALESCE(rp.native_language, '')))
-          AND TRIM(COALESCE(rp.native_language, '')) <> ''
-        )
-        THEN 25
-        ELSE 0
-      END
-    )`;
-    const matchExpr = `(
-      ${langTandemExpr} +
-      (CASE WHEN up.learning_goal <=> rp.learning_goal AND rp.learning_goal IS NOT NULL AND TRIM(rp.learning_goal) <> '' THEN 40 ELSE 0 END) +
-      (CASE WHEN up.communication_style <=> rp.communication_style AND rp.communication_style IS NOT NULL AND TRIM(rp.communication_style) <> '' THEN 40 ELSE 0 END) +
-      (CASE WHEN up.commitment_level IS NOT NULL AND rp.commitment_level IS NOT NULL THEN GREATEST(0, 25 - 5 * ABS(up.commitment_level - rp.commitment_level)) ELSE 0 END) +
-      (CASE WHEN up.mbti IS NOT NULL AND rp.mbti IS NOT NULL AND TRIM(up.mbti) <> '' AND TRIM(rp.mbti) <> '' AND UPPER(TRIM(up.mbti)) = UPPER(TRIM(rp.mbti)) THEN 15 ELSE 0 END) +
-      (CASE WHEN up.zodiac IS NOT NULL AND rp.zodiac IS NOT NULL AND TRIM(up.zodiac) <> '' AND TRIM(rp.zodiac) <> '' AND LOWER(TRIM(up.zodiac)) = LOWER(TRIM(rp.zodiac)) THEN 15 ELSE 0 END) +
-      LEAST(25, 5 * COALESCE((
-        SELECT COUNT(*)
-        FROM UserInterest ur
-        INNER JOIN UserInterest uo ON ur.interest_id = uo.interest_id AND uo.user_id = ua.id
-        WHERE ur.user_id = rp.id
-      ), 0))
-    )`;
-
-    const orderClause =
-      sort === 'name'
-        ? 'ORDER BY ua.firstName ASC, ua.lastName ASC'
-        : `ORDER BY ${matchExpr} DESC, ua.firstName ASC, ua.lastName ASC`;
-
-    const sql = `
-      SELECT
-        ua.id, ua.email, ua.firstName, ua.lastName, ua.createdAt, ua.updatedAt, ua.loggedIn, ua.gameStats, ua.xp, ua.level, ua.profileImage,
-        up.native_language, up.target_language, up.target_language_proficiency, up.age, up.gender, up.profession, up.mbti, up.zodiac, up.visibility,
-        up.default_time_zone, up.rating, up.learning_goal, up.communication_style, up.commitment_level, up.bio,
-        COALESCE(badge_counts.cnt, 0) AS badgeCount,
-        badge_strip.icons AS badgeIcons,
-        LEAST(100, GREATEST(0, ROUND(100 * (${matchExpr}) / ${PROFILE_MATCH_MAX_RAW}))) AS matchScore,
-        (
-          SELECT GROUP_CONCAT(DISTINCT i.interest_name ORDER BY i.interest_name SEPARATOR '||')
-          FROM UserInterest ui
-          INNER JOIN Interest i ON i.id = ui.interest_id
-          WHERE ui.user_id = ua.id
-        ) AS interestNames
-      FROM useraccount ua
-      INNER JOIN UserProfile up ON up.id = ua.id
-      INNER JOIN UserProfile rp ON rp.id = ?
-      LEFT JOIN (
-        SELECT userId, COUNT(*) AS cnt
-        FROM UserBadge
-        GROUP BY userId
-      ) badge_counts ON badge_counts.userId = ua.id
-      LEFT JOIN (
-        SELECT ub.userId,
-          SUBSTRING(GROUP_CONCAT(b.icon ORDER BY ub.earnedAt DESC SEPARATOR ' '), 1, 64) AS icons
-        FROM UserBadge ub
-        INNER JOIN Badge b ON b.id = ub.badgeId
-        GROUP BY ub.userId
-      ) badge_strip ON badge_strip.userId = ua.id
-      WHERE ua.id <> ?
-      AND (up.visibility IS NULL OR up.visibility = '' OR up.visibility = 'Show')
-      ${relationshipExclusionClause}
-      ${whereExtra}
-      ${searchClause}
-      ${orderClause}
-    `;
-
-    try {
-      const [rows] = await pool.execute(sql, [...execParams, ...searchParams]);
-      return res.status(200).json({
-        message: 'ok',
-        data: rows,
-      });
-    } catch (execErr) {
-      if (!isMissingColumnDbError(execErr)) throw execErr;
-
-      console.warn(
-        'getDiscoverUsers: using legacy query (profile match columns may be missing). Run migration 15add-profile-customization-fields.',
-        execErr.message
-      );
-
-      const legacyOrder =
-        sort === 'name'
-          ? 'ORDER BY ua.firstName ASC, ua.lastName ASC'
-          : 'ORDER BY ua.firstName ASC, ua.lastName ASC';
-
-      const legacySqlBase = (bioSelect) => `
-        SELECT
-          ua.id, ua.email, ua.firstName, ua.lastName, ua.createdAt, ua.updatedAt, ua.loggedIn, ua.gameStats, ua.xp, ua.level, ua.profileImage,
-          up.native_language, up.target_language, up.target_language_proficiency, up.age, up.gender, up.profession, up.mbti, up.zodiac, up.visibility,
-          up.default_time_zone, up.rating,
-          NULL AS learning_goal, NULL AS communication_style, NULL AS commitment_level,
-          ${bioSelect},
-          0 AS badgeCount, NULL AS badgeIcons,
-          0 AS matchScore,
-          (
-            SELECT GROUP_CONCAT(DISTINCT i.interest_name ORDER BY i.interest_name SEPARATOR '||')
-            FROM UserInterest ui
-            INNER JOIN Interest i ON i.id = ui.interest_id
-            WHERE ui.user_id = ua.id
-          ) AS interestNames
-        FROM useraccount ua
-        INNER JOIN UserProfile up ON up.id = ua.id
-        INNER JOIN UserProfile rp ON rp.id = ?
-        WHERE ua.id <> ?
-        AND (up.visibility IS NULL OR up.visibility = '' OR up.visibility = 'Show')
-        ${relationshipExclusionClause}
-        ${searchClause}
-        ${legacyOrder}
-      `;
-      const legacyParams = [
-        requesterId,
-        requesterId,
-        requesterId,
-        requesterId,
-        requesterId,
-        requesterId,
-        ...searchParams,
-      ];
-      let legacyRows;
-      try {
-        const [rows] = await pool.execute(legacySqlBase('up.bio'), legacyParams);
-        legacyRows = rows;
-      } catch (legacyErr) {
-        if (isMissingBioColumnDbError(legacyErr)) {
-          console.warn('getDiscoverUsers: legacy query without UserProfile.bio (migration 22 not applied).');
-          const [rows] = await pool.execute(legacySqlBase('NULL AS bio'), legacyParams);
-          legacyRows = rows;
-        } else {
-          throw legacyErr;
-        }
-      }
-      return res.status(200).json({
-        message: 'ok',
-        data: legacyRows,
-        discoverFallback: true,
-      });
-    }
-  } catch (error) {
-    console.error('Error in getDiscoverUsers:', error);
-    return res.status(500).json({
-      message: 'Error discovering users',
-      error: error.message,
+    const { matches } = await findMatches(viewerId, {
+      sort,
+      filters: {
+        learningGoal: flg || undefined,
+        communicationStyle: fcs || undefined,
+        commitmentLevel: fcl !== null && !Number.isNaN(fcl) ? fcl : undefined,
+        commitmentFlex,
+        search: req.query.search != null ? String(req.query.search) : '',
+      },
     });
+    return res.status(200).json({
+      message: 'ok',
+      data: matches.map((match) => ({ ...match, matchScore: match.score })),
+    });
+  } catch (error) {
+    // Logged here only: the raw error text can name tables or SQL (task 042).
+    console.error('Error in getDiscoverUsers:', error);
+    return res.status(500).json({ message: 'Error discovering users' });
   }
 };
 
@@ -489,15 +255,18 @@ let addFriend = async (req, res) => {
 };
 
 let getUserProfile = async (req, res) => {
-    const userId = req.params.userId;
-    if (!userId) {
+    const userId = Number(req.params.userId);
+    if (!Number.isInteger(userId) || userId <= 0) {
         return res.status(400).json({
-            message: 'Missing userId parameter'
+            message: 'Missing or invalid userId parameter'
         });
     }
     try {
         const [rows] = await pool.execute('SELECT * FROM UserProfile WHERE id = ?', [userId]);
-        if (rows.length > 0) {
+        const isOwner = req.user?.id != null && Number(req.user.id) === userId;
+        // The owner gets the whole row. Anyone else gets the public fields only, and a hidden
+        // profile looks like a missing one (task 044).
+        if (rows.length > 0 && (isOwner || !isHidden(rows[0]))) {
             return res.status(200).json({
                 message: 'ok',
                 data: forViewer(rows[0], req.user?.id)
@@ -1071,6 +840,9 @@ let acceptFriendRequest = async (req, res) => {
         { transaction }
       );
     });
+    // After the commit, so the accepted row counts. Friends badges only, both users at once.
+    // Silent: badge_earned events, no response change (task 037, D3 and review).
+    await awardFriendsBadges([request.requesterId, request.recipientId]);
 
     return res.status(200).json({ message: 'Friend request accepted' });
   } catch (err) {
@@ -1426,7 +1198,7 @@ let moveMeeting = async (req, res) => {
 };
 
 const APIController = {
-    addFriend, deleteUser, getDiscoverUsers, getUserPreferences, getUserProfile, getProfileCustomizationOptions, updateRating,
+    addFriend, deleteUser, getDiscoverUsers, getUserProfile, getProfileCustomizationOptions, updateRating,
     addComment, getUserProficiencyAndRating, addToFriendsList, getFriendsList, removeFriend, addTrueFriend, removeTrueFriend,
     getTrueFriendsList, getFriendsLeaderboard, getUserAvailability, createMeeting, deleteMeeting, moveMeeting, createZoomMeetingLink, createAgoraRtcToken,
     getFriendRequests, acceptFriendRequest, rejectFriendRequest

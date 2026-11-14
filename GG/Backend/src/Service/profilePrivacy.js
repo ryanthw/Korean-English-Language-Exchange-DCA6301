@@ -1,30 +1,47 @@
 /**
- * UserProfile fields only the owner may see (task 027, docs/security.md). Endpoints that return
- * whole profile rows pass them through here before answering.
- *
- * This is a deny-list: a new private column must be added here. D6KELE-73 tracks moving the
- * profile reads to an allow-list of public fields.
+ * What another user may see of a UserProfile row (docs/security.md → "Public profile fields",
+ * task 044 / D6KELE-73). This is an allow-list: a new column is private until it is added here.
+ * `age, gender, profession, mbti, zodiac` are public on Discover cards (a v5 product decision).
+ * `interests`, names and the profile image come from their own endpoints.
  */
-export const PRIVATE_PROFILE_FIELDS = Object.freeze(['preferred_partner_gender']);
+export const PUBLIC_PROFILE_FIELDS = Object.freeze([
+  'id',
+  'native_language',
+  'target_language',
+  'target_language_proficiency',
+  'bio',
+  'age',
+  'gender',
+  'profession',
+  'mbti',
+  'zodiac',
+]);
 
 const isRow = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
-/**
- * A plain copy of `profile` without the private fields. Works on raw mysql2 rows and on
- * Sequelize instances (via toJSON, so included associations are kept). Anything that isn't a
- * row (null, [], a string) is returned unchanged.
- */
-export function withoutPrivateFields(profile) {
+const toPlain = (profile) => (typeof profile.toJSON === 'function' ? profile.toJSON() : profile);
+
+/** A plain object with only the public fields of `profile`. Non-rows (null, [], a string) are returned unchanged. */
+export function publicProfile(profile) {
   if (!isRow(profile)) return profile;
-  const plain = typeof profile.toJSON === 'function' ? profile.toJSON() : { ...profile };
-  for (const field of PRIVATE_PROFILE_FIELDS) delete plain[field];
-  return plain;
+  const plain = toPlain(profile);
+  const out = {};
+  for (const field of PUBLIC_PROFILE_FIELDS) {
+    if (field in plain) out[field] = plain[field];
+  }
+  return out;
 }
 
-/** `profile` as `viewerId` may see it: unchanged for its owner, without private fields for anyone else. */
+/** `profile` as `viewerId` may see it: unchanged for its owner, public fields only for anyone else. */
 export function forViewer(profile, viewerId) {
   if (!isRow(profile)) return profile;
   const ownerId = profile.id ?? profile.dataValues?.id;
   if (viewerId != null && ownerId != null && Number(ownerId) === Number(viewerId)) return profile;
-  return withoutPrivateFields(profile);
+  return publicProfile(profile);
+}
+
+/** Hidden profiles are only readable by their owner. NULL or blank `visibility` counts as Show, as in the Matchmaking Service. */
+export function isHidden(profile) {
+  const visibility = profile?.visibility ?? profile?.dataValues?.visibility;
+  return typeof visibility === 'string' && visibility.trim() !== '' && visibility !== 'Show';
 }

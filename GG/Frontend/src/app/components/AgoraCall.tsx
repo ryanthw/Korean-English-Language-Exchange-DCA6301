@@ -5,7 +5,7 @@ import { Loader2, Mic, MicOff, PhoneOff, RefreshCw, Video, VideoOff } from 'luci
 import { toast } from 'sonner';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
-import { createAgoraTokenApi } from '@/api/meetingsApi';
+import { createAgoraTokenApi, reportMeetingConnectedApi } from '@/api/meetingsApi';
 import { cancelCallInvite } from '@/api/callInviteApi';
 
 export function AgoraCall() {
@@ -30,6 +30,9 @@ export function AgoraCall() {
   const camTrackRef = useRef<ICameraVideoTrack | null>(null);
   const localVideoRef = useRef<HTMLDivElement | null>(null);
   const remoteUserListRef = useRef<IRemoteUser[]>([]);
+  // Report "connected" once per visit, and only for scheduled meetings (numeric id). Direct calls
+  // are counted when the invite is accepted.
+  const connectedReportedRef = useRef(false);
 
   const channelName = useMemo(() => `meeting-${meetingId || 'unknown'}`, [meetingId]);
   const uidNum = useMemo(() => Number(userId || 0) || 0, [userId]);
@@ -97,6 +100,11 @@ export function AgoraCall() {
           await client.subscribe(remoteUser, mediaType);
           if (mediaType === 'audio') {
             remoteUser.audioTrack?.play();
+          }
+          if (!connectedReportedRef.current && meetingId && /^\d+$/.test(meetingId)) {
+            connectedReportedRef.current = true;
+            // Best effort: a failure here must never affect the call.
+            void reportMeetingConnectedApi(meetingId).catch(() => {});
           }
           syncRemoteUsers();
         });

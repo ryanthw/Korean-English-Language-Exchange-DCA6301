@@ -2,6 +2,10 @@
   "xpPerLevel": 500,
   "challengeXpBonus": 25,
   "challengeActiveStatuses": ["accepted", "in_progress"],
+  "tutorXpPerMessage": 2,
+  "tutorSessionBonusXp": 10,
+  "tutorSessionBonusMinMessages": 5,
+  "tutorDailyXpCap": 100,
   "dashboard": {
     "meetingSoonHours": 24,
     "onlineWindowMinutes": 5,
@@ -9,6 +13,6 @@
     "weakPronunciationScore": 70,
     "weakPronunciationWindow": 5,
     "dismissHours": 24,
-    "tutorEnabled": false
+    "tutorEnabled": true
   }
 }

@@ -14,7 +14,7 @@ export async function startMCPServer() {
   });
 
   server.registerTool("partnerMatching", {
-    description: "Suggest compatible language practice partners based on user preferences. Can filter by optional criteria like zodiac sign or MBTI type.",
+    description: "Suggest compatible language practice partners based on user preferences. Partners matching optional criteria like zodiac sign or MBTI type are listed first.",
     inputSchema: {
       userId: z.number(),
       criteria: z.object({
