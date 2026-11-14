@@ -3,7 +3,6 @@ import homeController from '../controller/homeController.js';
 import userController from '../controller/userController.js';
 import messageController from '../controller/messageController.js';
 import chatController from '../controller/chatController.js';
-import matchingController from '../controller/matchingController.js';
 import { requireAuth, self } from '../middleware/auth.js';
 let router = express.Router();
 
@@ -27,8 +26,8 @@ let initWebRoute = (app) => {
     // unused by the SPA, and each let a logged-in user read or change another user's data.
 
 
-    router.get('/api/findMatch/:userId/:userNative/:userTarget', self('params.userId'), matchingController.handleMatchingFriends)
-    router.get('/api/getProfile/:userId', userController.handleGetProfile)
+    // GET /api/findMatch, /api/getProfile/:id and /api/v1/user-preferences were removed in task 044 (D6KELE-73):
+    // no callers, and they returned other users' whole profile rows. Partner suggestions: matchingService.findMatches.
     router.get('/populateData', requireAuth, userController.handleDataPopulation)
 
 

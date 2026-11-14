@@ -16,7 +16,7 @@ docker compose up -d db                       # or create schema `languageexchan
 
 # 2. Backend
 cd GG/Backend
-cp .env.example .env                          # fill in DB_*, SESSION_SECRET, optional GEMINI/AGORA keys
+cp .env.example .env                          # fill in DB_*, SESSION_SECRET, optional GEMINI/AGORA keys (see "Getting a Gemini key")
 npm install
 # Bootstrap the schema + sample data, THEN apply newer migrations (see "Known issues"):
 mysql -u root languageexchangematchmaker < ../../database-import-all-in-one.sql
@@ -27,6 +27,22 @@ npm run migrate
 cd ../Frontend
 npm install --legacy-peer-deps
 ```
+
+## Getting a Gemini key
+
+Only needed to try the AI Tutor, AI Assistant or translator locally. **Tests never call Gemini**, so `npm test` works without a key. Without one, those features return 503.
+
+**Development: use your own key.** Gemini's free quota (about 15 requests a minute and 500 a day per model) belongs to the Google project the key comes from, and every key in a project shares it. If developers use the production key, local testing uses up production's quota.
+
+1. Go to https://aistudio.google.com/apikey with your own Google account. Choose **Create API key** in a **new** project (for example `langmatch-dev-<yourname>`).
+2. Put it in your untracked `GG/Backend/.env` as `GEMINI_API_KEY=…`. Leave `GEMINI_MODEL` and `GEMINI_FALLBACK_MODEL` as in `.env.example`. New projects can't use `gemini-2.5-flash-lite`.
+3. Never commit the key or paste it into code, tickets or chat. If it leaks, delete it in AI Studio and create a new one.
+
+**Production** (owner: Dr. Kim, with the team added as project members; task 025, D8):
+
+1. Create one Google AI Studio project for production. This replaces the v5 keys that leaked in git history (security.md).
+2. Set `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-3.5-flash-lite` and `GEMINI_FALLBACK_MODEL=gemini-3.1-flash-lite` in the Plesk Node.js panel, then restart the app.
+3. Open https://aistudio.google.com/rate-limit for that project. Record the free-tier numbers for both models, with the date, in [research/llm-options.md](research/llm-options.md) section 9.
 
 ## Run (two terminals)
 
@@ -94,6 +110,7 @@ Convention set 2026-10-22 (Ryan Walker, with task 003).
 **DB and HTTP test rules**
 
 - Create your own rows (unique emails/markers, e.g. `test+<random>@example.com`), never rely on the sample data's ids, and delete what you created in `after`. Your local dev DB is the test DB, so leftovers pollute it.
+- Test files run in parallel against one database, so never touch another file's rows (D6KELE-56). Don't pick existing rows with a query (e.g. "any two profiles without a friendship"): you may get another file's temporary users while it deletes them. Don't create rows that a route matches for everyone either, e.g. an active quest with `gameType` NULL ("any game"), which every `POST /api/quests/user/increment` writes progress for. Give such rows a random marker of your own, for example a `gameType` of test- plus a random suffix, and apply it after any per-call overrides so a fixture can't set it back to NULL.
 - Close DB pools in `after` (`db.sequelize.close()`, `pool.end()`), or the test process hangs.
 - Tests must never call Gemini or Agora. Stub the LLM Gateway.
 

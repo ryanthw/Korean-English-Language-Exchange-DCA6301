@@ -12,6 +12,7 @@ import {
   GRID_DAYS,
   GRID_HOURS,
   apiSlotsToGridKeys,
+  availabilitySnapshot,
   gridKeysToApiSlots,
   gridTimeToApi,
   gridTimeEndApi,
@@ -76,7 +77,9 @@ export function Schedule() {
   const [view, setView] = useState<'availability' | 'meetings'>('availability');
   const [myKeys, setMyKeys] = useState<Set<string>>(new Set());
   const [friends, setFriends] = useState<FriendRow[]>([]);
-  const [loadAvail, setLoadAvail] = useState(false);
+  // 'ready' only after a successful load: autosave and editing need the saved slots first (task 038).
+  const [availStatus, setAvailStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  const loadAvail = availStatus === 'loading';
   const [isPaintingAvailability, setIsPaintingAvailability] = useState(false);
   const [paintAvailabilityTo, setPaintAvailabilityTo] = useState<boolean>(false);
 
@@ -85,6 +88,9 @@ export function Schedule() {
   const [modalPartnerId, setModalPartnerId] = useState('');
   const [modalPartnerKeys, setModalPartnerKeys] = useState<Set<string>>(new Set());
   const [loadModalPartner, setLoadModalPartner] = useState(false);
+  // A failed partner load isn't "no availability" (task 038 review). Bumping the counter retries.
+  const [modalPartnerError, setModalPartnerError] = useState(false);
+  const [modalPartnerRetry, setModalPartnerRetry] = useState(0);
   const [modalSelectedDay, setModalSelectedDay] = useState<string | null>(null);
   const [modalSelectedTime, setModalSelectedTime] = useState<string | null>(null);
   const [modalTopic, setModalTopic] = useState('');
@@ -95,19 +101,88 @@ export function Schedule() {
   const [weekOffset, setWeekOffset] = useState(0);
   const clickScheduleTimeoutRef = useRef<number | null>(null);
   const meetingCardClickTimeoutRef = useRef<number | null>(null);
+  // The slots as last loaded or confirmed saved (task 038).
+  const savedSnapshotRef = useRef<string | null>(null);
+  // The slots the server will hold once the save in flight lands: the loaded slots, or the last
+  // grid sent. Autosave compares the grid with this, so undoing an edit while it is still saving
+  // saves the undo too (task 038 re-review). null until this user's slots have loaded.
+  const sentSnapshotRef = useRef<string | null>(null);
+  // `t` is a new function on every LanguageProvider render; reading it through a ref keeps
+  // loadMine stable, so switching language doesn't reload availability (task 038, D2).
+  const tRef = useRef(t);
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
+  // Whose grid this is, and which load is the latest: a late response for an older load or
+  // another user is dropped (task 038 review).
+  const gridUserIdRef = useRef<string | null>(null);
+  const loadSeqRef = useRef(0);
+  // An edit waiting for its 600 ms debounce or for the save in flight. Sent early when the page
+  // unmounts (in-app navigation; closing or reloading the tab doesn't run it) (task 038 review).
+  const pendingSaveRef = useRef<{ userId: string; keys: Set<string>; snapshot: string } | null>(null);
+  // One save at a time: PUT replaces every slot, so overlapping saves could land out of order and
+  // leave an older grid on the server (task 038 re-review).
+  const savingRef = useRef(false);
+
+  const flushPendingSave = useCallback(async () => {
+    // The save in flight sends the pending edit when it finishes.
+    if (savingRef.current) return;
+    savingRef.current = true;
+    try {
+      for (let pending = pendingSaveRef.current; pending; pending = pendingSaveRef.current) {
+        pendingSaveRef.current = null;
+        if (pending.userId !== gridUserIdRef.current) continue;
+        sentSnapshotRef.current = pending.snapshot;
+        try {
+          await replaceUserAvailability(pending.userId, gridKeysToApiSlots(pending.keys));
+          // What was sent, not the current grid: an edit made during the request still saves.
+          if (pending.userId === gridUserIdRef.current) savedSnapshotRef.current = pending.snapshot;
+        } catch {
+          // Back to the last confirmed save, so the next edit retries (task 038, D3). One toast
+          // id, so repeated failures replace each other instead of stacking.
+          if (pending.userId === gridUserIdRef.current) sentSnapshotRef.current = savedSnapshotRef.current;
+          toast.error(tRef.current('Could not save your availability', '가능 시간을 저장하지 못했습니다'), {
+            id: 'availability-save-error',
+          });
+        }
+      }
+    } finally {
+      savingRef.current = false;
+    }
+  }, []);
 
   const loadMine = useCallback(async () => {
-    if (!userId) return;
-    setLoadAvail(true);
-    try {
-      const slots = await getUserAvailability(userId);
-      setMyKeys(apiSlotsToGridKeys(slots));
-    } catch {
-      toast.error(t('Could not load your availability', '내 일정을 불러오지 못했습니다'));
-    } finally {
-      setLoadAvail(false);
+    const seq = ++loadSeqRef.current;
+    if (gridUserIdRef.current !== userId) {
+      // Another account: drop the previous one's grid and unsaved edit.
+      gridUserIdRef.current = userId;
+      pendingSaveRef.current = null;
+      savedSnapshotRef.current = null;
+      sentSnapshotRef.current = null;
+      setMyKeys(new Set());
     }
-  }, [userId, t]);
+    if (!userId) {
+      setAvailStatus('idle');
+      return;
+    }
+    setAvailStatus('loading');
+    try {
+      const keys = apiSlotsToGridKeys(await getUserAvailability(userId));
+      if (seq !== loadSeqRef.current) return;
+      savedSnapshotRef.current = availabilitySnapshot(keys);
+      sentSnapshotRef.current = savedSnapshotRef.current;
+      setMyKeys(keys);
+      setAvailStatus('ready');
+    } catch {
+      if (seq !== loadSeqRef.current) return;
+      // Leave the grid alone: autosaving it now would replace the saved slots with nothing. One
+      // toast id, so repeated Retry failures don't stack (task 038 re-review).
+      toast.error(tRef.current('Could not load your availability', '내 일정을 불러오지 못했습니다'), {
+        id: 'availability-load-error',
+      });
+      setAvailStatus('error');
+    }
+  }, [userId]);
 
   const loadFriends = useCallback(async () => {
     if (!userId) return;
@@ -191,6 +266,7 @@ export function Schedule() {
 
   useEffect(() => {
     let cancelled = false;
+    setModalPartnerError(false);
     if (!showScheduleModal || !modalPartnerId) {
       if (!showScheduleModal) setModalPartnerKeys(new Set());
       return () => {
@@ -203,7 +279,10 @@ export function Schedule() {
         const slots = await getUserAvailability(modalPartnerId);
         if (!cancelled) setModalPartnerKeys(apiSlotsToGridKeys(slots));
       } catch {
-        if (!cancelled) setModalPartnerKeys(new Set());
+        if (!cancelled) {
+          setModalPartnerKeys(new Set());
+          setModalPartnerError(true);
+        }
       } finally {
         if (!cancelled) setLoadModalPartner(false);
       }
@@ -211,7 +290,7 @@ export function Schedule() {
     return () => {
       cancelled = true;
     };
-  }, [showScheduleModal, modalPartnerId]);
+  }, [showScheduleModal, modalPartnerId, modalPartnerRetry]);
 
   const openScheduleModal = () => {
     const defaultPartner = friends.length ? String(friends[0].id) : '';
@@ -241,6 +320,10 @@ export function Schedule() {
     const requestedPartnerId = searchParams.get('partnerId');
     const shouldOpen = searchParams.get('open') === '1';
     if (!requestedPartnerId || !shouldOpen) return;
+    // Like the disabled button: without loaded availability the modal would show the user as
+    // having no free times (task 038 re-review). The link waits for the load; after a failed
+    // load it opens once Retry succeeds.
+    if (availStatus !== 'ready') return;
     if (!friends.length) return;
     const exists = friends.some((f) => String(f.id) === String(requestedPartnerId));
     setModalPartnerId(exists ? String(requestedPartnerId) : String(friends[0].id));
@@ -249,7 +332,7 @@ export function Schedule() {
     setModalTopic(t('Language exchange', '언어 교환'));
     setShowScheduleModal(true);
     setSearchParams({}, { replace: true });
-  }, [friends, searchParams, setSearchParams, t]);
+  }, [availStatus, friends, searchParams, setSearchParams, t]);
 
   const weekStartDate = useMemo(() => {
     const baseMonday = mondayOf(new Date());
@@ -461,17 +544,25 @@ export function Schedule() {
   }, [isDraggingModalSlot]);
 
   useEffect(() => {
-    if (!userId || loadAvail) return;
-    const timer = window.setTimeout(async () => {
-      try {
-        const slots = gridKeysToApiSlots(myKeys);
-        await replaceUserAvailability(userId, slots);
-      } catch {
-        // Background autosave keeps the grid snappy; errors can be retried on next change.
-      }
-    }, 600);
+    // PUT replaces every slot, so save only user edits to successfully loaded data (task 038).
+    // The snapshot check also covers an account switch: in that render the status is still
+    // 'ready' with the previous account's grid, but loadMine has already cleared the snapshot,
+    // so that grid is never queued for the new account (task 038 re-review).
+    if (!userId || availStatus !== 'ready' || gridUserIdRef.current !== userId) return;
+    if (sentSnapshotRef.current === null) return;
+    const snapshot = availabilitySnapshot(myKeys);
+    if (snapshot === sentSnapshotRef.current) {
+      pendingSaveRef.current = null;
+      return;
+    }
+    pendingSaveRef.current = { userId, keys: myKeys, snapshot };
+    const timer = window.setTimeout(() => void flushPendingSave(), 600);
     return () => window.clearTimeout(timer);
-  }, [loadAvail, myKeys, userId]);
+  }, [availStatus, myKeys, userId, flushPendingSave]);
+
+  // Navigating away within 600 ms of an edit still saves it (task 038 review). React doesn't
+  // run this when the tab is closed or reloaded, so an edit in its last 600 ms is lost then.
+  useEffect(() => () => void flushPendingSave(), [flushPendingSave]);
 
   const meetingKeys = useMemo(() => {
     const set = new Set<string>();
@@ -642,7 +733,7 @@ export function Schedule() {
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  disabled={loadAvail || !userId}
+                  disabled={availStatus !== 'ready' || !userId}
                   onClick={openScheduleModal}
                   className="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 disabled:opacity-50 inline-flex items-center gap-2"
                 >
@@ -656,9 +747,24 @@ export function Schedule() {
             </p>
 
             <div className="overflow-x-auto">
-              {loadAvail ? (
+              {/* The grid is editable only once loaded: edits made before that would never save (task 038 review). */}
+              {loadAvail || availStatus === 'idle' ? (
                 <div className="flex justify-center py-12">
                   <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
+                </div>
+              ) : availStatus === 'error' ? (
+                // No grid: an empty one would read as "no availability" and could be saved over it (task 038, D1).
+                <div role="alert" className="flex flex-col items-center gap-3 py-12 px-4 text-center">
+                  <p className="text-sm text-neutral-700">
+                    {t('Could not load your availability.', '내 일정을 불러오지 못했습니다.')}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => void loadMine()}
+                    className="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700"
+                  >
+                    {t('Retry', '다시 시도')}
+                  </button>
                 </div>
               ) : (
                 <table className="w-full border-separate border-spacing-0 table-fixed">
@@ -930,7 +1036,23 @@ export function Schedule() {
                       {t('Add friends first to schedule a meeting.', '미팅을 잡으려면 먼저 친구를 추가하세요.')}
                     </p>
                   ) : null}
-                  {modalPartnerId && !loadModalPartner && !modalPartnerKeys.size ? (
+                  {modalPartnerId && !loadModalPartner && modalPartnerError ? (
+                    <div role="alert" className="flex flex-wrap items-center gap-2 mt-1">
+                      <p className="text-xs text-red-700">
+                        {t(
+                          "Could not load this friend's availability.",
+                          '상대의 가능 시간을 불러오지 못했습니다.'
+                        )}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setModalPartnerRetry((n) => n + 1)}
+                        className="text-xs font-medium text-blue-600 hover:text-blue-700 underline"
+                      >
+                        {t('Retry', '다시 시도')}
+                      </button>
+                    </div>
+                  ) : modalPartnerId && !loadModalPartner && !modalPartnerKeys.size ? (
                     <p className="text-xs text-amber-700 mt-1">
                       {t(
                         'No availability from this friend yet — ask them to save times on Schedule.',

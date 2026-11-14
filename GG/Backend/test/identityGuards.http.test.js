@@ -177,9 +177,6 @@ const actingAsB = {
     ['POST', `/api/v1/call-invite/${NO_ROW}/decline`, { userId: B }],
     ['POST', `/api/v1/call-invite/${NO_ROW}/cancel`, { userId: B }],
   ],
-  'web.js (legacy)': [
-    ['GET', `/api/findMatch/${B}/English/Korean`],
-  ],
 };
 
 // [method, path, body] where the acting user is A; must not be stopped by a guard.
@@ -287,6 +284,10 @@ const removedRoutes = [
   ['GET', `/api/v1/user-names?requesterId=${A}`],
   // Removed in task 009 (D6KELE-19): replaced by GET /api/dashboard/summary.
   ['GET', `/api/v1/dashboard/${B}`],
+  // Removed in task 044 (D6KELE-73): no callers, and they returned other users' whole profile rows.
+  ['GET', `/api/findMatch/${A}/English/Korean`],
+  ['GET', `/api/getProfile/${B}`],
+  ['GET', '/api/v1/user-preferences'],
 ];
 
 describe('logged in as A, removed legacy routes → 404', () => {
@@ -321,26 +322,46 @@ describe('logged in as A, acting as A is not blocked', { skip: hasDb ? false : '
 });
 
 describe('removeTrueFriend records the session user', { skip: hasDb ? false : 'DB_HOST not set; runs in CI' }, () => {
-  // FriendsModel references UserProfile, so use two existing profiles with no friendship or request
-  // rows between them; the test only deletes rows for that pair, which it created.
+  // FriendsModel references UserProfile, so this creates its own two users and profiles. Picking
+  // existing profiles could grab another test file's temporary users while that file deletes them
+  // (D6KELE-56), and a fresh sample DB has no such pair, so the test used to skip.
+  const created = []; // every user id, recorded as soon as it exists, so `after` can always delete it
   let pair;
-  const clear = async () => {
-    if (!pair) return;
-    await pool.execute('DELETE FROM FriendsModel WHERE user1_ID = ? AND user2_ID = ?', pair);
-    await pool.execute('DELETE FROM FriendRequest WHERE pairUser1Id = ? AND pairUser2Id = ?', pair);
-  };
   before(async () => {
-    const [rows] = await pool.execute(`
-      SELECT p1.id AS a, p2.id AS b FROM UserProfile p1 JOIN UserProfile p2 ON p1.id < p2.id
-      WHERE NOT EXISTS (SELECT 1 FROM FriendsModel f WHERE f.user1_ID = p1.id AND f.user2_ID = p2.id)
-        AND NOT EXISTS (SELECT 1 FROM FriendRequest r WHERE r.pairUser1Id = p1.id AND r.pairUser2Id = p2.id)
-      LIMIT 1`);
-    if (rows.length) pair = [rows[0].a, rows[0].b];
+    for (const label of ['Caller', 'Partner']) {
+      const user = await db.UserAccount.create({
+        email: `test+${crypto.randomUUID()}@example.com`,
+        firstName: `Guard${label}`,
+        lastName: 'Test',
+      });
+      created.push(user.id);
+      // The model, not a raw INSERT, so a new column with a default doesn't break this (PR #42 review).
+      await db.UserProfile.create({ id: user.id, profession: 'Student', default_time_zone: 'UTC' });
+    }
+    pair = [...created].sort((x, y) => x - y);
   });
-  after(clear);
+  after(async () => {
+    if (created.length === 0) return;
+    const ids = created.join(', '); // integers from the DB
+    // Each delete runs even if an earlier one fails, so a lock timeout can't leave the users behind.
+    // The handler writes only FriendsModel and FriendRequest rows; the session lives in the memory store.
+    const failures = [];
+    for (const remove of [
+      () => pool.query(`DELETE FROM FriendsModel WHERE user1_ID IN (${ids}) OR user2_ID IN (${ids})`),
+      () => pool.query(`DELETE FROM FriendRequest WHERE pairUser1Id IN (${ids}) OR pairUser2Id IN (${ids})`),
+      () => db.UserProfile.destroy({ where: { id: created } }),
+      () => db.UserAccount.destroy({ where: { id: created } }),
+    ]) {
+      try {
+        await remove();
+      } catch (err) {
+        failures.push(err);
+      }
+    }
+    if (failures.length) throw new AggregateError(failures, `cleanup failed for test users ${ids}`);
+  });
 
-  test('the caller sends the partner as userId1: the row says the caller removed it', async (t) => {
-    if (!pair) return t.skip('no two profiles without a friendship row');
+  test('the caller sends the partner as userId1: the row says the caller removed it', async () => {
     const [caller, partner] = pair;
     await pool.execute('INSERT INTO FriendsModel (user1_ID, user2_ID) VALUES (?, ?)', pair);
     const cookie = await seedSession(caller);

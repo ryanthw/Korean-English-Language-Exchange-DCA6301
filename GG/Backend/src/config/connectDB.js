@@ -64,6 +64,17 @@ if (dialect === 'postgres') {
     waitForConnections: true,
     connectionLimit: 10,
     queueLimit: 0,
+    // UTC, like Sequelize: Dates are written and DATETIMEs read as UTC, not the Node
+    // process's zone (task 039, D6KELE-70).
+    timezone: 'Z',
+  });
+  // And the session too, so SQL NOW() is UTC. Production MySQL runs on EST, so NOW() stored
+  // EST wall clock that Sequelize read as UTC: Up next showed requests 5 h early (task 039).
+  // `connection` fires once per new connection, before its first query.
+  pool.on('connection', (conn) => {
+    conn.query("SET time_zone = '+00:00'", (err) => {
+      if (err) console.error('Could not set the pool session time zone to UTC:', err.message);
+    });
   });
 }
 

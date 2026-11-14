@@ -34,14 +34,14 @@ Dependency rules (enforce in code review):
 
 1. Frontend pages call the backend **only** through `src/api/*` modules using the shared `http` client (`src/api/http.ts`). No raw `fetch` to the backend in new components.
 2. Routes → controllers → services → models. New routes must not query the DB directly. (v5 has inline route handlers in `gameRoutes.js`, `teamRoutes.js`, etc. Leave them alone unless a task covers them.)
-3. **Only the LLM Gateway imports `@google/generative-ai`.** Today `aiAssistantController.js`, `translateController.js`, and `mcp/tools/pronunciation.js` each create their own client. New code goes through the gateway. Migrating the old callers is a separate task.
+3. **Only the LLM Gateway (`src/Service/llmGateway.js`) imports `@google/genai`**, the current Gemini SDK (a test enforces this). New code goes through the gateway. The v5 callers `aiAssistantController.js`, `translateController.js` and `mcp/tools/pronunciation.js` still create their own `@google/generative-ai` client (deprecated SDK). Migrating them is a separate task.
 4. Secrets (`GEMINI_API_KEY`, `AGORA_APP_CERTIFICATE`, `SESSION_SECRET`, `DB_*`) are read only on the server, from environment variables.
 
 ## Key technology decisions (DDD Table 3)
 
 | Decision | Choice | Rejected | Why |
 |---|---|---|---|
-| Tutor LLM | Gemini free tier (`GEMINI_MODEL`, default `gemini-2.5-flash-lite`) behind the LLM Gateway | Self-hosted model; paid APIs | Free, already proven in v5, good Korean; can't self-host on shared hosting |
+| Tutor LLM | Gemini free tier behind the LLM Gateway: `GEMINI_MODEL` (default `gemini-3.5-flash-lite`), with `GEMINI_FALLBACK_MODEL` (default `gemini-3.1-flash-lite`) when it's out of quota ([research/llm-options.md](research/llm-options.md)) | Self-hosted model; paid APIs | Free, already proven in v5, good Korean; can't self-host on shared hosting |
 | STT / TTS | Browser Web Speech API | Server Whisper; cloud speech APIs | No cost, no server load, no audio on our server; Whisper is too slow on Plesk for a ~5 s reply |
 | Matching | Existing weighted score, made configurable and explainable | Embeddings; ML ranking | Explainable; small user base |
 | Tutor data | New normalized `Tutor*` tables | Reusing `AIChats` JSON blob | Tutor history is separate; dashboard needs per-message counts |

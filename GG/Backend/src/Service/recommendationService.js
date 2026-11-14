@@ -4,6 +4,7 @@
 import db from '../models/index.js';
 import { DASHBOARD } from './gameConfig.js';
 import { localDateFor } from './localDate.js';
+import { findMatches, languageFitGroups } from './matchingService.js';
 
 const HOUR_MS = 60 * 60 * 1000;
 export const MAX_CARDS = 5;
@@ -29,8 +30,8 @@ const badgeCard = (b) => card(`badge:${b.badgeId}`, 6, 'badgeClose', {
   criteriaType: b.criteriaType ?? '',
 }, '/games');
 
-// No `name`: matchingService.checkFriends is one query per candidate and returns full names (task 005 plan).
-const findPartnerCard = () => card('find-partner', 5, 'findPartner', {}, '/discover');
+// `name`: the first name of the Matchmaking Service's top match (task 028), when the facts have one.
+const findPartnerCard = (name) => card('find-partner', 5, 'findPartner', name ? { name } : {}, '/discover');
 
 /**
  * The 9 rules in priority order. Each returns its candidate cards, best first;
@@ -62,7 +63,7 @@ const RULES = [
     : []),
 
   // 5. No accepted friends.
-  (f) => (!(f.friendsCount > 0) ? [findPartnerCard()] : []),
+  (f) => (!(f.friendsCount > 0) ? [findPartnerCard(f.topMatchName)] : []),
 
   // 6. A badge at least badgeCloseRatio complete.
   (f, c) => badgeCandidates(f.nextBadges)
@@ -106,7 +107,7 @@ export function buildRecommendations(facts, config, now = new Date()) {
   const has = (reasonKey) => cards.some((c) => c.reasonKey === reasonKey);
   const fillers = [
     () => (has('badgeClose') ? null : firstOpen(badgeCandidates(facts.nextBadges).map(badgeCard))),
-    () => (has('findPartner') ? null : firstOpen([findPartnerCard()])),
+    () => (has('findPartner') ? null : firstOpen([findPartnerCard(facts.topMatchName)])),
   ];
   for (const filler of fillers) {
     if (cards.length >= MIN_CARDS) break;
@@ -188,8 +189,26 @@ async function findOnlineFriends(userId, at, config) {
 }
 
 /**
+ * Rule 5's name: the first name of the user's top match (task 028) among partners with a
+ * language fit, swaps first (task 042), looked up only when the user has no friends. A failure
+ * never breaks the dashboard: the card just has no name.
+ */
+async function findTopMatchName(userId, friendsCount, at) {
+  if (friendsCount > 0) return null;
+  try {
+    const { viewer, matches } = await findMatches(userId, { at });
+    const [swaps, oneWay] = languageFitGroups(viewer ?? {}, matches);
+    return (swaps[0] ?? oneWay[0])?.firstName || null;
+  } catch (error) {
+    console.warn('[recommendations] top match lookup failed:', error.message);
+    return null;
+  }
+}
+
+/**
  * Gathers what the rules need beyond the summary sections. A fixed number of queries
- * (6–7, run in parallel after the time zone), whatever the user's data.
+ * (6–7, run in parallel after the time zone, plus the Matchmaking Service's 4 when the user
+ * has no friends), whatever the user's data.
  */
 export async function loadFacts(userId, sections = {}, { at = new Date(), config = DASHBOARD } = {}) {
   const { Op, QueryTypes } = db.Sequelize;
@@ -199,7 +218,8 @@ export async function loadFacts(userId, sections = {}, { at = new Date(), config
   const profile = await db.UserProfile.findByPk(userId, { attributes: ['default_time_zone'], raw: true });
   const today = localDateFor(at, profile?.default_time_zone);
 
-  const [todayRow, onlineFriends, drills, questRows, badges, dismissals] = await Promise.all([
+  const friendsCount = sections.social?.friends ?? 0;
+  const [todayRow, onlineFriends, drills, questRows, badges, dismissals, topMatchName] = await Promise.all([
     db.UserDailyActivity.findOne({
       where: { userId, activityDate: today },
       attributes: ['gamesCompleted', 'tutorSessions'],
@@ -228,13 +248,15 @@ export async function loadFacts(userId, sections = {}, { at = new Date(), config
       attributes: ['recKey'],
       raw: true,
     }),
+    findTopMatchName(userId, friendsCount, at),
   ]);
 
   const criteria = new Map(badges.map((b) => [b.id, b.criteriaType]));
   return {
     meetings: sections.upcoming?.meetings ?? [],
     streak: sections.streak ?? { days: 0, practicedToday: false },
-    friendsCount: sections.social?.friends ?? 0,
+    friendsCount,
+    topMatchName,
     onlineFriends: onlineFriends.map(({ id, firstName }) => ({ id, firstName })),
     today: todayRow ?? { gamesCompleted: 0, tutorSessions: 0 },
     nextBadges: nextBadges.map((b) => ({ ...b, criteriaType: criteria.get(b.badgeId) ?? '' })),

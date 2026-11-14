@@ -8,6 +8,7 @@ import {
   Calendar,
   Languages,
   Bot,
+  GraduationCap,
   LogOut,
   UserCircle,
 } from 'lucide-react';
@@ -233,6 +234,7 @@ export function AppShell() {
     { path: '/partners', icon: MessageSquare, label: t('Friends', '친구'), notifCount: partnersNotifCount },
     { path: '/schedule', icon: Calendar, label: t('Calls & meetings', '통화 · 미팅'), notifCount: location.pathname === '/schedule' ? 0 : scheduleNotifCount },
     { path: '/games', icon: Gamepad2, label: t('Games', '게임'), notifCount: location.pathname.startsWith('/games') ? 0 : gamesNotifCount },
+    { path: '/tutor', icon: GraduationCap, label: t('AI Tutor', 'AI 튜터'), notifCount: 0 },
   ];
 
   return (
@@ -311,7 +313,9 @@ export function AppShell() {
                   location.pathname.startsWith('/postcards')
                 : item.path === '/home'
                   ? location.pathname === '/home' || location.pathname === '/create-profile'
-                  : location.pathname === item.path;
+                  : item.path === '/tutor'
+                    ? location.pathname === '/tutor' || location.pathname.startsWith('/tutor/')
+                    : location.pathname === item.path;
             const Icon = item.icon;
             return (
               <Link
