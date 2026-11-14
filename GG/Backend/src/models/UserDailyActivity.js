@@ -36,6 +36,9 @@ export default (sequelize, DataTypes) => {
     speakingSeconds: counter(),
     callMinutes: counter(),
     callsCompleted: counter(),
+    // AI Tutor (migration 29add-tutor-counters-to-UserDailyActivity): per-user AI limit and tutor XP cap.
+    aiOtherCalls: counter(),
+    tutorXpEarned: counter(),
   }, {
     sequelize,
     modelName: 'UserDailyActivity',

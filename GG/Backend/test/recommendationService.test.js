@@ -109,6 +109,12 @@ describe('rule 5: find a partner', () => {
     assert.deepEqual(c, { key: 'find-partner', priority: 5, reasonKey: 'findPartner', params: {}, action: { route: '/discover' } });
   });
 
+  test('names the top match when the facts have one (task 028)', () => {
+    const c = find(quiet({ friendsCount: 0, topMatchName: 'Mina' }), 'findPartner');
+    assert.deepEqual(c.params, { name: 'Mina' });
+    assert.deepEqual(find(quiet({ friendsCount: 0, topMatchName: null }), 'findPartner').params, {});
+  });
+
   test('does not fire with friends when enough other cards apply', () => {
     const facts = quiet({ streak: { days: 3, practicedToday: false }, onlineFriends: [{ id: 3, firstName: 'A' }], today: { gamesCompleted: 0, tutorSessions: 0 } });
     assert.equal(find(facts, 'findPartner'), undefined);

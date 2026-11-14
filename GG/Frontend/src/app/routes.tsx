@@ -19,6 +19,10 @@ import { Register } from './components/Register';
 import { IndexRedirect } from './components/IndexRedirect';
 // TEMPORARY (task 037): dev-only, see the route below. Tree-shaken out of production builds.
 import { VoiceSandbox } from './components/tutor/voice/VoiceSandbox';
+import { TutorHome } from './components/tutor/TutorHome';
+import { TutorChat } from './components/tutor/TutorChat';
+import { TutorSummary } from './components/tutor/TutorSummary';
+import { TutorVocabulary } from './components/tutor/TutorVocabulary';
 
 export const router = createBrowserRouter([
   {
@@ -50,6 +54,10 @@ export const router = createBrowserRouter([
               { path: 'call/:meetingId', Component: AgoraCall },
               { path: 'chat/:partnerId', Component: Chat },
               { path: 'postcards', Component: PostcardHub },
+              { path: 'tutor', Component: TutorHome },
+              { path: 'tutor/:sessionId', Component: TutorChat },
+              { path: 'tutor/vocabulary', Component: TutorVocabulary },
+              { path: 'tutor/:sessionId/summary', Component: TutorSummary },
             ],
           },
         ],

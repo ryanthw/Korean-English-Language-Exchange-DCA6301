@@ -188,6 +188,37 @@ describe('getSummary', () => {
     assert.equal(result.trends.points.at(-1).date, '2026-10-21');
   });
 
+  test('a section that never resolves times out to its empty shape; the others are unaffected', async () => {
+    const hang = () => new Promise(() => {});
+    const { loaders } = fakeLoaders({ learning: hang, trends: hang });
+    const { result, logged } = await captureErrors(() => getSummary(42, { range: '7d', at, loaders, timeoutMs: 10 }));
+    assert.deepEqual(result.learning, EMPTY_SHAPES.learning);
+    assert.equal(result.trends.points.length, 7);
+    assert.equal(result.profile.firstName, 'Ana');
+    assert.equal(result.streak.days, 4);
+    assert.equal(result.recommendations.length, 1);
+    assertSummaryShape(result);
+    assert.ok(logged.some((line) => line.includes('[dashboard] learning timed out')));
+    assert.ok(logged.some((line) => line.includes('[dashboard] trends timed out')));
+  });
+
+  test('a never-resolving getRecommendations gives recommendations: []', async () => {
+    const { loaders } = fakeLoaders({ recommendations: () => new Promise(() => {}) });
+    const { result, logged } = await captureErrors(() => getSummary(42, { at, loaders, timeoutMs: 10 }));
+    assert.deepEqual(result.recommendations, []);
+    assert.equal(result.profile.firstName, 'Ana');
+    assert.ok(logged.some((line) => line.includes('[dashboard] recommendations timed out')));
+  });
+
+  test('recommendations only get what is left of the total budget', async () => {
+    const slow = (ms) => () => new Promise((resolve) => setTimeout(() => resolve([{ key: 'late' }]), ms));
+    const { loaders } = fakeLoaders({ recommendations: slow(200) });
+    const started = Date.now();
+    const { result } = await captureErrors(() => getSummary(42, { at, loaders, timeoutMs: 1000, budgetMs: 50 }));
+    assert.deepEqual(result.recommendations, []);
+    assert.ok(Date.now() - started < 150);
+  });
+
   test('stubbed (null) and empty-returning loaders give empty shapes', async () => {
     const { loaders } = fakeLoaders({ streak: null, social: () => Promise.resolve(undefined), activity: () => null });
     const summary = await getSummary(42, { at, loaders });

@@ -1,6 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { shapeDashboardMilestones } from '../src/Service/milestoneService.js';
+import { awardBadgesSafely, shapeDashboardMilestones, statFromAccount } from '../src/Service/milestoneService.js';
 
 // A getAllBadgesWithProgress row.
 const badge = (id, criteriaValue, currentProgress, extra = {}) => ({
@@ -81,5 +81,66 @@ describe('shapeDashboardMilestones', () => {
   test('a missing icon is null; a badge with a non-positive goal is never in next', () => {
     const { next } = shapeDashboardMilestones([badge(1, 0, 0), badge(2, 3, 1, { icon: undefined })]);
     assert.deepEqual(next.map((b) => [b.badgeId, b.icon]), [[2, null]]);
+  });
+});
+
+describe('awardBadgesSafely (task 037, D3 and review)', () => {
+  test('awards every user, all at once', async () => {
+    const started = [];
+    let release;
+    const gate = new Promise((resolve) => { release = resolve; });
+    const done = awardBadgesSafely([7, 3], async (id) => { started.push(id); await gate; });
+    await Promise.resolve();
+    // Both started before either finished: the users don't wait for each other (review).
+    assert.deepEqual(started, [7, 3]);
+    release();
+    await done;
+  });
+
+  test("one user's failure doesn't stop the next or reject", async (t) => {
+    const calls = [];
+    const warn = t.mock.method(console, 'warn', () => {});
+    await awardBadgesSafely([7, 3], async (id) => {
+      calls.push(id);
+      if (id === 7) throw new Error('boom');
+    });
+    assert.deepEqual(calls, [7, 3]);
+    // The whole error (with its stack) is logged, not only the message (review).
+    assert.equal(warn.mock.callCount(), 1);
+    assert.ok(warn.mock.calls[0].arguments.some((a) => a instanceof Error && a.message === 'boom'));
+  });
+});
+
+describe('statFromAccount (task 036)', () => {
+  const GAME_TYPES = ['games_played', 'term_matching_played', 'grammar_quiz_played', 'pronunciation_played', 'perfect_score'];
+
+  test('gameStats as a JSON string or an object: the stored value; a missing key → 0', () => {
+    const stats = { games_played: 7, term_matching_played: 3, perfect_score: 1 };
+    for (const gameStats of [JSON.stringify(stats), stats]) {
+      assert.equal(statFromAccount({ gameStats, level: 4 }, 'games_played'), 7);
+      assert.equal(statFromAccount({ gameStats, level: 4 }, 'term_matching_played'), 3);
+      assert.equal(statFromAccount({ gameStats, level: 4 }, 'perfect_score'), 1);
+      assert.equal(statFromAccount({ gameStats, level: 4 }, 'grammar_quiz_played'), 0);
+    }
+  });
+
+  test('no gameStats → 0 for every game type', () => {
+    for (const gameStats of [null, undefined, '']) {
+      for (const type of GAME_TYPES) assert.equal(statFromAccount({ gameStats, level: 3 }, type), 0, `${type} / ${gameStats}`);
+    }
+  });
+
+  test('level_reached: the level, or 1 when it is not set', () => {
+    assert.equal(statFromAccount({ level: 6, gameStats: null }, 'level_reached'), 6);
+    assert.equal(statFromAccount({ level: null, gameStats: null }, 'level_reached'), 1);
+    assert.equal(statFromAccount({ level: 0, gameStats: null }, 'level_reached'), 1);
+  });
+
+  test('no account (no such user) → 0, including level_reached', () => {
+    for (const type of [...GAME_TYPES, 'level_reached']) assert.equal(statFromAccount(null, type), 0, type);
+  });
+
+  test('a type that is not in gameStats → 0', () => {
+    assert.equal(statFromAccount({ gameStats: '{"games_played":2}', level: 2 }, 'friends_count'), 0);
   });
 });

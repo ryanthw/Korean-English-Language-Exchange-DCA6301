@@ -113,3 +113,8 @@ export function nextDateIsoForWeekday(dayName: string): string {
   d.setDate(d.getDate() + add);
   return d.toISOString().slice(0, 10);
 }
+
+/** A comparable string for a set of grid keys, to tell whether the grid differs from what's saved. */
+export function availabilitySnapshot(keys: Set<string>): string {
+  return [...keys].sort().join('|');
+}

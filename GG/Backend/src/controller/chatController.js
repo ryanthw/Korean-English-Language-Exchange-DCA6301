@@ -1,36 +1,55 @@
 import ChatModel from '../models/ChatModel.js';
 import chatService from '../Service/chatService.js';
 
+// Express 4 doesn't catch errors from async handlers, so an uncaught one ends the process.
+// Logs err.message only: Sequelize errors carry the SQL.
+const serverError = (res, handler, err) => {
+  console.error(`[chat] ${handler} failed:`, err?.message || err);
+  return res.status(500).json({ message: 'Internal server error' });
+};
+
 let createChat = async (req, res) => {
-  let senderId = req.params.senderId;
-  let receiverId = req.params.receiverId;
-  console.log(senderId);
-  console.log(receiverId);
-  let message = await chatService.handleChatModel(senderId, receiverId);
-  console.log(message);
-  return res.status(200).json({
-    message: message.errMessage,
-    messageData: message.data ? message.data : {}
-  });
+  try {
+    let senderId = req.params.senderId;
+    let receiverId = req.params.receiverId;
+    console.log(senderId);
+    console.log(receiverId);
+    let message = await chatService.handleChatModel(senderId, receiverId);
+    console.log(message);
+    return res.status(200).json({
+      message: message.errMessage,
+      messageData: message.data ? message.data : {}
+    });
+  } catch (err) {
+    return serverError(res, 'createChat', err);
+  }
 };
 
 let findChats = async (req, res) => {
-  let userId = req.params.userId;
-  let messageData = await chatService.handleFindChats(userId);
-  return res.status(200).json({
-    message: messageData.errMessage,
-    chatsData: messageData.data ? messageData.data : {}
-  });
+  try {
+    let userId = req.params.userId;
+    let messageData = await chatService.handleFindChats(userId);
+    return res.status(200).json({
+      message: messageData.errMessage,
+      chatsData: messageData.data ? messageData.data : {}
+    });
+  } catch (err) {
+    return serverError(res, 'findChats', err);
+  }
 };
 
 let findChat = async (req, res) => {
-  let senderId = req.params.senderId;
-  let receiverId = req.params.receiverId;
-  let messageData = await chatService.handleFindChat(senderId, receiverId);
-  return res.status(200).json({
-    message: messageData.errMessage,
-    chatsData: messageData.data ? messageData.data : {}
-  });
+  try {
+    let senderId = req.params.senderId;
+    let receiverId = req.params.receiverId;
+    let messageData = await chatService.handleFindChat(senderId, receiverId);
+    return res.status(200).json({
+      message: messageData.errMessage,
+      chatsData: messageData.data ? messageData.data : {}
+    });
+  } catch (err) {
+    return serverError(res, 'findChat', err);
+  }
 };
 
 
@@ -65,7 +84,7 @@ let updatePrivacy = async (req, res) => {
       data: { chatId: chat.id, aiAccessAllowed: chat.aiAccessAllowed }
     });
   } catch (e) {
-    return res.status(500).json({ message: e?.message || 'Internal error' });
+    return serverError(res, 'updatePrivacy', e);
   }
 };
 
@@ -76,7 +95,7 @@ let getChatById = async (req, res) => {
     if (!chat) return res.status(404).json({ message: 'Chat not found' });
     return res.status(200).json({ message: 'OK', data: chat });
   } catch (e) {
-    return res.status(500).json({ message: e?.message || 'Internal error' });
+    return serverError(res, 'getChatById', e);
   }
 };
 

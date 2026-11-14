@@ -1,0 +1,117 @@
+import { useId, useState, type ReactNode } from 'react';
+import { ChevronDown, PencilLine } from 'lucide-react';
+import type { TutorFeedbackType, TutorMessage, TutorNewWord } from '../../../api/tutor';
+import { useLanguage } from '../../context/LanguageContext';
+import { TutorAvatar } from './TutorAvatar';
+
+// One chat bubble, in the Chat.tsx style. Learner bubbles show the corrected text with an icon and
+// the word "Correction" (never colour alone, ui-spec) and an expandable feedback list.
+// `actions` is the slot for D6KELE-31's replay/stop buttons on assistant messages.
+
+const TYPE_LABEL: Record<TutorFeedbackType, [string, string]> = {
+  grammar: ['Grammar', '문법'],
+  vocabulary: ['Vocabulary', '어휘'],
+  spelling: ['Spelling', '맞춤법'],
+};
+
+interface Props {
+  message: Pick<TutorMessage, 'role' | 'content' | 'correctedText' | 'feedback'> & { id?: number | string };
+  /** Assistant messages only. */
+  actions?: ReactNode;
+  /** New-word chips under a tutor reply. */
+  vocabulary?: TutorNewWord[];
+  /** Learner bubble that is still waiting for the reply. */
+  sending?: boolean;
+}
+
+export function TutorMessageBubble({ message, actions, vocabulary, sending }: Props) {
+  const { t } = useLanguage();
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
+  const isOwn = message.role === 'user';
+  const corrected =
+    isOwn && message.correctedText && message.correctedText.trim() !== message.content.trim()
+      ? message.correctedText
+      : null;
+  const feedback = isOwn ? message.feedback ?? [] : [];
+
+  if (!isOwn) {
+    return (
+      <div className="flex items-end gap-2">
+        <TutorAvatar size={28} />
+        <div className="flex min-w-0 max-w-[78%] flex-col items-start gap-1">
+          <div className="rounded-2xl rounded-bl-md bg-neutral-100 px-4 py-3 text-neutral-900">
+            <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{message.content}</p>
+          </div>
+          {actions ? <div className="flex items-center gap-1 px-1">{actions}</div> : null}
+          {vocabulary && vocabulary.length > 0 ? (
+            <ul className="flex flex-wrap gap-1.5 px-1" aria-label={t('New words', '새 단어')}>
+              {vocabulary.map((w) => (
+                <li
+                  key={w.term}
+                  className="rounded-full border border-violet-200 bg-violet-50 px-2.5 py-0.5 text-xs text-violet-900"
+                >
+                  <span className="font-medium">{w.term}</span>
+                  <span className="text-violet-700"> · {w.translation}</span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className={`flex flex-col items-end ${sending ? 'opacity-70' : ''}`}>
+      <div className="max-w-[78%] rounded-2xl rounded-br-md bg-blue-600 px-4 py-3 text-white">
+        {corrected ? (
+          <p className="mb-1 flex items-center gap-1 text-xs font-semibold text-blue-100">
+            <PencilLine className="h-3.5 w-3.5" aria-hidden />
+            {t('Correction', '교정')}
+          </p>
+        ) : null}
+        <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{corrected ?? message.content}</p>
+        {feedback.length > 0 || corrected ? (
+          <>
+            <button
+              type="button"
+              onClick={() => setOpen((v) => !v)}
+              aria-expanded={open}
+              aria-controls={panelId}
+              className="mt-2 flex items-center gap-1 rounded text-xs text-blue-100 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            >
+              <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
+              {t(`Feedback (${feedback.length})`, `피드백 (${feedback.length})`)}
+            </button>
+            {open ? (
+              <div id={panelId} className="mt-2 space-y-2 rounded-lg bg-white p-3 text-neutral-900">
+                {corrected ? (
+                  <p className="text-xs text-neutral-600">
+                    <span className="font-medium">{t('You wrote:', '입력한 문장:')}</span>{' '}
+                    <span className="break-words">{message.content}</span>
+                  </p>
+                ) : null}
+                {feedback.map((f, i) => (
+                  <div key={i} className="text-xs">
+                    <p className="font-semibold text-neutral-700">{t(...TYPE_LABEL[f.type] ?? [f.type, f.type])}</p>
+                    <p className="break-words">
+                      <span className="text-neutral-500 line-through">{f.original}</span>
+                      <span aria-hidden> → </span>
+                      <span className="sr-only">{t(' becomes ', ' → ')}</span>
+                      <span className="font-medium">{f.suggestion}</span>
+                    </p>
+                    {f.note ? <p className="mt-0.5 break-words text-neutral-600">{f.note}</p> : null}
+                  </div>
+                ))}
+              </div>
+            ) : null}
+          </>
+        ) : null}
+      </div>
+      {sending ? (
+        <p className="mt-1 px-1 text-[11px] text-neutral-400">{t('Sending…', '보내는 중…')}</p>
+      ) : null}
+    </div>
+  );
+}
