@@ -77,3 +77,10 @@ No backend files. No new dependencies.
 - **The slot contract may change** when D6KELE-15 is built. Part 1 keeps everything behind props, so only part 2's wiring would change. I'll share the props with Brock early.
 - **PR #39 may change** after its remaining manual checks; this branch takes those changes by merging `task/033-voice-module` in (no rebase, no force-push).
 - The draft error copy will change with D6KELE-9 and Dr. Kim's review.
+
+## Implementation notes (part 2)
+
+- **Wired into the seam #49 shipped**, which differs from the slot contract above (PR #46 review): `useTutorVoiceSlots(context)` in `components/tutor/voiceSlots.tsx` now returns the mic (`leadingControls`), the speaker toggle (`headerControls`, next to Save history, settles the D3 question in the 041 plan), Replay/Stop (`bubbleActions`) and `onReply`. Only that hook's body changed; `TutorChat` is untouched.
+- `useTutorVoice` takes the `TutorVoiceContext` as is: it sends through `context.send` (resolves `false` on a failed turn; the chat page shows its error banner and Retry, and the hook drops the pending latency sample) and saves the speaker setting itself with `updateSession(id, { voiceEnabled })`, then `context.setVoiceEnabled(...)`. `saveVoiceEnabled` / `onSend` are gone.
+- The sandbox and its dev-only route are deleted (D4).
+- **Gap (not changed, the context is D6KELE-15's):** the context has no "daily limit reached" or "ending" flag, so the mic stays enabled when the composer is disabled for those. A voice turn then fails with the same 429 banner a typed one would. Raise with Brock if it should be added to `TutorVoiceContext`.

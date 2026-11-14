@@ -5,8 +5,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '../../ui/tooltip';
 import { VOICE_LABELS } from './voiceMessages';
 import type { TutorVoice } from './useTutorVoice';
 
-// Mute/unmute spoken replies (task 037, D6KELE-31). Saved to the session's voiceEnabled by the
-// hook's saveVoiceEnabled, so it survives a reload. Disabled with an explanation when the browser
+// Mute/unmute spoken replies (task 037, D6KELE-31). Saved to the session's voiceEnabled (updateSession,
+// in useTutorVoice), so it survives a reload. Disabled with an explanation when the browser
 // has no voice for the target language (typing and reading still work).
 export function SpeakerToggle({ voice }: { voice: TutorVoice }) {
   const { t } = useLanguage();

@@ -1,7 +1,10 @@
 // State and wiring for the tutor's voice controls (task 037, D6KELE-31; features/voice.md → Behavior).
-// The chat page (D6KELE-15) passes its session fields and callbacks; the components in this folder
-// render what this hook returns. Only text leaves the browser: the transcript goes through onSend.
+// useTutorVoiceSlots (voiceSlots.tsx) passes the chat page's TutorVoiceContext; the components in
+// this folder render what this hook returns. Only text leaves the browser: the transcript goes
+// through context.send, and the speaker setting through updateSession.
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { updateSession } from '../../../../api/tutor';
+import type { TutorVoiceContext } from '../voiceSlots';
 import {
   cancelSpeech,
   isSttSupported,
@@ -32,26 +35,6 @@ export interface SpokenMessage {
   content: string;
 }
 
-export interface VoiceSendPayload {
-  content: string;
-  inputMode: 'voice';
-  speechDurationMs: number;
-}
-
-export interface UseTutorVoiceOptions {
-  sessionId: number | string;
-  /** The session's `targetLanguage` ('Korean' / 'English'). */
-  targetLanguage: string | null | undefined;
-  /** The session's saved `voiceEnabled`. */
-  voiceEnabled: boolean;
-  /** A reply is in flight: the mic can't start a new message (D6KELE-15 disables Send too). */
-  replyPending: boolean;
-  /** The composer's onSend (D6KELE-15 slot contract). */
-  onSend: (payload: VoiceSendPayload) => void | Promise<unknown>;
-  /** Saves `voiceEnabled` (wiring: `PATCH /api/tutor/sessions/:id`). Rejects on failure. */
-  saveVoiceEnabled: (enabled: boolean) => Promise<unknown>;
-}
-
 const NOTICE_KEY = 'langmatch.tutor.micNoticeAck';
 const autoOnKey = (sessionId: number | string) => `langmatch.tutor.voiceAutoOn.${sessionId}`;
 
@@ -76,7 +59,7 @@ const now = () => performance.now();
 /** How long a message next to the mic stays up. */
 const MESSAGE_MS = 6000;
 
-export function useTutorVoice({ sessionId, targetLanguage, voiceEnabled, replyPending, onSend, saveVoiceEnabled }: UseTutorVoiceOptions) {
+export function useTutorVoice({ sessionId, targetLanguage, voiceEnabled, replyPending, send, setVoiceEnabled }: TutorVoiceContext) {
   const lang = speechLangFor(targetLanguage);
   const sttSupported = isSttSupported();
 
@@ -99,8 +82,8 @@ export function useTutorVoice({ sessionId, targetLanguage, voiceEnabled, replyPe
   voiceOnRef.current = voiceOn;
   const speakTokenRef = useRef(0);
   const latencyRef = useRef<{ speechEnd: number } | null>(null);
-  const optionsRef = useRef({ onSend, saveVoiceEnabled });
-  optionsRef.current = { onSend, saveVoiceEnabled };
+  const contextRef = useRef({ sessionId, send, setVoiceEnabled });
+  contextRef.current = { sessionId, send, setVoiceEnabled };
 
   // Messages next to the mic go away by themselves; a blocked mic keeps its tooltip.
   useEffect(() => {
@@ -159,7 +142,10 @@ export function useTutorVoice({ sessionId, targetLanguage, voiceEnabled, replyPe
     setVoiceOnState(enabled);
     if (!enabled) stopSpeaking();
     try {
-      await optionsRef.current.saveVoiceEnabled(enabled);
+      const { sessionId: id, setVoiceEnabled: syncPage } = contextRef.current;
+      const res = await updateSession(id, { voiceEnabled: enabled });
+      // Keep the chat page's session in step; the server's value wins if it differs.
+      syncPage(res?.session?.voiceEnabled ?? enabled);
     } catch {
       if (!mountedRef.current) return;
       setVoiceOnState(previous);
@@ -194,7 +180,11 @@ export function useTutorVoice({ sessionId, targetLanguage, voiceEnabled, replyPe
     latencyRef.current = { speechEnd: estimatedSpeechEnd({ stoppedAt, endedBy, silenceMs: RECOGNITION_SETTINGS.silenceMs }) };
     setSending(true);
     try {
-      await optionsRef.current.onSend({ content, inputMode: 'voice', speechDurationMs: result.durationMs });
+      // On failure the chat page shows its error banner (with Retry); no reply, so no latency to log.
+      const ok = await contextRef.current.send({ content, inputMode: 'voice', speechDurationMs: result.durationMs });
+      if (!ok) latencyRef.current = null;
+    } catch {
+      latencyRef.current = null;
     } finally {
       if (mountedRef.current) setSending(false);
     }

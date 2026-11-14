@@ -17,8 +17,6 @@ import { AgoraCall } from './components/AgoraCall';
 import { Login } from './components/Login';
 import { Register } from './components/Register';
 import { IndexRedirect } from './components/IndexRedirect';
-// TEMPORARY (task 037): dev-only, see the route below. Tree-shaken out of production builds.
-import { VoiceSandbox } from './components/tutor/voice/VoiceSandbox';
 import { TutorHome } from './components/tutor/TutorHome';
 import { TutorChat } from './components/tutor/TutorChat';
 import { TutorSummary } from './components/tutor/TutorSummary';
@@ -32,9 +30,6 @@ export const router = createBrowserRouter([
       { index: true, Component: IndexRedirect },
       { path: 'login', Component: Login },
       { path: 'register', Component: Register },
-      // TEMPORARY (task 037 plan D4): dev-only voice sandbox, removed when the voice controls move
-      // into D6KELE-15's chat page. Not in production builds (import.meta.env.DEV is false there).
-      ...(import.meta.env.DEV ? [{ path: 'tutor/voice-sandbox', Component: VoiceSandbox }] : []),
       {
         Component: RequireAuthLayout,
         children: [
