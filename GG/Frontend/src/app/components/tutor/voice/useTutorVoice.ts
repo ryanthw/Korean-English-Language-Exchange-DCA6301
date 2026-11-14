@@ -161,13 +161,16 @@ export function useTutorVoice({ sessionId, targetLanguage, voiceEnabled, replyPe
     if (!listeningRef.current) return;
     listeningRef.current = false;
     setListening(false);
+    // TutorChat stays mounted from /tutor/1 to /tutor/2: a turn heard in one session must never be
+    // sent to the next one, even if the session changes while stopListening() is still settling.
+    const heardIn = contextRef.current.sessionId;
     let result;
     try {
       result = await stopListening();
     } catch {
       return; // the error was already reported through onError
     }
-    if (!mountedRef.current) return;
+    if (!mountedRef.current || contextRef.current.sessionId !== heardIn) return;
     const stoppedAt = now();
     setInterim('');
     if (!send) return;

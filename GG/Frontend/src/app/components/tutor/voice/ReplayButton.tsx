@@ -18,6 +18,8 @@ export function ReplayButton({ voice, message }: { voice: TutorVoice; message: S
       variant="ghost"
       className="h-7 px-2 text-xs text-muted-foreground"
       aria-pressed={speaking}
+      // Not while the mic is open: the reply would be picked up and end up in the learner's transcript.
+      disabled={voice.listening}
       onClick={() => (speaking ? voice.stopSpeaking() : void voice.replay(message))}
     >
       {speaking ? <Square aria-hidden /> : <Volume2 aria-hidden />}
