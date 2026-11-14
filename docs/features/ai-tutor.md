@@ -5,7 +5,7 @@ Requirement R-05, Iteration Plan Feature 2 (User Stories 1 and 2).
 > **US1:** As a language learner, I want to have a natural conversation with an AI tutor in my target language when none of my friends are online, so that I can keep practicing speaking whenever I want.
 > **US2:** As a language learner, I want the tutor to correct my mistakes and summarize what I learned, so that practicing with it actually improves my language skills.
 
-Sources: DDD Table 2, Figure 6, the "sending a message to the AI Tutor" example. Data: [data-model.md](../data-model.md). Endpoints: [api.md](../api.md). Security: [security.md](../security.md). Content (persona, scenario prompts, summary format, open questions G1–G12): [research/tutor-scenarios.md](../research/tutor-scenarios.md) (D6KELE-29; draft until Dr. Kim's review is recorded there).
+Sources: DDD Table 2, Figure 6, the "sending a message to the AI Tutor" example. Data: [data-model.md](../data-model.md). Endpoints: [api.md](../api.md). Security: [security.md](../security.md). Content (persona, scenario prompts, summary format, open questions G1–G12): [research/tutor-scenarios.md](../research/tutor-scenarios.md) (D6KELE-29; reviewed by Dr. Kim 2026-11-13, D6KELE-64: section 7 there).
 
 ## Purpose
 
