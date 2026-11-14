@@ -55,7 +55,9 @@ describe('scheduleMeeting tool → activity feed', () => {
 
   test('no event when the meeting isn’t created', async (t) => {
     t.mock.method(console, 'error', () => {});
-    const { create } = stub(t, { createMeeting: async () => { throw new Error('Duplicate entry'); } });
+    // What Model.create throws on MySQL's ER_DUP_ENTRY: the message is "Validation error".
+    const duplicate = new db.Sequelize.UniqueConstraintError({ message: 'Validation error' });
+    const { create } = stub(t, { createMeeting: async () => { throw duplicate; } });
     const result = await scheduleMeeting({ userId: ME, targetUserName: 'Bob Builder' });
     assert.equal(result.error, 'Meeting already exists');
     assert.equal(create.mock.callCount(), 0);

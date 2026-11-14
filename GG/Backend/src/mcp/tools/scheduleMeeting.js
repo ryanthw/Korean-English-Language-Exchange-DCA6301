@@ -247,8 +247,9 @@ export async function scheduleMeeting(args) {
         }
       };
     } catch (createError) {
-      // Check if it's a duplicate meeting error
-      if (createError.message && createError.message.includes('Duplicate')) {
+      // A duplicate meeting (meeting_slot_unique). Model.create throws a UniqueConstraintError,
+      // whose message is "Validation error", not MySQL's "Duplicate entry …".
+      if (createError instanceof db.Sequelize.UniqueConstraintError || createError.message?.includes('Duplicate')) {
         return {
           error: "Meeting already exists",
           details: `A meeting with ${targetUser.firstName} ${targetUser.lastName} at this time already exists.`
