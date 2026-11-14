@@ -570,6 +570,9 @@ export async function sendMessage(userId, rawId, body, { at = new Date() } = {})
       tutorSessions: firstLearnerMessage ? 1 : 0,
       xpEarned: xp,
       tutorXpEarned: xp,
+      // Voice only (task 033): the browser-reported duration, already validated by parseMessage
+      // (an integer, 0..MAX_SPEECH_DURATION_MS). No audio reaches the server; recordActivity drops 0.
+      speakingSeconds: input.inputMode === 'voice' ? Math.round((input.speechDurationMs ?? 0) / 1000) : 0,
     }, { transaction, at });
 
     return {

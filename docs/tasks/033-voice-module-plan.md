@@ -51,3 +51,10 @@ Task: [033-voice-module.md](033-voice-module.md) · Jira D6KELE-20
 - **D6KELE-9 isn't finished**, so D3/D6/D7 may change after the Safari and phone runs; they're isolated in `voiceUtils.ts` constants and pure functions to keep that cheap.
 - **The 1.5 s silence timer** adds to the ≈ 5 s budget; if the team prefers faster sends, it's one constant (1.0 s risks cutting slow speakers).
 - **iOS can't be checked by me**; the iPhone row depends on a teammate.
+
+## Implementation notes (part 2, backend)
+
+- **Shipped in PR #39, not a separate PR (changes D1).** PR #31 merged on 2026-11-09 and the #39 review asked for AC5 before merge, so the backend line went on `task/033-voice-module` (after merging `main` in).
+- `tutorService.sendMessage` adds `speakingSeconds: Math.round(speechDurationMs / 1000)` to its existing `recordActivity` call, inside the turn's transaction (so a failed AI call records nothing). Text messages and voice messages without a duration add 0.
+- Tests (`test/tutor.http.test.js`): 4200 ms → +4, text → +0, 400 ms / no duration → +0, a failed turn → +0, the 10-minute maximum → +600; the 400 cases now also cover a duration over the maximum, a non-integer and a string.
+- **Security:** identity is `req.user.id` from the session and `ownedSession` gives 403/404, as before. No audio, only the number. The duration is browser-reported and can't be checked on the server (no audio by design), so a learner could add up to 600 s per message (at most 50 messages a day). Nothing reads `speakingSeconds` yet; if the dashboard or badges start to, decide whether a plausibility cap is needed.
