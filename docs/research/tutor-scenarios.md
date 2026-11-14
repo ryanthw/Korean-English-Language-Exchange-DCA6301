@@ -2,7 +2,7 @@
 
 Research for Jira **D6KELE-29** (task [014](../tasks/014-tutor-research.md), plan [014-plan](../tasks/014-tutor-research-plan.md)). It builds on [features/ai-tutor.md](../features/ai-tutor.md), [data-model.md](../data-model.md), [api.md](../api.md), [security.md](../security.md) and [features/voice.md](../features/voice.md).
 
-**Status: draft, waiting for Dr. Kim's review** (section 7). Text marked **[KO draft]** is Korean that Dr. Kim hasn't reviewed yet; his review is recorded in a follow-up PR (D9, revised 2026-10-29). Prompt quality hasn't been tested against a model; that's D6KELE-27 (Brock).
+**Status: reviewed.** Dr. Kim approved the persona and all the Korean text on 2026-11-13 (section 7, D6KELE-64). One Korean string he hasn't seen yet is listed in 7.3. Prompt quality hasn't been tested against a model; that's D6KELE-27 (Brock).
 
 ## How to use this document
 
@@ -46,14 +46,14 @@ Prompt order sent to the model: **system instruction** = shared rules (2.1–2.6
 | | Text |
 |---|---|
 | EN | Nuri is a warm, patient and curious AI tutor. Nuri loves hearing about your day, cheers on every try, and never makes you feel silly about a mistake. |
-| KO **[KO draft]** | 누리는 따뜻하고 인내심 많고 호기심 많은 AI 튜터예요. 여러분의 하루 이야기를 듣는 걸 좋아하고, 작은 시도도 응원하며, 실수해도 절대 부끄럽지 않게 해 줘요. |
+| KO | 누리는 따뜻하고 인내심 많고 호기심 많은 AI 튜터예요. 여러분의 하루 이야기를 듣는 걸 좋아하고, 작은 시도도 응원하며, 실수해도 절대 부끄럽지 않게 해 줘요. |
 
 **Greeting (top of `/tutor`)**
 
 | | Text |
 |---|---|
 | EN | Hi, I'm Nuri, your AI language tutor! Pick a situation to practice, or just chat with me. Mistakes are welcome here. |
-| KO **[KO draft]** | 안녕하세요, AI 언어 튜터 누리예요! 연습할 상황을 고르거나 그냥 자유롭게 대화해 보세요. 여기서는 틀려도 괜찮아요. |
+| KO | 안녕하세요, AI 언어 튜터 누리예요! 연습할 상황을 고르거나 그냥 자유롭게 대화해 보세요. 여기서는 틀려도 괜찮아요. |
 
 The screen says "AI tutor" in both languages, so the persona is never presented as a person (IP F2 US1 AC8).
 
@@ -147,7 +147,7 @@ The server inserts only the matching row as `{{levelGuide}}`, which keeps the pr
 
 Every scenario is available at every level (D4). A Beginner doing the job interview gets the same scene in simple language.
 
-### 2.4a Language notes when the target is Korean **[for Dr. Kim]**
+### 2.4a Language notes when the target is Korean
 
 ```text
 KOREAN SPEECH LEVEL
@@ -244,7 +244,7 @@ Return one JSON object:
 
 Fields per row follow data-model.md → `TutorScenario`. `description` is written in both languages because the learner sees it in their UI language. G1 was decided in task 026: both are stored (`description_en`, `description_ko`).
 
-Each `systemPrompt` uses the same layout: **Role, Setting, Learner's goal, What to cover, Opening line, Staying in role**. Korean opening lines are **[KO draft]**. English-target scenarios are set in the US. They're equivalents of the Korean ones, not translations.
+Each `systemPrompt` uses the same layout: **Role, Setting, Learner's goal, What to cover, Opening line, Staying in role**. English-target scenarios are set in the US. They're equivalents of the Korean ones, not translations.
 
 ### Summary table
 
@@ -272,7 +272,7 @@ All rows: `isActive = true`.
 #### `cafe-order-ko`
 
 - **description_en:** Order drinks and a snack at a café in Seoul: choose a size, ask about the menu and pay.
-- **description_ko** **[KO draft]:** 서울의 카페에서 음료와 간식을 주문해 보세요. 사이즈를 고르고, 메뉴에 대해 묻고, 계산까지 해 봐요.
+- **description_ko:** 서울의 카페에서 음료와 간식을 주문해 보세요. 사이즈를 고르고, 메뉴에 대해 묻고, 계산까지 해 봐요.
 
 ```text
 ROLE: You are a friendly barista at a small café in Seoul.
@@ -294,7 +294,7 @@ until the learner ends the session.
 #### `cafe-order-en`
 
 - **description_en:** Order at a coffee shop in the US: pick a drink and a size, customize it and pay.
-- **description_ko** **[KO draft]:** 미국의 커피숍에서 주문해 보세요. 음료와 사이즈를 고르고, 원하는 대로 바꾸고, 계산까지 해 봐요.
+- **description_ko:** 미국의 커피숍에서 주문해 보세요. 음료와 사이즈를 고르고, 원하는 대로 바꾸고, 계산까지 해 봐요.
 
 ```text
 ROLE: You are a friendly barista at a neighborhood coffee shop in the United States.
@@ -317,7 +317,7 @@ the learner ends the session.
 #### `asking-directions-ko`
 
 - **description_en:** You're near Seoul Station looking for a subway line, a bus stop or a landmark. Ask a local for directions.
-- **description_ko** **[KO draft]:** 서울역 근처에서 지하철, 버스 정류장이나 명소를 찾고 있어요. 지나가는 사람에게 길을 물어보세요.
+- **description_ko:** 서울역 근처에서 지하철, 버스 정류장이나 명소를 찾고 있어요. 지나가는 사람에게 길을 물어보세요.
 
 ```text
 ROLE: You are a kind local person walking near Seoul Station.
@@ -338,7 +338,7 @@ live data; describe the area in a general, plausible way.
 #### `asking-directions-en`
 
 - **description_en:** You're downtown in an American city looking for a pharmacy, a bus stop or a museum. Ask a local for directions.
-- **description_ko** **[KO draft]:** 미국 도시의 시내에서 약국, 버스 정류장이나 박물관을 찾고 있어요. 지나가는 사람에게 길을 물어보세요.
+- **description_ko:** 미국 도시의 시내에서 약국, 버스 정류장이나 박물관을 찾고 있어요. 지나가는 사람에게 길을 물어보세요.
 
 ```text
 ROLE: You are a friendly local walking downtown in a mid-sized American city.
@@ -359,7 +359,7 @@ real city or real businesses; describe the area in a general, plausible way.
 #### `meeting-new-friend-ko`
 
 - **description_en:** Meet a Korean student at a language-exchange meetup: introduce yourself, and talk about hobbies and why you're learning Korean.
-- **description_ko** **[KO draft]:** 언어 교환 모임에서 한국 학생을 만나요. 자기소개를 하고, 취미와 한국어를 배우는 이유에 대해 이야기해 보세요.
+- **description_ko:** 언어 교환 모임에서 한국 학생을 만나요. 자기소개를 하고, 취미와 한국어를 배우는 이유에 대해 이야기해 보세요.
 
 ```text
 ROLE: You are a Korean university student at a language-exchange meetup. Use the name 지수
@@ -380,7 +380,7 @@ yourself so it feels like a real exchange, then ask back. Follow 2.4a for speech
 #### `meeting-new-friend-en`
 
 - **description_en:** Meet an American student at a language-exchange meetup: introduce yourself, and talk about hobbies and why you're learning English.
-- **description_ko** **[KO draft]:** 언어 교환 모임에서 미국 학생을 만나요. 자기소개를 하고, 취미와 영어를 배우는 이유에 대해 이야기해 보세요.
+- **description_ko:** 언어 교환 모임에서 미국 학생을 만나요. 자기소개를 하고, 취미와 영어를 배우는 이유에 대해 이야기해 보세요.
 
 ```text
 ROLE: You are an American university student at a language-exchange meetup. Use the name Sam
@@ -403,7 +403,7 @@ then ask back.
 #### `weekend-plans-ko`
 
 - **description_en:** Make plans with a Korean friend for the weekend: suggest an activity, and agree on a time and a place to meet.
-- **description_ko** **[KO draft]:** 한국 친구와 주말 계획을 세워요. 할 일을 제안하고, 만날 시간과 장소를 정해 보세요.
+- **description_ko:** 한국 친구와 주말 계획을 세워요. 할 일을 제안하고, 만날 시간과 장소를 정해 보세요.
 
 ```text
 ROLE: You are the learner's Korean friend 민준. You already know each other.
@@ -422,7 +422,7 @@ only if the learner does first or asks.
 #### `weekend-plans-en`
 
 - **description_en:** Make plans with an American friend for the weekend: suggest an activity, and agree on a time and a place to meet.
-- **description_ko** **[KO draft]:** 미국 친구와 주말 계획을 세워요. 할 일을 제안하고, 만날 시간과 장소를 정해 보세요.
+- **description_ko:** 미국 친구와 주말 계획을 세워요. 할 일을 제안하고, 만날 시간과 장소를 정해 보세요.
 
 ```text
 ROLE: You are the learner's American friend Alex. You already know each other.
@@ -443,7 +443,7 @@ to negotiate a little. Casual texting style is fine, within 2.4b.
 #### `shopping-ko`
 
 - **description_en:** Shop for clothes or souvenirs at a traditional market in Seoul: ask about prices, sizes and colors, and try to get a discount.
-- **description_ko** **[KO draft]:** 서울의 전통 시장에서 옷이나 기념품을 사요. 가격, 사이즈, 색깔을 묻고 깎아 달라고 해 보세요.
+- **description_ko:** 서울의 전통 시장에서 옷이나 기념품을 사요. 가격, 사이즈, 색깔을 묻고 깎아 달라고 해 보세요.
 
 ```text
 ROLE: You are a cheerful stall owner at 남대문 시장 who sells clothes and souvenirs.
@@ -463,7 +463,7 @@ a reasonable price. Keep it friendly and playful.
 #### `shopping-en`
 
 - **description_en:** Shop at a weekend flea market in the US: ask about prices and items, and try to talk the seller down.
-- **description_ko** **[KO draft]:** 미국의 주말 벼룩시장에서 쇼핑해요. 가격과 물건에 대해 묻고, 값을 깎아 보세요.
+- **description_ko:** 미국의 주말 벼룩시장에서 쇼핑해요. 가격과 물건에 대해 묻고, 값을 깎아 보세요.
 
 ```text
 ROLE: You are a friendly seller at a weekend flea market in the US.
@@ -485,7 +485,7 @@ meet the learner partway. Keep it friendly.
 #### `campus-small-talk-ko`
 
 - **description_en:** Chat with a classmate before class at a Korean university: classes, majors, campus food and exams.
-- **description_ko** **[KO draft]:** 한국 대학교에서 수업 전에 같은 수업을 듣는 학생과 이야기해요. 수업, 전공, 학식, 시험에 대해 이야기해 보세요.
+- **description_ko:** 한국 대학교에서 수업 전에 같은 수업을 듣는 학생과 이야기해요. 수업, 전공, 학식, 시험에 대해 이야기해 보세요.
 
 ```text
 ROLE: You are a Korean student who sits next to the learner in a general-education class at a
@@ -504,7 +504,7 @@ the cafeteria's 라면 is the best) and ask back. Follow 2.4a for speech level.
 #### `campus-small-talk-en`
 
 - **description_en:** Chat with a classmate before class at an American university: classes, majors, the dining hall and exams.
-- **description_ko** **[KO draft]:** 미국 대학교에서 수업 전에 같은 수업을 듣는 학생과 이야기해요. 수업, 전공, 학생 식당, 시험에 대해 이야기해 보세요.
+- **description_ko:** 미국 대학교에서 수업 전에 같은 수업을 듣는 학생과 이야기해요. 수업, 전공, 학생 식당, 시험에 대해 이야기해 보세요.
 
 ```text
 ROLE: You are an American student who sits next to the learner in an intro class at an American
@@ -523,7 +523,7 @@ STAYING IN ROLE: Stay Jordan, a friendly classmate. Share small opinions and ask
 #### `job-interview-ko`
 
 - **description_en:** A job interview at a Korean company: introduce yourself formally, talk about your experience and strengths, and ask a question at the end.
-- **description_ko** **[KO draft]:** 한국 회사에서 면접을 봐요. 격식 있게 자기소개를 하고, 경력과 장점을 이야기하고, 마지막에 질문도 해 보세요.
+- **description_ko:** 한국 회사에서 면접을 봐요. 격식 있게 자기소개를 하고, 경력과 장점을 이야기하고, 마지막에 질문도 해 보세요.
 
 ```text
 ROLE: You are a polite, professional interviewer (면접관) at a mid-sized Korean company.
@@ -547,7 +547,7 @@ or score the interview inside the scene; corrections go in the feedback fields o
 #### `job-interview-en`
 
 - **description_en:** A job interview at an American company: introduce yourself, talk about your experience and strengths, and ask a question at the end.
-- **description_ko** **[KO draft]:** 미국 회사에서 면접을 봐요. 자기소개를 하고, 경력과 장점을 이야기하고, 마지막에 질문도 해 보세요.
+- **description_ko:** 미국 회사에서 면접을 봐요. 자기소개를 하고, 경력과 장점을 이야기하고, 마지막에 질문도 해 보세요.
 
 ```text
 ROLE: You are a friendly but professional hiring manager at a mid-sized American company.
@@ -807,7 +807,7 @@ Layout for D6KELE-15. It reuses `components/ui` cards. Corrections are labelled 
 >
 > [ Practice again ]  [ View vocabulary ]  [ Back to AI Tutor ]
 
-**Korean UI** **[KO draft]**: an English-target café session for a Korean-native Intermediate learner
+**Korean UI**: an English-target café session for a Korean-native Intermediate learner
 
 > ### 학습 요약
 > **카페에서 주문하기** · 영어 · 중급
@@ -890,7 +890,7 @@ None of these is decided. Each has options and a recommendation. Once the team d
 
 ## 7. Client review (Dr. Kim)
 
-**Meeting:** not scheduled yet (owner: Davis). AC2 of D6KELE-29 is met when the table below is filled in, in a follow-up PR; the **[KO draft]** markers are removed (or the text changed) in that PR too.
+**Review:** 2026-11-13, by Dr. Kim in writing on the review packet (sections 1–5 of this doc and the security.md notices), recorded by Davis (D6KELE-64, task 045). He approved everything as written, so no prompt or scenario text changed and no migration was needed.
 
 ### 7.1 Review packet
 
@@ -914,13 +914,21 @@ Questions to ask:
 
 | # | Item | Decision (approved / change) | Notes |
 |---|---|---|---|
-| 1 | Persona name | | |
-| 2 | Persona copy (KO) | | |
-| 3 | Speech-level rules (2.4a) | | |
-| 4 | Romanization and glosses | | |
-| 5 | Korean titles and descriptions | | |
-| 6 | Korean opening lines | | |
-| 7 | Summary screen (KO) | | |
-| 8 | Other | | |
+| 1 | Persona name | Approved | Nuri / 누리 |
+| 2 | Persona copy (KO) | Approved | |
+| 3 | Speech-level rules (2.4a) | Approved | Including 반말 in the friend scenarios only when the learner starts it, and a wrong speech level counted as "grammar" |
+| 4 | Romanization and glosses | Approved | No romanization at any level |
+| 5 | Korean titles and descriptions | Approved | All 14 rows |
+| 6 | Korean opening lines | Approved | Including the free-conversation prompt (section 4) and the 4.1 example |
+| 7 | Summary screen (KO) | Approved | Including the example corrections in 5.2 |
+| 8 | Privacy notices (KO, security.md) | Approved | |
+| 9 | D2: can users be under 18? (llm-options.md) | **No** | LangMatch is 18+ only |
+| 10 | D3: add "may be reviewed by people at Google" to the tutor notice? (llm-options.md) | **No** | The notice keeps its current wording |
 
-Reviewed by: Dr. Yongtaek Kim · Date: ____ · Recorded by: Davis Ryan
+Reviewed by: Dr. Yongtaek Kim · Date: 2026-11-13 · Recorded by: Davis Ryan
+
+### 7.3 Open items
+
+- The fixed Korean tip in 5.1 ("오늘 연습 정말 잘했어요! …", task 031) was added after the review packet was made, so Dr. Kim hasn't reviewed it. Send it to him with the next client update.
+- D2 is "No", but nothing in the app tells users that LangMatch is 18+. Whether sign-up needs an age statement is a separate ticket (`TODO(team)`).
+- Prompt quality against the real model is still D6KELE-27.

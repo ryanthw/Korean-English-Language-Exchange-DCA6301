@@ -49,9 +49,9 @@ Source: DDD "Security and Privacy Considerations" (System Architecture) and "Sec
 - **Data minimization (tutor):** send only conversation text, scenario prompt, target language and proficiency. **Never names, emails, or other profile fields.**
 - **Prompts are assembled server-side.** The client sends only `content`. `systemPrompt` never leaves the server. User text is placed in the user turn, never concatenated into system instructions (prompt-injection mitigation).
 - **Consent flags:** `ChatModel.aiAccessAllowed` and `Transcripts.aiAccess` must be true before chat/transcript content is sent to Gemini (`privacyService.assertAIAllowed`). Target: `aiAccessAllowed` becomes true only after **both** participants opt in.
-- **Notices (UI)** (wording approved 2026-10-11; Korean drafts **pending Dr. Kim's review**):
+- **Notices (UI)** (English wording approved by the team 2026-10-11; Korean approved by Dr. Kim 2026-11-13, D6KELE-64. He also decided not to add a "may be reviewed by people at Google" sentence: llm-options.md D3):
 
-  | Where | English | Korean (draft) |
+  | Where | English | Korean |
   |---|---|---|
   | AI Tutor screen (first visit) and AI Assistant voice recorder | Your conversations with the AI Tutor are processed by Google's Gemini AI. Please don't share personal information such as your full name, phone number, or address. | AI 튜터와의 대화는 Google의 Gemini AI가 처리합니다. 실명, 전화번호, 주소 등 개인정보는 공유하지 마세요. |
   | Before first microphone use | Your browser converts your speech to text. In some browsers (such as Chrome), this happens on the browser company's servers. LangMatch never receives or stores your audio. | 음성은 브라우저가 텍스트로 변환합니다. 일부 브라우저(예: Chrome)에서는 이 변환이 브라우저 회사의 서버에서 이루어집니다. LangMatch는 사용자의 음성을 받거나 저장하지 않습니다. |
