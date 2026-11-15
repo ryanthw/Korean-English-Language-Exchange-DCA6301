@@ -103,6 +103,20 @@ describe('without a session', () => {
     assert.equal((await callApi('POST', '/api/v1/register', { body: {} })).status, 400);
   });
 
+  test('register: a first name is required and names are capped at 255 characters (D6KELE-34)', async () => {
+    const base = { email: 'never-saved@example.test', password: 'Test-password-1' };
+    for (const body of [
+      { ...base, lastName: 'Kim' },
+      { ...base, firstName: '   ', lastName: 'Kim' },
+      { ...base, firstName: 'a'.repeat(256) },
+      { ...base, firstName: 'Alex', lastName: 'k'.repeat(256) },
+    ]) {
+      const res = await callApi('POST', '/api/v1/register', { body });
+      assert.equal(res.status, 400, JSON.stringify(body).slice(0, 60));
+      assert.equal((await res.json()).errorCode, 1);
+    }
+  });
+
   test('GET /api/auth/me → 401', async () => {
     const res = await callApi('GET', '/api/auth/me');
     assert.equal(res.status, 401);
@@ -258,6 +272,19 @@ describe('with MySQL (register, login, /me, delete)', { skip: hasDb ? false : 'D
     assert.match(raw, /HttpOnly/i);
     assert.match(raw, /SameSite=Lax/i);
     assert.equal(hasPasswordLeak(users.A.registerBody), false);
+  });
+
+  test('register accepts a one-word name such as 김민수 (no last name; D6KELE-34)', async () => {
+    const email = `auth-test-oneword-${stamp}@example.test`;
+    const res = await callApi('POST', '/api/v1/register', {
+      body: { firstName: ' 김민수 ', lastName: '', email, password },
+    });
+    const body = await res.json();
+    assert.equal(body.errorCode, 0, body.message);
+    users.oneWord = { id: body.id, email };
+    const saved = await db.UserAccount.findByPk(body.id);
+    assert.equal(saved.firstName, '김민수');
+    assert.equal(saved.lastName, '');
   });
 
   test('login sets the cookie; /me returns the user without a password', async () => {
