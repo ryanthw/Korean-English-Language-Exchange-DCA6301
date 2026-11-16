@@ -74,7 +74,7 @@ Source: DDD "Security and Privacy Considerations" (System Architecture) and "Sec
 ## Secrets and configuration
 
 - Secrets live only in server environment variables (Plesk) or a local, **untracked** `GG/Backend/.env`. Template: `GG/Backend/.env.example`.
-- ⚠️ **v5 committed `GG/Backend/.env` to git**, including live Gemini/Agora keys and DB credentials (the file also contains merge-conflict markers). This branch removes it from tracking. **The team must rotate those keys** (Google AI Studio, Agora console, Plesk DB password) because they remain in git history.
+- ⚠️ **v5 committed `GG/Backend/.env` to git**, including live Gemini/Agora keys and DB credentials (the file also contains merge-conflict markers). This branch removes it from tracking. Those keys remain in git history, so **they were rotated** (D6KELE-72): production has run on team-owned secrets since 2026-11-15 (a Google AI Studio project under `langmatch.dca6301@gmail.com`, a team Agora project, a new Plesk DB password). Where each secret lives on the server: development.md → "Build and deploy (Plesk)". **Still to do:** revoke the old v5 Gemini key, Agora project and DB credentials (D6KELE-72).
 - Never commit `.env`, keys, tokens, DB dumps with real user data, or `uploads/`.
 
 ## Transport
