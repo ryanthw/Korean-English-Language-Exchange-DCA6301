@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "verify": "npm run build && npm run typecheck",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "check:contrast": "node scripts/check-contrast.mjs"
   },
   "dependencies": {
     "@emotion/react": "11.14.0",
