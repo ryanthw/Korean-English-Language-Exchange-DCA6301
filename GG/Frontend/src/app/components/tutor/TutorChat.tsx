@@ -67,6 +67,8 @@ export function TutorChat() {
   const [savingHistory, setSavingHistory] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
   const lastFailed = useRef<TutorSendPayload | null>(null);
+  // Messages that came with the session load show at once; only later tutor replies animate in (task 052).
+  const loadedIds = useRef<ReadonlySet<number>>(new Set());
 
   const load = useCallback(async () => {
     if (id === null) {
@@ -77,6 +79,7 @@ export function TutorChat() {
     try {
       const res = await getTutorSession(id);
       setSession(res.session);
+      loadedIds.current = new Set((res.messages ?? []).map((m) => m.id));
       setMessages(res.messages ?? []);
       setLoadState('ready');
     } catch (err) {
@@ -289,10 +292,12 @@ export function TutorChat() {
             message={m}
             vocabulary={vocab[m.id]}
             actions={m.role === 'assistant' ? slots.bubbleActions?.(m) : undefined}
+            // The saved learner message replaces the pending bubble, which already animated in.
+            animateIn={m.role === 'assistant' && !loadedIds.current.has(m.id)}
           />
         ))}
         {pendingText !== null ? (
-          <TutorMessageBubble message={{ role: 'user', content: pendingText, correctedText: null, feedback: [] }} sending />
+          <TutorMessageBubble message={{ role: 'user', content: pendingText, correctedText: null, feedback: [] }} sending animateIn />
         ) : null}
         {replyPending ? <TypingIndicator /> : null}
         <div ref={endRef} />

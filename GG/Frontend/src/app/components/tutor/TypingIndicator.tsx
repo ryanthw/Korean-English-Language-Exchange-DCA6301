@@ -1,4 +1,7 @@
+import { motion } from 'motion/react';
 import { useLanguage } from '../../context/LanguageContext';
+import { DURATION_BASE, EASE_OUT } from '../motion/motionPresets';
+import { useMotionSafe } from '../motion/useMotionSafe';
 import { TUTOR_PERSONA } from './persona';
 import { TutorAvatar } from './TutorAvatar';
 
@@ -6,8 +9,16 @@ import { TutorAvatar } from './TutorAvatar';
 export function TypingIndicator() {
   const { t } = useLanguage();
   const name = t(...TUTOR_PERSONA.name);
+  const { reduced, transition } = useMotionSafe();
   return (
-    <div className="flex items-end gap-2" role="status" aria-live="polite">
+    <motion.div
+      className="flex items-end gap-2"
+      role="status"
+      aria-live="polite"
+      initial={reduced ? false : { opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={transition({ duration: DURATION_BASE, ease: EASE_OUT })}
+    >
       <TutorAvatar size={28} />
       <div className="rounded-2xl rounded-bl-md bg-neutral-100 px-4 py-3">
         <span className="sr-only">{t(`${name} is typing…`, `${name}가 입력 중이에요…`)}</span>
@@ -21,6 +32,6 @@ export function TypingIndicator() {
           ))}
         </span>
       </div>
-    </div>
+    </motion.div>
   );
 }

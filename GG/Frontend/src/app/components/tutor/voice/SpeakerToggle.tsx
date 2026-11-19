@@ -2,6 +2,7 @@ import { Volume2, VolumeX } from 'lucide-react';
 import { useLanguage } from '../../../context/LanguageContext';
 import { Button } from '../../ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../ui/tooltip';
+import { PRESS_CLASS } from '../../motion/motionPresets';
 import { VOICE_LABELS } from './voiceMessages';
 import type { TutorVoice } from './useTutorVoice';
 
@@ -22,6 +23,7 @@ export function SpeakerToggle({ voice }: { voice: TutorVoice }) {
             type="button"
             size="icon"
             variant="ghost"
+            className={PRESS_CLASS}
             aria-pressed={on}
             aria-label={label}
             disabled={noVoice || voice.ttsAvailable === null}

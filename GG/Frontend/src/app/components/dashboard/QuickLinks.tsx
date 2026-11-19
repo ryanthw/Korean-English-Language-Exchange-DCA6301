@@ -2,9 +2,11 @@ import { Link } from 'react-router';
 import { useLanguage } from '../../context/LanguageContext';
 import { Button } from '../ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
+import { LIFT_CLASS } from '../motion/motionPresets';
 import { QUICK_LINKS } from './quickLinkItems';
 
 // Static links to the main sections (IP US1 AC1, task 020). No data, so no loading or empty state.
+// Hover lift + press (task 052, D2).
 export function QuickLinks() {
   const { t } = useLanguage();
   const title = t('Quick links', '바로 가기');
@@ -22,7 +24,7 @@ export function QuickLinks() {
                 <Button
                   asChild
                   variant="outline"
-                  className="h-full min-h-[72px] w-full flex-col gap-1.5 whitespace-normal px-2 py-3 text-center"
+                  className={`h-full min-h-[72px] w-full flex-col gap-1.5 whitespace-normal px-2 py-3 text-center ${LIFT_CLASS}`}
                 >
                   <Link to={to}>
                     <Icon className="h-5 w-5 text-muted-foreground" aria-hidden />

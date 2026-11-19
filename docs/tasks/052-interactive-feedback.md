@@ -1,6 +1,6 @@
 # Task 052: Interactive feedback (hover, press, transitions) on the dashboard and AI tutor (D6KELE-88)
 
-**Jira:** [D6KELE-88](https://dca-6301.atlassian.net/browse/D6KELE-88) (Task, 2 pts) · **Epic:** [D6KELE-85](https://dca-6301.atlassian.net/browse/D6KELE-85) UI Design · **Sprint:** 3 · **Owner:** unassigned
+**Jira:** [D6KELE-88](https://dca-6301.atlassian.net/browse/D6KELE-88) (Task, 2 pts) · **Epic:** [D6KELE-85](https://dca-6301.atlassian.net/browse/D6KELE-85) UI Design · **Sprint:** 3 · **Owner:** Ryan
 
 ## Goal
 

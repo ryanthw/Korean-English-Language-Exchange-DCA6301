@@ -1,5 +1,5 @@
 import { useLanguage } from '../../context/LanguageContext';
-import { Progress } from '../ui/progress';
+import { AnimatedProgress } from '../motion/AnimatedProgress';
 import { formatNumber, levelProgressPercent } from './learningStats';
 
 interface LevelProgressBarProps {
@@ -19,7 +19,7 @@ export function LevelProgressBar({ level, xpIntoLevel, xpPerLevel }: LevelProgre
         {t('Level', '레벨')} {level}
         <span className="text-muted-foreground"> · {xpText}</span>
       </p>
-      <Progress value={percent} aria-label={t('Level progress', '레벨 진행도')} />
+      <AnimatedProgress value={percent} aria-label={t('Level progress', '레벨 진행도')} />
     </div>
   );
 }

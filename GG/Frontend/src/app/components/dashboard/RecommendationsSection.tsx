@@ -2,11 +2,15 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Calendar, Flame, Gamepad2, Mic, Medal, MessageCircle, Search, Sparkles, Target, X } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { toast } from 'sonner';
 import { useLanguage } from '../../context/LanguageContext';
 import { Button } from '../ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Skeleton } from '../ui/skeleton';
+import { FadeIn } from '../motion/FadeIn';
+import { DURATION_BASE, EASE_OUT, PRESS_CLASS } from '../motion/motionPresets';
+import { useMotionSafe } from '../motion/useMotionSafe';
 import { DashboardEmptyState } from './DashboardEmptyState';
 import { useEmptyStateCopy } from './emptyStates';
 import { buildCardCopy, visibleRecommendations } from './recommendations';
@@ -43,6 +47,8 @@ export function RecommendationsSection({ data, loading, onDismiss }: Recommendat
   const { t } = useLanguage();
   const navigate = useNavigate();
   const emptyCopy = useEmptyStateCopy();
+  const { transition } = useMotionSafe();
+  const cardTransition = transition({ duration: DURATION_BASE, ease: EASE_OUT });
   // Dismissed cards disappear at once; one comes back, with a toast, if its dismiss call fails.
   const [hiddenKeys, setHiddenKeys] = useState<ReadonlySet<string>>(new Set());
 
@@ -73,35 +79,53 @@ export function RecommendationsSection({ data, loading, onDismiss }: Recommendat
       </div>
     );
   } else if (cards.length === 0) {
-    body = <DashboardEmptyState icon={Sparkles} {...emptyCopy.recommendations} />;
+    // Its own FadeIn: after the last dismiss it replaces the list inside the already-mounted outer one.
+    body = (
+      <FadeIn>
+        <DashboardEmptyState icon={Sparkles} {...emptyCopy.recommendations} />
+      </FadeIn>
+    );
   } else {
     body = (
-      <ul className={`grid gap-3 ${cardColumns(cards.length)}`}>
-        {cards.map(({ rec, copy }) => {
-          const Icon = ICONS[rec.reasonKey];
-          return (
-            <li key={rec.key} className="flex min-w-0 flex-col justify-between gap-3 rounded-lg border bg-background p-3">
-              <div className="flex min-w-0 items-start gap-3">
-                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-primary">
-                  <Icon className="h-4 w-4" aria-hidden />
-                </span>
-                <p className="min-w-0 flex-1 break-words text-sm font-medium text-foreground break-keep">{copy.text}</p>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="-mr-1 -mt-1 size-7 shrink-0 text-muted-foreground"
-                  aria-label={t(`Dismiss: ${copy.text}`, `닫기: ${copy.text}`)}
-                  onClick={() => dismiss(rec.key)}
-                >
-                  <X className="h-4 w-4" aria-hidden />
+      // Task 052: a dismissed card fades out and `popLayout` takes it out of the flow at once, so the
+      // other cards slide into place (`layout`) even when the column count changes. A card restored
+      // after a failed dismiss fades back in. The first render doesn't animate (initial={false}).
+      <ul className={`relative grid gap-3 ${cardColumns(cards.length)}`}>
+        <AnimatePresence initial={false} mode="popLayout">
+          {cards.map(({ rec, copy }) => {
+            const Icon = ICONS[rec.reasonKey];
+            return (
+              <motion.li
+                key={rec.key}
+                layout
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.95 }}
+                transition={cardTransition}
+                className="flex min-w-0 flex-col justify-between gap-3 rounded-lg border bg-background p-3"
+              >
+                <div className="flex min-w-0 items-start gap-3">
+                  <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-primary">
+                    <Icon className="h-4 w-4" aria-hidden />
+                  </span>
+                  <p className="min-w-0 flex-1 break-words text-sm font-medium text-foreground break-keep">{copy.text}</p>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className={`-mr-1 -mt-1 size-7 shrink-0 text-muted-foreground ${PRESS_CLASS}`}
+                    aria-label={t(`Dismiss: ${copy.text}`, `닫기: ${copy.text}`)}
+                    onClick={() => dismiss(rec.key)}
+                  >
+                    <X className="h-4 w-4" aria-hidden />
+                  </Button>
+                </div>
+                <Button size="sm" className={`self-start ${PRESS_CLASS}`} onClick={() => navigate(rec.action.route)}>
+                  {copy.buttonLabel}
                 </Button>
-              </div>
-              <Button size="sm" className="self-start" onClick={() => navigate(rec.action.route)}>
-                {copy.buttonLabel}
-              </Button>
-            </li>
-          );
-        })}
+              </motion.li>
+            );
+          })}
+        </AnimatePresence>
       </ul>
     );
   }
@@ -111,7 +135,7 @@ export function RecommendationsSection({ data, loading, onDismiss }: Recommendat
       <CardHeader className="pt-5">
         <CardTitle className="font-semibold">{t('For you', '추천')}</CardTitle>
       </CardHeader>
-      <CardContent className="pb-5">{body}</CardContent>
+      <CardContent className="pb-5">{loading ? body : <FadeIn>{body}</FadeIn>}</CardContent>
     </Card>
   );
 }

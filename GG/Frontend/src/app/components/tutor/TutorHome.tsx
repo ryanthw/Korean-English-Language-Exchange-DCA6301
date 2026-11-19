@@ -14,6 +14,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
+import { LIFT_CLASS } from '../motion/motionPresets';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -242,7 +243,7 @@ export function TutorHome() {
                               type="button"
                               disabled={busy}
                               onClick={() => requestStart({ scenarioId: sc.id })}
-                              className="flex h-full w-full flex-col gap-1 rounded-xl border border-neutral-200 bg-white p-3 text-left transition-colors hover:border-blue-300 hover:bg-blue-50/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:opacity-60"
+                              className={`flex h-full w-full flex-col gap-1 rounded-xl border border-neutral-200 bg-white p-3 text-left hover:border-blue-300 hover:bg-blue-50/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:pointer-events-none disabled:opacity-60 ${LIFT_CLASS}`}
                             >
                               <span className="flex items-start justify-between gap-2">
                                 <span className="min-w-0 break-keep text-sm font-semibold text-neutral-900">
