@@ -913,7 +913,7 @@ export function PostcardHub() {
           <motion.div initial={{ scale: 0.92, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0.92, opacity: 0 }}
             onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-2xl shadow-2xl w-full max-w-lg p-5 space-y-4">
+            className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto p-5 space-y-4">
             <div className="flex items-center justify-between">
               <div>
                 <p className="font-semibold text-neutral-900">{t('From', '보낸 사람')}: {senderName}</p>

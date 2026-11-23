@@ -64,9 +64,9 @@ export function Translator() {
             exit={{ opacity: 0, scale: 0.96, y: 12 }}
             transition={{ type: 'spring', damping: 26, stiffness: 320 }}
             onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-2xl w-full max-w-2xl flex flex-col shadow-2xl overflow-hidden"
+            className="bg-white rounded-2xl w-full max-w-2xl max-h-[calc(100dvh-2rem)] flex flex-col shadow-2xl overflow-hidden"
           >
-            <div className="flex items-center justify-between p-6 border-b border-neutral-200">
+            <div className="flex shrink-0 items-center justify-between p-6 border-b border-neutral-200">
               <h3 className="text-lg font-semibold text-neutral-900">
                 {t('Translator', '번역기')}
               </h3>
@@ -80,7 +80,7 @@ export function Translator() {
               </button>
             </div>
 
-            <div className="p-6 space-y-4">
+            <div className="min-h-0 overflow-y-auto p-6 space-y-4">
               <div className="flex items-center gap-3 sm:gap-4">
                 <select
                   value={fromLang}

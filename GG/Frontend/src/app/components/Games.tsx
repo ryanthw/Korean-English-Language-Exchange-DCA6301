@@ -748,11 +748,11 @@ export function Games() {
 
   if (view === 'menu') {
     return (
-      <div className="size-full flex items-center justify-center p-6 bg-white overflow-y-auto">
+      <div className="size-full flex overflow-y-auto p-6 bg-white">
         <motion.div
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
-          className="w-full max-w-md"
+          className="m-auto w-full max-w-md"
         >
           <div className="text-center mb-8">
             <Gamepad2 className="w-9 h-9 text-neutral-400 mx-auto mb-3" strokeWidth={1.5} />
@@ -1193,11 +1193,11 @@ export function Games() {
           </div>
 
           {showChallengeModal && (
-            <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-6 z-50">
+            <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 sm:p-6 z-50">
               <motion.div
                 initial={{ scale: 0.9, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
-                className="bg-white rounded-2xl p-6 max-w-md w-full"
+                className="bg-white rounded-2xl p-6 max-w-md w-full max-h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-3rem)] overflow-y-auto"
                 onKeyDown={(e) => {
                   if (e.key !== 'Enter') return;
                   if (!selectedChallengePartnerId || !userId) return;
@@ -1825,11 +1825,11 @@ export function Games() {
 
 
           {showTeamModal && (
-            <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-6 z-50">
+            <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 sm:p-6 z-50">
               <motion.div
                 initial={{ scale: 0.9, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
-                className="bg-white rounded-2xl p-6 max-w-md w-full"
+                className="bg-white rounded-2xl p-6 max-w-md w-full max-h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-3rem)] overflow-y-auto"
                 onKeyDown={(e) => {
                   if (e.key !== 'Enter') return;
                   if (creatingTeam || !userId || !newTeamName.trim()) return;
@@ -1932,11 +1932,11 @@ export function Games() {
   const isPerfect = score === activeQuestions.length;
  
   return (
-    <div className="size-full flex items-center justify-center p-6 bg-gradient-to-b from-yellow-50 to-neutral-50 overflow-y-auto">
+    <div className="size-full flex overflow-y-auto p-6 bg-gradient-to-b from-yellow-50 to-neutral-50">
       <motion.div
         initial={{ opacity: 0, scale: 0.9 }}
         animate={{ opacity: 1, scale: 1 }}
-        className="w-full max-w-md text-center"
+        className="m-auto w-full max-w-md text-center"
       >
         {/* Trophy emoji */}
         <motion.div

@@ -678,7 +678,7 @@ export function Schedule() {
           </button>
         </div>
 
-        <div className="mb-3 flex items-center justify-between rounded-xl border border-neutral-200 bg-white px-3 py-2">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-y-1 rounded-xl border border-neutral-200 bg-white px-3 py-2">
           <button
             type="button"
             onClick={() => setWeekOffset((prev) => prev - 1)}
@@ -687,7 +687,7 @@ export function Schedule() {
             <ChevronLeft className="w-4 h-4" />
             {t('Prev week', '이전 주')}
           </button>
-          <div className="text-xs sm:text-sm font-medium text-neutral-800 opacity-0 select-none">{weekRangeLabel}</div>
+          <div className="hidden sm:block text-xs sm:text-sm font-medium text-neutral-800 opacity-0 select-none">{weekRangeLabel}</div>
           <div className="flex items-center gap-1">
             <input
               type="month"

@@ -61,11 +61,11 @@ export function Login() {
   };
 
   return (
-    <div className="size-full flex items-center justify-center p-6 bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50">
+    <div className="size-full flex overflow-y-auto p-6 bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="w-full max-w-md"
+        className="m-auto w-full max-w-md"
       >
         <div className="text-center mb-8">
           <div className="text-6xl mb-4">🇰🇷 🇺🇸</div>

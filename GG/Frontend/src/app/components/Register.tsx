@@ -74,11 +74,11 @@ export function Register() {
   };
 
   return (
-    <div className="size-full flex items-center justify-center p-6 bg-gradient-to-br from-purple-50 via-pink-50 to-blue-50 overflow-y-auto">
+    <div className="size-full flex overflow-y-auto p-6 bg-gradient-to-br from-purple-50 via-pink-50 to-blue-50">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="w-full max-w-md my-6"
+        className="m-auto w-full max-w-md"
       >
         <div className="text-center mb-8">
           <div className="text-6xl mb-4">✨</div>

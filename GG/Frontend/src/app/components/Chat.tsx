@@ -393,7 +393,7 @@ export function Chat() {
                       : 'bg-neutral-100 text-neutral-900 rounded-bl-md'
                   }`}
                 >
-                  <p className="text-sm leading-relaxed">{displayText}</p>
+                  <p className="text-sm leading-relaxed break-words">{displayText}</p>
                 </div>
                 <p className={`text-[11px] mt-1 px-1 ${isOwn ? 'text-neutral-400' : 'text-neutral-400'}`}>
                   {message.timestamp.toLocaleTimeString([], {
