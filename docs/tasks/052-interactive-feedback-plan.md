@@ -126,6 +126,24 @@ Headless Chrome via DevTools Protocol at 360 × 800 (mobile emulation, local tes
 | EN, normal motion, 4× CPU throttle (AC3) | count-up, bar fill, lift (`0px -2px`) and press (`scale 0.98`) all run; dismiss at about 60 fps (17 frames, median 17 ms, longest gap 21 ms) and done at 291 ms (275 ms unthrottled). An earlier throttled run took 422 ms once; the rerun didn't repeat it |
 | All passes | keyboard Tab shows the 3 px focus ring; no horizontal scroll on `/home` (loaded, after dismiss) and `/tutor` |
 
-Not checked: the Tutor chat under reduced motion (the headless runs don't send messages to Gemini). The bubbles and typing indicator use the same `useMotionSafe` path as `FadeIn`, which the dashboard runs did check.
+~~Not checked: the Tutor chat under reduced motion.~~ Checked in the review follow-up below.
+
+### Review follow-up (2026-11-22)
+
+Self-review of PR #61 found three gaps. Fixes:
+
+- **Pending bubble lost its dim.** `motion` writes an inline `opacity` on the animated wrapper, which beat the wrapper's `opacity-70` class. The class now sits on the inner bubble (`TutorMessageBubble.tsx`).
+- **AC2, strictly:** `PRESS_CLASS` and `LIFT_CLASS` still faded colour and shadow under reduced motion, although the Verification section says "nothing moves or fades". Both now add `motion-reduce:transition-none`.
+
+Re-run with headless Chrome via DevTools Protocol, local test account, after the fixes:
+
+| Pass | Result |
+|---|---|
+| **AC1 touch** (360 × 800, touch emulation, EN + KO) | `(hover: hover)` false, `(pointer: coarse)` true. A real tap gesture (`Input.synthesizeTapGesture`, 600 ms) on a quick link: `:active` with `scale 0.98` while held. After lifting the finger, `:hover` stays true (normal on touch) but there's no lift, shadow or scale, because Tailwind's `hover:` only applies under `(hover: hover)`. Nothing sticks. The tap fires `click` |
+| **AC1 keyboard** (1280 × 800, EN + KO) | Real Tab key presses reach the quick link (43 Tabs) and a `PRESS_CLASS` button (55–56): `:focus-visible` with the 3 px ring (`box-shadow … 0 0 0 3px`, after the 150 ms transition). **Enter** on the link fires `click` (no `:active`; browsers don't set it for Enter on links). **Space** on the button: `:active` and `scale 0.98` while held, `click` on release |
+| AC2 focus ring, reduced motion | The ring appears in the first frame (`transition-property: none`); with normal motion it fades in over 150 ms |
+| **AC3 dashboard first load** (4× CPU, 360 × 800, `/home?fixture=1`, Vite **dev** build) | EN: median frame 17 ms, p95 33 ms, 5 gaps > 50 ms (longest 367 ms), CLS 0.028. KO: median 17, p95 33, 4 gaps > 50 ms (longest 167 ms), CLS 0. The long tasks (57–380 ms) are in the mount and data-load phase, before the count-ups and bar fills run, in unminified dev code. No visible jank in the animations themselves |
+| **AC3 tutor send** (4× CPU, 360 × 800, real Gemini reply) | Median 17 ms, p95 17 ms, no long tasks, CLS 0.0002. The first run had one 317 ms gap with no long task; two re-runs had **no** gaps > 50 ms. The pending bubble shows at `opacity 0.7` while its wrapper fades in on its own, so the review fix holds |
+| **AC2 tutor chat, reduced motion** | Send → no bubble or typing-indicator animation (wrapper `opacity 1`, no inline style), dots `motion-reduce:animate-none`, no frame gaps. Two things still run, both pre-existing and outside this task's final list: the send button's `disabled:opacity-50` fade (shadcn `Button` base `transition-all`) and its `Loader2 animate-spin`. Changing the shared `Button` base would affect every page; left for the team |
 
 Found while testing (out of scope, not changed): the LLM Gateway's 10 s total budget (`TIMEOUT_MS`) is shorter than some measured Gemini latencies (fallback model up to 15 s on 2026-11-19), so a slow reply shows "tutor isn't available" even with quota left.
