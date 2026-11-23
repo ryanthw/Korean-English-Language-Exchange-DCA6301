@@ -73,8 +73,10 @@ export function TutorMessageBubble({ message, actions, vocabulary, sending, anim
   }
 
   return (
-    <motion.div className={`flex flex-col items-end ${sending ? 'opacity-70' : ''}`} {...enter}>
-      <div className="max-w-[78%] rounded-2xl rounded-br-md bg-blue-600 px-4 py-3 text-white">
+    <motion.div className="flex flex-col items-end" {...enter}>
+      {/* The "sending" dim sits on the inner bubble: the enter animation writes an inline opacity on
+          the motion.div, which would override an opacity class there. */}
+      <div className={`max-w-[78%] rounded-2xl rounded-br-md bg-blue-600 px-4 py-3 text-white ${sending ? 'opacity-70' : ''}`}>
         {corrected ? (
           <p className="mb-1 flex items-center gap-1 text-xs font-semibold text-blue-100">
             <PencilLine className="h-3.5 w-3.5" aria-hidden />
