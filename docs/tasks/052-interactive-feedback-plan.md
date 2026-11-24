@@ -92,7 +92,9 @@ The frontend has no unit-test runner. The new helpers are small and checked by h
 ## Results (2026-11-19)
 
 Implemented as planned, with these changes:
-- The recommendation dismiss uses `AnimatePresence mode="popLayout"`: the exiting card fades and scales out while it is already out of the flow, so the other cards slide into place even when the column count changes (this settles the grid risk above). After the last dismiss the empty state fades in.
+- The recommendation dismiss uses `AnimatePresence mode="popLayout"`: the exiting card fades and scales out (opacity + scale, not the height collapse in the Final list) while it is already out of the flow, so the other cards slide into place even when the column count changes (this settles the grid risk above). After the last dismiss the empty state fades in.
+- The press and lift classes live in `motionPresets.ts` as `PRESS_CLASS` / `LIFT_CLASS`. They use `transition-all duration-150 motion-reduce:transition-none` rather than the `motion-safe:transition-[transform,box-shadow]` in the Final list, so hover colours and shadows also stop fading under reduced motion.
+- The fill-on-mount hook the Implementation step calls `useMountedValue` is named `useFillOnMount` (in `useMotionSafe.ts`).
 - `CountUp` writes digits to the DOM from `animate()` (no React state per frame); `useLayoutEffect`, so the final value never flashes first.
 - Fill-on-mount bars: `ui/progress` takes an optional `indicatorValue`, so `aria-valuenow` is the real value from the first render while the bar animates. `AnimatedProgress` wraps it.
 - **Addition:** `ui/skeleton` gets `motion-reduce:animate-none`. Its pulse otherwise breaks AC2 while widgets load. Only the dashboard and tutor use it.
