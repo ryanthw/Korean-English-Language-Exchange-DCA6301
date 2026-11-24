@@ -2,7 +2,7 @@
 
 A re-runnable checklist for screen clipping, sideways scroll and unreachable controls. Task 058 adds a dark-mode column.
 
-**Status:** all rows pass after task 053's fixes (2026-11-22), except the two device rows in "Manual rows" that the ticket owner deferred (D2). Re-run this audit after any layout change.
+**Status:** all rows pass after task 053's fixes (2026-11-22), except the two device rows in "Manual rows" that the ticket owner deferred (D2) and waived for AC1 on 2026-11-24 (D4 in the task 053 plan). Re-run this audit after any layout change.
 
 ## How to run it
 

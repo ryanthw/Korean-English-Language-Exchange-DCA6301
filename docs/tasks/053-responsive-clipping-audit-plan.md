@@ -34,6 +34,7 @@ All are layout-only class changes in the existing style. No new components, stri
 | D1 | Q1: fix S1 at 320 px? | **Yes**, as a two-class fix. 320 px is not added as an audit column |
 | D2 | Q2: real-device keyboard (M6) and the Agora call screen | **Left as they are for now.** They stay "to confirm" in the audit and don't block this PR. No follow-up ticket yet |
 | D3 | Q3: leftover points | **Keep 3 points.** Spend the time on the pending rows with seeded local test data |
+| D4 | AC1 for M6/M9 (2026-11-24) | **Waived.** AC1 asks every row to pass or link a follow-up ticket; the ticket owner waived that for M6 and M9 at merge time. No follow-up ticket |
 
 ## Questions for the ticket owner (answered above)
 
