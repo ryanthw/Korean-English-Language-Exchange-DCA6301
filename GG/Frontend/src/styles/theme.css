@@ -39,6 +39,25 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
+
+  /* Accent families (task 050). Meaning and usage: docs/design/ui-spec.md → Color tokens.
+     X = strong (icons, text, solid fills), X-soft = tinted background, X-foreground = text on a
+     solid X. Values match Tailwind 4 palette shades; check with `npm run check:contrast`. */
+  --accent-blue: oklch(0.546 0.245 262.881); /* blue-600 */
+  --accent-blue-soft: oklch(0.97 0.014 254.604); /* blue-50 */
+  --accent-blue-foreground: oklch(1 0 0);
+  --accent-green: oklch(0.527 0.154 150.069); /* green-700 */
+  --accent-green-soft: oklch(0.982 0.018 155.826); /* green-50 */
+  --accent-green-foreground: oklch(1 0 0);
+  --accent-orange: oklch(0.553 0.195 38.402); /* orange-700 */
+  --accent-orange-soft: oklch(0.98 0.016 73.684); /* orange-50 */
+  --accent-orange-foreground: oklch(1 0 0);
+  --accent-purple: oklch(0.541 0.281 293.009); /* violet-600 */
+  --accent-purple-soft: oklch(0.969 0.016 293.756); /* violet-50 */
+  --accent-purple-foreground: oklch(1 0 0);
+  --accent-gold: oklch(0.555 0.163 48.998); /* amber-700 */
+  --accent-gold-soft: oklch(0.987 0.022 95.277); /* amber-50 */
+  --accent-gold-foreground: oklch(1 0 0);
 }
 
 .dark {
@@ -76,6 +95,39 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(0.269 0 0);
   --sidebar-ring: oklch(0.439 0 0);
+
+  /* Accent families, dark values: strong = 400 shade, soft = 950 shade, foreground = card. */
+  --accent-blue: oklch(0.707 0.165 254.624); /* blue-400 */
+  --accent-blue-soft: oklch(0.282 0.091 267.935); /* blue-950 */
+  --accent-blue-foreground: oklch(0.145 0 0);
+  --accent-green: oklch(0.792 0.209 151.711); /* green-400 */
+  --accent-green-soft: oklch(0.266 0.065 152.934); /* green-950 */
+  --accent-green-foreground: oklch(0.145 0 0);
+  --accent-orange: oklch(0.75 0.183 55.934); /* orange-400 */
+  --accent-orange-soft: oklch(0.266 0.079 36.259); /* orange-950 */
+  --accent-orange-foreground: oklch(0.145 0 0);
+  --accent-purple: oklch(0.702 0.183 293.541); /* violet-400 */
+  --accent-purple-soft: oklch(0.283 0.141 291.089); /* violet-950 */
+  --accent-purple-foreground: oklch(0.145 0 0);
+  --accent-gold: oklch(0.828 0.189 84.429); /* amber-400 */
+  --accent-gold-soft: oklch(0.279 0.077 45.635); /* amber-950 */
+  --accent-gold-foreground: oklch(0.145 0 0);
+}
+
+/* Status aliases (task 050). Declared on both selectors because a var() in a custom property is
+   resolved where it's declared: on :root alone they would keep the light values inside a nested
+   .dark element. Errors use --destructive. */
+:root,
+.dark {
+  --success: var(--accent-green);
+  --success-soft: var(--accent-green-soft);
+  --success-foreground: var(--accent-green-foreground);
+  --warning: var(--accent-orange);
+  --warning-soft: var(--accent-orange-soft);
+  --warning-foreground: var(--accent-orange-foreground);
+  --info: var(--accent-blue);
+  --info-soft: var(--accent-blue-soft);
+  --info-foreground: var(--accent-blue-foreground);
 }
 
 @theme inline {
@@ -117,6 +169,30 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+  --color-accent-blue: var(--accent-blue);
+  --color-accent-blue-soft: var(--accent-blue-soft);
+  --color-accent-blue-foreground: var(--accent-blue-foreground);
+  --color-accent-green: var(--accent-green);
+  --color-accent-green-soft: var(--accent-green-soft);
+  --color-accent-green-foreground: var(--accent-green-foreground);
+  --color-accent-orange: var(--accent-orange);
+  --color-accent-orange-soft: var(--accent-orange-soft);
+  --color-accent-orange-foreground: var(--accent-orange-foreground);
+  --color-accent-purple: var(--accent-purple);
+  --color-accent-purple-soft: var(--accent-purple-soft);
+  --color-accent-purple-foreground: var(--accent-purple-foreground);
+  --color-accent-gold: var(--accent-gold);
+  --color-accent-gold-soft: var(--accent-gold-soft);
+  --color-accent-gold-foreground: var(--accent-gold-foreground);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-info-foreground: var(--info-foreground);
 }
 
 @layer base {

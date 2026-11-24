@@ -19,6 +19,39 @@ Requirements R-03, R-04 (bilingual, extensible UI). The refreshed UI is a **seco
 | Charts | `components/ui/chart.tsx` (Recharts) for the dashboard progress chart |
 | Avatars | `UserAvatar.tsx` + `utils/profileImage.ts` |
 
+## Color tokens
+
+Accent and status colors are CSS variables in `src/styles/theme.css`, with light values in `:root` and dark values in `.dark`. Each one is also a Tailwind class (`bg-accent-blue-soft`, `text-accent-blue`, `bg-success`, …). Added in task 050.
+
+**Families and what they mean.** Use the same family for the same idea everywhere, so users learn the colors.
+
+| Family | Meaning | Examples |
+|---|---|---|
+| `accent-orange` | Streak, momentum | Streak card, "keep your streak" nudges |
+| `accent-green` | Learning progress | Learning stats, vocabulary mastered |
+| `accent-blue` | Social: partners, chat, meetings | Social stats, Up next, partner actions, primary v5 buttons |
+| `accent-gold` | Achievements | Milestones, badges, XP, levels |
+| `accent-purple` | AI Tutor | Tutor entry points, tutor recommendations |
+| `success` / `warning` / `info` | Status (aliases of green / orange / blue) | Saved, needs attention, tips |
+| `destructive` (existing) | Errors and destructive actions | Delete, failed request |
+
+**Three tokens per family** (`X` = the family name, e.g. `accent-blue`):
+
+| Token | Use it for |
+|---|---|
+| `X-soft` | Tinted backgrounds: tiles, badges, icon chips. Put `text-X` or normal `text-foreground` on top |
+| `X` (strong) | Icons, colored text and solid fills on `bg-card`, `bg-background` or `X-soft` |
+| `X-foreground` | Text and icons on a solid `bg-X` (e.g. a solid button: `bg-accent-blue text-accent-blue-foreground`) |
+
+**Rules**
+
+- **Never color alone.** Every colored state also has an icon or a label (see Responsiveness and accessibility below).
+- Every pair above is ≥ 4.5:1 in light and dark. To check after changing a value: `cd GG/Frontend && npm run check:contrast` (prints the table and fails under 4.5:1). Don't put colored text on other combinations (e.g. `text-accent-green` on `bg-accent-blue-soft`) without checking.
+- No Tailwind palette classes (`bg-orange-100`, `text-blue-600`) in new code. Use a token. If no token fits, add one here and in `theme.css`.
+- Plain `bg-accent` / `text-accent-foreground` is **not** a family: it is shadcn's grey hover color (menus, ghost buttons).
+- Keep loading skeletons neutral (`bg-muted`).
+- To preview every token in both themes, run the dev server and open `/dev/colors` (dev builds only).
+
 ## Internationalization (EN / KO)
 
 - **Every user-visible string** in new UI uses `const { t } = useLanguage()` → `t('English', '한국어')` (`context/LanguageContext.tsx`). No hard-coded single-language strings.

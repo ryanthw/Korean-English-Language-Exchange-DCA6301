@@ -30,6 +30,16 @@ export const router = createBrowserRouter([
       { index: true, Component: IndexRedirect },
       { path: 'login', Component: Login },
       { path: 'register', Component: Register },
+      // Dev-only color token swatches (task 050). Vite replaces import.meta.env.DEV with false in
+      // production builds, so this route and its chunk are left out.
+      ...(import.meta.env.DEV
+        ? [
+            {
+              path: 'dev/colors',
+              lazy: () => import('./components/dev/ColorSwatches').then((m) => ({ Component: m.ColorSwatches })),
+            },
+          ]
+        : []),
       {
         Component: RequireAuthLayout,
         children: [

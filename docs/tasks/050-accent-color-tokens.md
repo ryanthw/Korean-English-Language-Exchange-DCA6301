@@ -1,6 +1,6 @@
 # Task 050: Accent color tokens (light + dark) and a color usage guide (D6KELE-86)
 
-**Jira:** [D6KELE-86](https://dca-6301.atlassian.net/browse/D6KELE-86) (Task, 2 pts) · **Epic:** [D6KELE-85](https://dca-6301.atlassian.net/browse/D6KELE-85) UI Design · **Sprint:** 3 · **Owner:** unassigned
+**Jira:** [D6KELE-86](https://dca-6301.atlassian.net/browse/D6KELE-86) (Task, 2 pts) · **Epic:** [D6KELE-85](https://dca-6301.atlassian.net/browse/D6KELE-85) UI Design · **Sprint:** 3 · **Owner:** Ryan
 
 ## Goal
 
