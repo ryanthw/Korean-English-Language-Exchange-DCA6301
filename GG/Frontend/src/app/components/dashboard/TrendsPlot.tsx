@@ -10,6 +10,11 @@ import {
 } from '../ui/chart';
 import { formatAxisNumber, formatTick, formatTooltipLabel } from './trends';
 import type { Trends } from './types';
+import { useMotionSafe } from '../motion/useMotionSafe';
+
+// Bars grow on mount (task 052, D1), within the 300 ms feedback limit. Recharts ignores the OS
+// reduce-motion setting, so it's switched off explicitly.
+const BAR_ANIMATION_MS = 300;
 
 interface TrendsPlotProps {
   bucket: Trends['bucket'];
@@ -23,6 +28,7 @@ interface TrendsPlotProps {
 // tick text stays muted because the series colors are under 4.5:1 as small text (D6).
 export function TrendsPlot({ bucket, points }: TrendsPlotProps) {
   const { t, language } = useLanguage();
+  const { reduced } = useMotionSafe();
   const chartConfig = {
     activities: { label: t('Activities', '활동'), color: 'var(--chart-1)' },
     xpEarned: { label: 'XP', color: 'var(--chart-2)' },
@@ -68,8 +74,8 @@ export function TrendsPlot({ bucket, points }: TrendsPlotProps) {
           }
         />
         <ChartLegend content={<ChartLegendContent />} />
-        <Bar yAxisId="activities" dataKey="activities" fill="var(--color-activities)" radius={[3, 3, 0, 0]} maxBarSize={20} />
-        <Bar yAxisId="xp" dataKey="xpEarned" fill="var(--color-xpEarned)" radius={[3, 3, 0, 0]} maxBarSize={20} />
+        <Bar yAxisId="activities" dataKey="activities" fill="var(--color-activities)" radius={[3, 3, 0, 0]} maxBarSize={20} isAnimationActive={!reduced} animationDuration={BAR_ANIMATION_MS} />
+        <Bar yAxisId="xp" dataKey="xpEarned" fill="var(--color-xpEarned)" radius={[3, 3, 0, 0]} maxBarSize={20} isAnimationActive={!reduced} animationDuration={BAR_ANIMATION_MS} />
       </BarChart>
     </ChartContainer>
   );

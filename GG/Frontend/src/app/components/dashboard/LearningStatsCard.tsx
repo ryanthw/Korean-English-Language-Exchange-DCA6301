@@ -3,6 +3,8 @@ import { BarChart3, BookOpen, Gamepad2, Mic } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Skeleton } from '../ui/skeleton';
+import { FadeIn } from '../motion/FadeIn';
+import { CountUp } from '../motion/CountUp';
 import { DashboardEmptyState } from './DashboardEmptyState';
 import { useEmptyStateCopy } from './emptyStates';
 import { LevelProgressBar } from './LevelProgressBar';
@@ -29,6 +31,7 @@ interface LearningStatsCardProps {
 export function LearningStatsCard({ data, loading }: LearningStatsCardProps) {
   const { t, language } = useLanguage();
   const emptyCopy = useEmptyStateCopy();
+  const fmt = (n: number) => formatNumber(n, language);
 
   let body: ReactNode;
   if (loading) {
@@ -56,10 +59,10 @@ export function LearningStatsCard({ data, loading }: LearningStatsCardProps) {
         <LevelProgressBar level={data.level} xpIntoLevel={data.xpIntoLevel} xpPerLevel={data.xpPerLevel} />
         <dl className="grid grid-cols-3 gap-2">
           <StatTile icon={BookOpen} label={t('Words learned', '배운 단어')}>
-            {formatNumber(data.wordsLearned, language)}
+            <CountUp value={data.wordsLearned} format={fmt} />
           </StatTile>
           <StatTile icon={Gamepad2} label={t('Games played', '플레이한 게임')}>
-            {formatNumber(data.gamesPlayed, language)}
+            <CountUp value={data.gamesPlayed} format={fmt} />
           </StatTile>
           <StatTile
             icon={Mic}
@@ -68,7 +71,7 @@ export function LearningStatsCard({ data, loading }: LearningStatsCardProps) {
           >
             {hasScore ? (
               <>
-                {Math.round(score)}
+                <CountUp value={Math.round(score)} format={fmt} />
                 <span className="text-xs font-normal text-muted-foreground"> / 100</span>
               </>
             ) : (
@@ -85,7 +88,7 @@ export function LearningStatsCard({ data, loading }: LearningStatsCardProps) {
       <CardHeader className="pt-5">
         <CardTitle className="font-semibold">{t('Learning stats', '학습 통계')}</CardTitle>
       </CardHeader>
-      <CardContent className="pb-5">{body}</CardContent>
+      <CardContent className="pb-5">{loading ? body : <FadeIn>{body}</FadeIn>}</CardContent>
     </Card>
   );
 }

@@ -5,6 +5,7 @@ import { Button } from '../../ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../ui/tooltip';
 import { cn } from '../../ui/utils';
 import { MicNoticeDialog } from './MicNoticeDialog';
+import { PRESS_CLASS } from '../../motion/motionPresets';
 import { VOICE_LABELS, VOICE_MESSAGES } from './voiceMessages';
 import type { TutorVoice } from './useTutorVoice';
 
@@ -25,7 +26,7 @@ export function MicButton({ voice, className }: { voice: TutorVoice; className?:
       type="button"
       size="icon"
       variant={voice.listening ? 'default' : 'outline'}
-      className={cn('rounded-full', voice.listening && 'animate-pulse')}
+      className={cn('relative rounded-full', PRESS_CLASS)}
       aria-pressed={voice.listening}
       aria-label={label}
       aria-describedby={statusId}
@@ -38,6 +39,14 @@ export function MicButton({ voice, className }: { voice: TutorVoice; className?:
 
   return (
     <div className={cn('relative shrink-0', className)}>
+      {/* Listening cue (task 052, D4): a ring ripples out behind the solid button; a static ring with
+          reduced motion. Decorative: the Stop icon, aria-pressed and "Listening…" carry the state. */}
+      {voice.listening ? (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute left-0 top-0 size-9 rounded-full border-2 border-primary motion-safe:animate-ping"
+        />
+      ) : null}
       {blockedText ? (
         // A disabled button gets no pointer or focus events: the wrapper carries the explanation
         // (tooltip on hover/focus; a tap shows it in the status line, since phones have no hover).
@@ -69,7 +78,7 @@ export function MicButton({ voice, className }: { voice: TutorVoice; className?:
         {voice.listening ? (
           <>
             <span className="flex items-center gap-1.5 text-xs font-medium text-primary">
-              <span className="size-2 rounded-full bg-primary animate-pulse" aria-hidden />
+              <span className="size-2 rounded-full bg-primary animate-pulse motion-reduce:animate-none" aria-hidden />
               {t(...VOICE_LABELS.listening)}
             </span>
             {voice.interim && <span className="mt-0.5 block italic">{voice.interim}</span>}

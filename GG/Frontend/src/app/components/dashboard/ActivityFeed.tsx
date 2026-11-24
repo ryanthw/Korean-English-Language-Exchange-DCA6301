@@ -6,6 +6,8 @@ import { useLanguage } from '../../context/LanguageContext';
 import { Button } from '../ui/button';
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Skeleton } from '../ui/skeleton';
+import { FadeIn } from '../motion/FadeIn';
+import { PRESS_CLASS } from '../motion/motionPresets';
 import { cn } from '../ui/utils';
 import { UserAvatar } from '../UserAvatar';
 import { DashboardEmptyState } from './DashboardEmptyState';
@@ -95,7 +97,7 @@ export function ActivityFeed({ data, loading, onMarkRead }: ActivityFeedProps) {
                 onClick={() => {
                   if (!read) markRead([item.id]); // D3: navigates without waiting
                 }}
-                className={cn('flex items-start gap-3 rounded-lg p-2 hover:bg-muted', read && 'opacity-60')}
+                className={cn('flex items-start gap-3 rounded-lg p-2 hover:bg-muted', PRESS_CLASS, read && 'opacity-60')}
               >
                 {isSystemEvent(item.type) ? (
                   <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
@@ -141,13 +143,13 @@ export function ActivityFeed({ data, loading, onMarkRead }: ActivityFeedProps) {
         <CardTitle className="font-semibold">{t('Activity', '활동')}</CardTitle>
         {!loading && unread.length > 0 ? (
           <CardAction className="row-span-1 self-center">
-            <Button variant="ghost" size="sm" className="-my-1" onClick={() => markRead(unread)}>
+            <Button variant="ghost" size="sm" className={`-my-1 ${PRESS_CLASS}`} onClick={() => markRead(unread)}>
               {t('Mark all as read', '모두 읽음으로 표시')}
             </Button>
           </CardAction>
         ) : null}
       </CardHeader>
-      <CardContent className="pb-5">{body}</CardContent>
+      <CardContent className="pb-5">{loading ? body : <FadeIn>{body}</FadeIn>}</CardContent>
     </Card>
   );
 }
