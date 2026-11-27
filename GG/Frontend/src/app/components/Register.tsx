@@ -197,18 +197,21 @@ export function Register() {
                 id="terms"
                 checked={formData.agreeToTerms}
                 onChange={(e) => setFormData((prev) => ({ ...prev, agreeToTerms: e.target.checked }))}
+                aria-label={t('I agree to the Terms of Service and Privacy Policy', '이용약관 및 개인정보처리방침에 동의합니다')}
                 className="mt-1 rounded border-neutral-300"
               />
-              <label htmlFor="terms" className="text-sm text-neutral-600">
-                {t('I agree to the', '다음에 동의합니다')}{' '}
-                <a href="#" className="text-purple-600 hover:underline">
+              {/* The links sit outside the <label> so opening one doesn't tick the box (task 074).
+                  They open in a new tab so the half-filled form isn't lost. */}
+              <p className="text-sm text-neutral-600">
+                <label htmlFor="terms">{t('I agree to the', '다음에 동의합니다')}</label>{' '}
+                <Link to="/terms" target="_blank" rel="noopener noreferrer" className="text-purple-600 hover:underline">
                   {t('Terms of Service', '이용약관')}
-                </a>{' '}
+                </Link>{' '}
                 {t('and', '및')}{' '}
-                <a href="#" className="text-purple-600 hover:underline">
+                <Link to="/privacy" target="_blank" rel="noopener noreferrer" className="text-purple-600 hover:underline">
                   {t('Privacy Policy', '개인정보처리방침')}
-                </a>
-              </label>
+                </Link>
+              </p>
             </div>
 
             <button

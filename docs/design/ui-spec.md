@@ -75,5 +75,7 @@ Accent and status colors are CSS variables in `src/styles/theme.css`, with light
 | `/tutor/:sessionId` | Tutor conversation | Chat bubbles (reuse the `Chat.tsx` look). Learner bubble shows inline correction + expandable feedback notes. Mic button (tap to start/stop, auto-send), speaker toggle, End session button. Privacy notice banner on first visit |
 | `/tutor/:sessionId/summary` | Session summary | Summary text, corrections recap, new words, XP earned, "Practice again" |
 | `/tutor/vocabulary` | Vocabulary list | Filter mastered / learning |
+| `/terms` | Terms of Service (public, task 074) | Plain-language class-project terms, EN/KO. Opened in a new tab from the `/register` checkbox. Text needs Dr. Kim’s approval before release |
+| `/privacy` | Privacy Policy (public, task 074) | Plain-language summary of what we store, who sees it, third parties and deletion, EN/KO. Must match `docs/security.md` (see there) |
 
 Add "AI Tutor" to the sidebar navigation in `Layout.tsx`.

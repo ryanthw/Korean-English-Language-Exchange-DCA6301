@@ -43,6 +43,8 @@ Source: DDD "Security and Privacy Considerations" (System Architecture) and "Sec
 
 **Partner suggestions** (Discover, the AI Assistant's `partnerMatching` tool, the dashboard): all come from the Matchmaking Service (task 028), which only suggests `visibility = Show` profiles and never returns private fields. Before task 028 the assistant tool also suggested hidden profiles.
 
+**User-facing privacy page:** `/privacy` (`GG/Frontend/src/app/components/legal/Privacy.tsx`, task 074) summarizes this file for users. When data handling changes (a new stored field, a new third-party service, new retention or deletion rules), update that page in the same PR and bump `LEGAL_LAST_UPDATED` in `legal/LegalPage.tsx`.
+
 ## AI and voice privacy
 
 - **Only the LLM Gateway** (`src/Service/llmGateway.js`) holds the Gemini key and calls Gemini.
