@@ -26,11 +26,11 @@ interface InfoCardProps {
 function InfoCard({ label, value, note }: InfoCardProps) {
   if (value === '' || value === null || value === undefined) return null;
   return (
-    <div className="rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2">
-      <p className="text-xs text-neutral-500 mb-0.5">{label}</p>
-      <p className="text-sm font-medium text-neutral-900">{String(value)}</p>
+    <div className="rounded-lg border border-border bg-muted/50 px-3 py-2">
+      <p className="text-xs text-muted-foreground mb-0.5">{label}</p>
+      <p className="text-sm font-medium text-foreground">{String(value)}</p>
       {note ? (
-        <p className="mt-0.5 flex items-center gap-1 text-xs text-neutral-500">
+        <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
           <Lock className="h-3 w-3 shrink-0" aria-hidden />
           {note}
         </p>
@@ -150,7 +150,7 @@ export function ViewProfile() {
   if (!dataLoaded) {
     return (
       <div className="flex justify-center py-16">
-        <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
+        <Loader2 className="w-8 h-8 animate-spin text-accent-blue" />
       </div>
     );
   }
@@ -160,7 +160,7 @@ export function ViewProfile() {
   return (
     <div className="flex items-center justify-center p-4">
       <div className="w-full max-w-md">
-        <div className="bg-white rounded-2xl border border-neutral-200 p-5 space-y-5">
+        <div className="bg-card rounded-2xl border border-border p-5 space-y-5">
 
           {/* ── Avatar + Name ── */}
           <div className="flex flex-col items-center text-center gap-2">
@@ -170,19 +170,19 @@ export function ViewProfile() {
               profileImage={profileImage}
               nativeLanguage={nativeLanguage}
               size="2xl"
-              className="border-2 border-neutral-200 shadow-sm"
+              className="border-2 border-border shadow-sm"
             />
             <div>
-              <h1 className="text-lg font-semibold text-neutral-900">
+              <h1 className="text-lg font-semibold text-foreground">
                 {firstName} {lastName}
               </h1>
-              {email && <p className="text-sm text-neutral-500">{email}</p>}
+              {email && <p className="text-sm text-muted-foreground">{email}</p>}
               {visibility && (
                 <span
                   className={`mt-1 inline-block rounded-full px-3 py-0.5 text-xs font-medium ${
                     visibility === 'Show'
-                      ? 'bg-green-100 text-green-700'
-                      : 'bg-neutral-100 text-neutral-600'
+                      ? 'bg-success-soft text-success'
+                      : 'bg-muted text-muted-foreground'
                   }`}
                 >
                   {visibility === 'Show' ? '🌐 Public Profile' : '🔒 Private Profile'}
@@ -193,7 +193,7 @@ export function ViewProfile() {
 
           {/* ── Languages ── */}
           <div>
-            <p className="text-sm font-semibold text-neutral-900 mb-2">{t('Languages', '언어')}</p>
+            <p className="text-sm font-semibold text-foreground mb-2">{t('Languages', '언어')}</p>
             <div className="grid grid-cols-2 gap-2">
               <InfoCard label={t('Native Language', '모국어')} value={nativeLanguage} />
               <InfoCard label={t('Target Language', '배우는 언어')} value={targetLanguage} />
@@ -203,7 +203,7 @@ export function ViewProfile() {
 
           {/* ── About ── */}
           <div>
-            <p className="text-sm font-semibold text-neutral-900 mb-2">{t('About', '소개')}</p>
+            <p className="text-sm font-semibold text-foreground mb-2">{t('About', '소개')}</p>
             <div className="grid grid-cols-2 gap-2">
               <InfoCard label={t('Age', '나이')} value={age} />
               <InfoCard label={t('Gender', '성별')} value={gender ? genderLabel(gender, t) : ''} />
@@ -229,8 +229,8 @@ export function ViewProfile() {
           {/* ── Bio ── */}
           {bio && (
             <div>
-              <p className="text-sm font-semibold text-neutral-900 mb-2">Bio</p>
-              <p className="text-sm text-neutral-700 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2">
+              <p className="text-sm font-semibold text-foreground mb-2">Bio</p>
+              <p className="text-sm text-foreground rounded-lg border border-border bg-muted/50 px-3 py-2">
                 {bio}
               </p>
             </div>
@@ -238,25 +238,25 @@ export function ViewProfile() {
 
           {/* ── Learning Style ── */}
           <div>
-            <p className="text-sm font-semibold text-neutral-900 mb-2">{t('Learning Style', '학습 스타일')}</p>
+            <p className="text-sm font-semibold text-foreground mb-2">{t('Learning Style', '학습 스타일')}</p>
             <div className="grid grid-cols-2 gap-2">
               <InfoCard label={t('Learning Goal', '학습 목표')} value={learningGoal} />
               <InfoCard label={t('Communication Style', '소통 방식')} value={communicationStyle} />
               <InfoCard label={t('Time Zone', '시간대')} value={defaultTimeZone} />
             </div>
             {commitmentLevel != null && (
-              <div className="mt-2 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2">
-                <p className="text-xs text-neutral-500 mb-1">{t('Commitment Level', '헌신도')}</p>
+              <div className="mt-2 rounded-lg border border-border bg-muted/50 px-3 py-2">
+                <p className="text-xs text-muted-foreground mb-1">{t('Commitment Level', '헌신도')}</p>
                 <div className="flex items-center gap-1">
                   {[1, 2, 3, 4, 5].map((n) => (
                     <span
                       key={n}
-                      className={`text-xl ${n <= commitmentLevel ? 'text-yellow-400' : 'text-neutral-300'}`}
+                      className={`text-xl ${n <= commitmentLevel ? 'text-accent-gold' : 'text-muted-foreground'}`}
                     >
                       ★
                     </span>
                   ))}
-                  <span className="ml-1 text-xs text-neutral-500">
+                  <span className="ml-1 text-xs text-muted-foreground">
                     {commitmentLevel <= 2
                       ? t('Casual', '캐주얼')
                       : commitmentLevel >= 4
@@ -272,61 +272,61 @@ export function ViewProfile() {
           <button
             type="button"
             onClick={() => navigate(userId ? `/games/profile/${userId}?from=profile` : '/games/profile?from=profile')}
-            className="block w-full text-left rounded-xl border border-stone-200 bg-stone-50 p-3 hover:border-indigo-300 hover:bg-stone-100 transition-colors"
+            className="block w-full text-left rounded-xl border border-border bg-muted/50 p-3 hover:border-accent-blue/40 hover:bg-muted transition-colors"
           >
             <div className="flex items-center justify-between mb-3">
-              <p className="text-sm font-bold text-neutral-900">
+              <p className="text-sm font-bold text-foreground">
                 {t('Games profile', '게임 프로필')}
               </p>
-              <ArrowRight className="h-4 w-4 text-indigo-700" />
+              <ArrowRight className="h-4 w-4 text-accent-blue" />
             </div>
             {gameStats ? (
               <div className="grid grid-cols-4 gap-1.5">
-                <div className="flex flex-col justify-between rounded-lg bg-white p-2 ring-1 ring-stone-200">
-                  <div className="flex items-center gap-1 text-[9px] font-semibold uppercase tracking-wider text-neutral-500">
+                <div className="flex flex-col justify-between rounded-lg bg-card p-2 ring-1 ring-border">
+                  <div className="flex items-center gap-1 text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">
                     <Gamepad2 className="h-3 w-3" />
                     {t('Perfect Games', '퍼펙트 게임')}
                   </div>
-                  <div className="mt-0.5 text-sm font-bold text-neutral-900">
+                  <div className="mt-0.5 text-sm font-bold text-foreground">
                     {gameStats.perfectRounds}
                   </div>
                 </div>
-                <div className="flex flex-col justify-between rounded-lg bg-white p-2 ring-1 ring-stone-200">
-                  <div className="flex items-center gap-1 text-[9px] font-semibold uppercase tracking-wider text-neutral-500">
+                <div className="flex flex-col justify-between rounded-lg bg-card p-2 ring-1 ring-border">
+                  <div className="flex items-center gap-1 text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">
                     <BookOpen className="h-3 w-3" />
                     {t('Terms', '단어')}
                   </div>
-                  <div className="mt-0.5 text-sm font-bold text-neutral-900">{gameStats.termMatching}</div>
+                  <div className="mt-0.5 text-sm font-bold text-foreground">{gameStats.termMatching}</div>
                 </div>
-                <div className="flex flex-col justify-between rounded-lg bg-white p-2 ring-1 ring-stone-200">
-                  <div className="flex items-center gap-1 text-[9px] font-semibold uppercase tracking-wider text-neutral-500">
+                <div className="flex flex-col justify-between rounded-lg bg-card p-2 ring-1 ring-border">
+                  <div className="flex items-center gap-1 text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">
                     <Target className="h-3 w-3" />
                     {t('Grammar', '문법')}
                   </div>
-                  <div className="mt-0.5 text-sm font-bold text-neutral-900">{gameStats.grammarQuiz}</div>
+                  <div className="mt-0.5 text-sm font-bold text-foreground">{gameStats.grammarQuiz}</div>
                 </div>
-                <div className="flex flex-col justify-between rounded-lg bg-white p-2 ring-1 ring-stone-200">
-                  <div className="flex items-center gap-1 text-[9px] font-semibold uppercase tracking-wider text-neutral-500">
+                <div className="flex flex-col justify-between rounded-lg bg-card p-2 ring-1 ring-border">
+                  <div className="flex items-center gap-1 text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">
                     <Mic className="h-3 w-3" />
                     {t('Pron.', '발음')}
                   </div>
-                  <div className="mt-0.5 text-sm font-bold text-neutral-900">{gameStats.pronunciation}</div>
+                  <div className="mt-0.5 text-sm font-bold text-foreground">{gameStats.pronunciation}</div>
                 </div>
               </div>
             ) : (
-              <p className="text-xs text-neutral-600">{t('No game stats yet.', '아직 게임 통계가 없습니다.')}</p>
+              <p className="text-xs text-muted-foreground">{t('No game stats yet.', '아직 게임 통계가 없습니다.')}</p>
             )}
           </button>
 
           {/* ── Interests ── */}
           {interests.length > 0 && (
             <div>
-              <p className="text-sm font-semibold text-neutral-900 mb-2">{t('Interests', '관심사')}</p>
+              <p className="text-sm font-semibold text-foreground mb-2">{t('Interests', '관심사')}</p>
               <div className="flex flex-wrap gap-2">
                 {interests.map((interest, i) => (
                   <span
                     key={i}
-                    className="px-4 py-2 rounded-full text-sm font-medium bg-blue-600 text-white"
+                    className="px-4 py-2 rounded-full text-sm font-medium bg-accent-blue text-accent-blue-foreground"
                   >
                     {interest}
                   </span>
@@ -340,14 +340,14 @@ export function ViewProfile() {
             <button
               type="button"
               onClick={() => navigate('/edit-profile')}
-              className="flex-1 bg-blue-600 text-white py-3 rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors"
+              className="flex-1 bg-accent-blue text-accent-blue-foreground py-3 rounded-lg text-sm font-medium hover:bg-accent-blue/90 transition-colors"
             >
               {t('Edit Profile', '프로필 편집')}
             </button>
             <button
               type="button"
               onClick={() => setShowLogoutModal(true)}
-              className="flex-1 py-3 rounded-lg border border-red-200 text-sm font-medium text-red-600 hover:bg-red-50 transition-colors"
+              className="flex-1 py-3 rounded-lg border border-destructive/20 text-sm font-medium text-destructive hover:bg-destructive/10 transition-colors"
             >
               {t('Log Out', '로그아웃')}
             </button>
@@ -358,27 +358,27 @@ export function ViewProfile() {
       {/* ── Logout Modal ── */}
       {showLogoutModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-overlay"
           onClick={() => setShowLogoutModal(false)}
         >
           <div
-            className="bg-white rounded-2xl border border-neutral-200 p-6 w-full max-w-sm mx-4 space-y-4"
+            className="bg-card rounded-2xl border border-border p-6 w-full max-w-sm mx-4 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 className="text-base font-semibold text-neutral-900">{t('Log out?', '로그아웃?')}</h3>
-            <p className="text-sm text-neutral-600">{t('Are you sure you want to log out?', '정말 로그아웃하시겠습니까?')}</p>
+            <h3 className="text-base font-semibold text-foreground">{t('Log out?', '로그아웃?')}</h3>
+            <p className="text-sm text-muted-foreground">{t('Are you sure you want to log out?', '정말 로그아웃하시겠습니까?')}</p>
             <div className="flex gap-3">
               <button
                 type="button"
                 onClick={() => setShowLogoutModal(false)}
-                className="flex-1 py-2.5 rounded-lg border border-neutral-300 text-sm font-medium text-neutral-700 hover:bg-neutral-50 transition-colors"
+                className="flex-1 py-2.5 rounded-lg border border-border text-sm font-medium text-foreground hover:bg-muted/70 transition-colors"
               >
                 {t('Cancel', '취소')}
               </button>
               <button
                 type="button"
                 onClick={handleLogout}
-                className="flex-1 py-2.5 rounded-lg bg-red-600 text-white text-sm font-medium hover:bg-red-700 transition-colors"
+                className="flex-1 py-2.5 rounded-lg bg-destructive text-destructive-foreground text-sm font-medium hover:bg-destructive/90 transition-colors"
               >
                 {t('Log Out', '로그아웃')}
               </button>

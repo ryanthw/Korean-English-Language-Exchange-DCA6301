@@ -307,8 +307,8 @@ export function Profile() {
 
   if (!userId) {
     return (
-      <div className="p-6 text-center text-neutral-600">
-        <Link to="/login" className="text-blue-600 font-medium">
+      <div className="p-6 text-center text-muted-foreground">
+        <Link to="/login" className="text-accent-blue font-medium">
           {t('Sign in to edit your profile', '로그인하여 프로필을 편집하세요')}
         </Link>
       </div>
@@ -318,7 +318,7 @@ export function Profile() {
   if (loading) {
     return (
       <div className="flex justify-center py-16">
-        <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
+        <Loader2 className="w-8 h-8 animate-spin text-accent-blue" />
       </div>
     );
   }
@@ -330,7 +330,7 @@ export function Profile() {
   return (
     <div className="size-full flex items-start justify-center p-4 sm:pt-6">
       <div className="w-full max-w-md">
-        <div className="bg-white rounded-2xl border border-neutral-200 p-5 space-y-5">
+        <div className="bg-card rounded-2xl border border-border p-5 space-y-5">
           <div className="flex flex-col items-center text-center">
             <button
               type="button"
@@ -355,25 +355,25 @@ export function Profile() {
               className="relative"
               aria-label={t('Upload profile photo', '프로필 사진 업로드')}
             >
-              <span className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-full border-2 border-neutral-200 bg-neutral-100 shadow-sm">
+              <span className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-full border-2 border-border bg-muted shadow-sm">
                 {photoSrc ? (
                   <img src={photoSrc} alt="" className="h-full w-full object-cover" />
                 ) : (
-                  <UserRound className="h-12 w-12 text-neutral-500" />
+                  <UserRound className="h-12 w-12 text-muted-foreground" />
                 )}
               </span>
-              <span className="absolute bottom-0 right-0 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-blue-600 text-white shadow-sm">
+              <span className="absolute bottom-0 right-0 flex h-7 w-7 items-center justify-center rounded-full border-2 border-card bg-accent-blue text-accent-blue-foreground shadow-sm">
                 <Camera className="h-3.5 w-3.5" />
               </span>
             </button>
-            <p className="mt-2 text-xs text-neutral-500">
+            <p className="mt-2 text-xs text-muted-foreground">
               {t('Profile photo (optional)', '프로필 사진 (선택)')}
             </p>
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-2">
-              {t('Your Name', '이름')} <span className="text-neutral-500">{t('이름', '이름')}</span>
+            <label className="block text-sm font-medium text-foreground mb-2">
+              {t('Your Name', '이름')} <span className="text-muted-foreground">{t('이름', '이름')}</span>
             </label>
             <input
               type="text"
@@ -384,19 +384,19 @@ export function Profile() {
                 setLastName(parts.slice(1).join(' '));
               }}
               placeholder={t('Enter your name • 이름을 입력하세요', '이름을 입력하세요')}
-              className="w-full px-4 py-3 rounded-lg border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-neutral-700 mb-2">
-                {t('Native', '모국어')} <span className="text-neutral-500">{t('모국어', '모국어')}</span>
+              <label className="block text-sm font-medium text-foreground mb-2">
+                {t('Native', '모국어')} <span className="text-muted-foreground">{t('모국어', '모국어')}</span>
               </label>
               <select
                 value={nativeLanguage}
                 onChange={(e) => setNativeLanguage(e.target.value)}
-                className="w-full px-4 py-3 rounded-lg border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50"
               >
                 <option>English</option>
                 <option>Korean 한국어</option>
@@ -404,13 +404,13 @@ export function Profile() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-neutral-700 mb-2">
-                {t("I'm learning", '배우는 언어')} <span className="text-neutral-500">{t('배우는 언어', '배우는 언어')}</span>
+              <label className="block text-sm font-medium text-foreground mb-2">
+                {t("I'm learning", '배우는 언어')} <span className="text-muted-foreground">{t('배우는 언어', '배우는 언어')}</span>
               </label>
               <select
                 value={targetLanguage}
                 onChange={(e) => setTargetLanguage(e.target.value)}
-                className="w-full px-4 py-3 rounded-lg border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50"
               >
                 <option>Korean 한국어</option>
                 <option>English</option>
@@ -418,37 +418,37 @@ export function Profile() {
             </div>
           </div>
 
-          <div className="mt-8 rounded-xl border border-neutral-200 bg-neutral-50 p-4 space-y-4">
+          <div className="mt-8 rounded-xl border border-border bg-muted/50 p-4 space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-sm font-semibold text-neutral-900">
+                <p className="text-sm font-semibold text-foreground">
                   {t('Profile customization', '프로필 맞춤 설정')}
                 </p>
-                <p className="text-xs text-neutral-600 mt-0.5">
+                <p className="text-xs text-muted-foreground mt-0.5">
                   {t('These options power matching and your public profile.', '이 옵션들은 매칭과 공개 프로필에 반영됩니다.')}
                 </p>
               </div>
               <div className="flex items-center gap-3 whitespace-nowrap">
-                <Link to={userId ? `/games/profile/${userId}` : '/games/profile'} className="text-xs font-semibold text-blue-700 hover:text-blue-800">
+                <Link to={userId ? `/games/profile/${userId}` : '/games/profile'} className="text-xs font-semibold text-accent-blue hover:text-accent-blue/80">
                   {t('Games profile', '게임 프로필')}
                 </Link>
               </div>
             </div>
 
             {!opts ? (
-              <p className="text-xs text-neutral-600">
+              <p className="text-xs text-muted-foreground">
                 {t('Loading customization options…', '맞춤 옵션을 불러오는 중…')}
               </p>
             ) : (
               <div className="space-y-4">
                 <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-2">
+                  <label className="block text-sm font-medium text-foreground mb-2">
                     {t('Target language level', '목표 언어 수준')}
                   </label>
                   <select
                     value={proficiency}
                     onChange={(e) => setProficiency(e.target.value)}
-                    className="w-full px-4 py-3 rounded-lg border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+                    className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50 bg-card"
                   >
                     {PROFICIENCIES.map((p) => (
                       <option key={p} value={p}>
@@ -459,13 +459,13 @@ export function Profile() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-2">
+                  <label className="block text-sm font-medium text-foreground mb-2">
                     {t('Learning goal', '학습 목표')}
                   </label>
                   <select
                     value={learningGoal}
                     onChange={(e) => setLearningGoal(e.target.value)}
-                    className="w-full px-4 py-3 rounded-lg border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+                    className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50 bg-card"
                   >
                     {opts.learningGoals.map((g) => (
                       <option key={g} value={g}>
@@ -476,13 +476,13 @@ export function Profile() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-2">
+                  <label className="block text-sm font-medium text-foreground mb-2">
                     {t('Communication style', '소통 스타일')}
                   </label>
                   <select
                     value={communicationStyle}
                     onChange={(e) => setCommunicationStyle(e.target.value)}
-                    className="w-full px-4 py-3 rounded-lg border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+                    className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50 bg-card"
                   >
                     {opts.communicationStyles.map((s) => (
                       <option key={s} value={s}>
@@ -493,7 +493,7 @@ export function Profile() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-2">
+                  <label className="block text-sm font-medium text-foreground mb-2">
                     {t('Weekly commitment', '주간 참여도')} ({opts.commitmentLevel.min}–{opts.commitmentLevel.max})
                   </label>
                   <input
@@ -505,14 +505,14 @@ export function Profile() {
                     onChange={(e) => setCommitmentLevel(Number(e.target.value))}
                     className="w-full"
                   />
-                  <p className="text-xs text-neutral-600 mt-1">
+                  <p className="text-xs text-muted-foreground mt-1">
                     {t('Selected', '선택')}: <span className="font-semibold">{commitmentLevel}</span>
                   </p>
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-neutral-700 mb-2">
+                    <label className="block text-sm font-medium text-foreground mb-2">
                       {t('Age', '나이')}
                     </label>
                     <input
@@ -521,17 +521,17 @@ export function Profile() {
                       max={120}
                       value={age}
                       onChange={(e) => setAge(Number(e.target.value))}
-                      className="w-full px-4 py-3 rounded-lg border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+                      className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50 bg-card"
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-neutral-700 mb-2">
+                    <label className="block text-sm font-medium text-foreground mb-2">
                       {t('Gender', '성별')}
                     </label>
                     <select
                       value={gender}
                       onChange={(e) => setGender(e.target.value)}
-                      className="w-full px-4 py-3 rounded-lg border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+                      className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50 bg-card"
                     >
                       {GENDERS.map((g) => (
                         <option key={g} value={g}>
@@ -543,13 +543,13 @@ export function Profile() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-2">
+                  <label className="block text-sm font-medium text-foreground mb-2">
                     {t('Profession', '직업')}
                   </label>
                   <select
                     value={profession}
                     onChange={(e) => setProfession(e.target.value)}
-                    className="w-full px-4 py-3 rounded-lg border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+                    className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50 bg-card"
                   >
                     {PROFESSIONS.map((p) => (
                       <option key={p} value={p}>
@@ -561,13 +561,13 @@ export function Profile() {
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-neutral-700 mb-2">
+                    <label className="block text-sm font-medium text-foreground mb-2">
                       {t('MBTI', 'MBTI')}
                     </label>
                     <select
                       value={mbti}
                       onChange={(e) => setMbti(e.target.value)}
-                      className="w-full px-4 py-3 rounded-lg border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+                      className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50 bg-card"
                     >
                       {MBTI_OPTIONS.map((m) => (
                         <option key={m} value={m}>
@@ -577,13 +577,13 @@ export function Profile() {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-neutral-700 mb-2">
+                    <label className="block text-sm font-medium text-foreground mb-2">
                       {t('Zodiac', '별자리')}
                     </label>
                     <select
                       value={zodiac}
                       onChange={(e) => setZodiac(e.target.value)}
-                      className="w-full px-4 py-3 rounded-lg border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+                      className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50 bg-card"
                     >
                       {ZODIAC_OPTIONS.map((z) => (
                         <option key={z} value={z}>
@@ -596,13 +596,13 @@ export function Profile() {
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-neutral-700 mb-2">
+                    <label className="block text-sm font-medium text-foreground mb-2">
                       {t('Time zone', '시간대')}
                     </label>
                     <select
                       value={defaultTimeZone}
                       onChange={(e) => setDefaultTimeZone(e.target.value)}
-                      className="w-full px-4 py-3 rounded-lg border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+                      className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50 bg-card"
                     >
                       {TIME_ZONES.map((tz) => (
                         <option key={tz} value={tz}>
@@ -612,13 +612,13 @@ export function Profile() {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-neutral-700 mb-2">
+                    <label className="block text-sm font-medium text-foreground mb-2">
                       {t('Profile visibility', '프로필 공개')}
                     </label>
                     <select
                       value={visibility}
                       onChange={(e) => setVisibility(e.target.value as 'Show' | 'Hide')}
-                      className="w-full px-4 py-3 rounded-lg border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+                      className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50 bg-card"
                     >
                       <option value="Show">{t('Show', '공개')}</option>
                       <option value="Hide">{t('Hide', '비공개')}</option>
@@ -630,9 +630,9 @@ export function Profile() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-3">
-              {t('Interests', '관심사')} <span className="text-neutral-500">{t('관심사', '관심사')}</span>{' '}
-              <span className="text-xs text-neutral-500">({t('select at least one', '하나 이상 선택')})</span>
+            <label className="block text-sm font-medium text-foreground mb-3">
+              {t('Interests', '관심사')} <span className="text-muted-foreground">{t('관심사', '관심사')}</span>{' '}
+              <span className="text-xs text-muted-foreground">({t('select at least one', '하나 이상 선택')})</span>
             </label>
             <div className="flex flex-wrap gap-2">
               {PROFILE_INTEREST_OPTIONS.map((interest) => (
@@ -642,8 +642,8 @@ export function Profile() {
                   onClick={() => toggleInterest(interest)}
                   className={`px-4 py-2 rounded-full text-sm font-medium transition-colors ${
                     interests.includes(interest)
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
+                      ? 'bg-accent-blue text-accent-blue-foreground'
+                      : 'bg-muted text-foreground hover:bg-muted'
                   }`}
                 >
                   {interest}
@@ -655,13 +655,13 @@ export function Profile() {
                 {extraInterests.map((name) => (
                   <span
                     key={name}
-                    className="inline-flex items-center gap-1 rounded-full bg-neutral-200 px-2.5 py-1 text-xs font-medium text-neutral-800"
+                    className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-foreground"
                   >
                     {name}
                     <button
                       type="button"
                       onClick={() => removeInterest(name)}
-                      className="rounded-full p-0.5 hover:bg-neutral-300 leading-none"
+                      className="rounded-full p-0.5 hover:bg-muted/70 leading-none"
                       aria-label={t('Remove', '제거')}
                     >
                       ×
@@ -673,8 +673,8 @@ export function Profile() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-2">
-              Bio <span className="text-neutral-500">{t('(optional)', '(선택)')}</span>
+            <label className="block text-sm font-medium text-foreground mb-2">
+              Bio <span className="text-muted-foreground">{t('(optional)', '(선택)')}</span>
             </label>
             <textarea
               value={bio}
@@ -682,7 +682,7 @@ export function Profile() {
               rows={2}
               maxLength={2000}
               placeholder={t('Short intro…', '짧은 소개…')}
-              className="w-full px-4 py-2.5 rounded-lg border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm resize-none"
+              className="w-full px-4 py-2.5 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50 text-sm resize-none"
             />
           </div>
 
@@ -690,7 +690,7 @@ export function Profile() {
             type="button"
             disabled={saveDisabled}
             onClick={handleSave}
-            className="w-full bg-blue-600 text-white py-4 rounded-lg font-medium hover:bg-blue-700 disabled:bg-neutral-300 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-colors"
+            className="w-full bg-accent-blue text-accent-blue-foreground py-4 rounded-lg font-medium hover:bg-accent-blue/90 disabled:bg-muted-foreground/50 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-colors"
           >
             {saving ? <Loader2 className="w-5 h-5 animate-spin" /> : null}
             <span>{t('Save profile', '프로필 저장')}</span>

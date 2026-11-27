@@ -26,23 +26,23 @@ export function PreferredPartnerGenderSelect({ value, onChange, options }: Prefe
 
   return (
     <div>
-      <label htmlFor={id} className="block text-sm font-medium text-neutral-700 mb-2">
+      <label htmlFor={id} className="block text-sm font-medium text-foreground mb-2">
         {t('Preferred partner gender', '선호하는 파트너 성별')}
-        <span className="text-xs text-neutral-400 font-normal ml-1">{t('(optional)', '(선택)')}</span>
+        <span className="text-xs text-muted-foreground font-normal ml-1">{t('(optional)', '(선택)')}</span>
       </label>
       <select
         id={id}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         aria-describedby={helpId}
-        className="w-full px-4 py-3 rounded-lg border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
+        className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50"
       >
         <option value="">{t('No preference', '선호 없음')}</option>
         {choices.map((g) => (
           <option key={g} value={g}>{genderLabel(g, t)}</option>
         ))}
       </select>
-      <p id={helpId} className="text-xs text-neutral-500 mt-1">
+      <p id={helpId} className="text-xs text-muted-foreground mt-1">
         {t('Used to rank suggestions. Nobody is hidden from you.', '추천 순위에만 사용되며, 누구도 숨겨지지 않습니다.')}
       </p>
     </div>
