@@ -118,3 +118,33 @@ Frontend: `npm run lint`, `npm run verify` and the manual checks below. There ar
 - **XP inflation:** every player earns up to +15/day (Daily Player) plus the one-time quest XP. That's the designed reward, but it's new in production.
 - **The refactor touches three routers.** The existing `questRewards` and `gameLogicSubmit` HTTP tests are the safety net, and they run in CI only.
 - **`Games.tsx` size:** the new UI goes in separate files so the diff there stays small.
+
+## Results (2026-11-27)
+
+What changed (PR #71, commits on `task/076-individual-quests`):
+- **Backend:**
+  - New `Service/questService.js`: `questNeedsReset`, `nextQuestState`, `listUserQuests` and `advanceIndividualQuests`.
+  - `questRoutes`, `gameLogicRoutes` and `recommendationService` use it (D5a, D7). The gameLogic individual-quest path now resets daily and weekly quests.
+  - Pay-once: an account row lock (see the Implementation notes) plus a conditional claim (D8).
+  - `POST /api/games/submit` advances quests after the game is saved and before badges, and returns `quests` and `questXpAwarded`. `totalXp` and `level` include quest XP (D3, D4).
+  - Rule 8 routes to `/games?view=quests&quest=<id>` (D2).
+- **Frontend:**
+  - `QuestList.tsx` and `questDisplay.ts`, plus a "Quests" card on the Games menu with an open-quest count and `?view=quests&quest=` with a highlight (D1, D9).
+  - The results screen lists the touched quests, with a toast for each completed one.
+  - `getUserQuests` and the submit response types.
+- **Docs:** `api.md` (game and quest endpoints, plus `TODO(team)` for D6), `features/home-dashboard.md` (rule 8), `data-model.md` (the unique key, the lock, and the missing index in `schema.mysql.sql`).
+- **Jira:**
+  - **D6KELE-112** (remove gameLogicRoutes' per-game routes, D5), linked.
+  - D6 raised on D6KELE-80.
+  - The `questDisplay.ts` test cases were added to D6KELE-111, since Vitest (PR #70) hadn't merged.
+
+Verification:
+- **Backend locally:** `npm run lint` passes. `npm test`: the new unit tests pass (`questService.test.js` 11, `recommendationService.test.js` updated). DB and HTTP tests skip, and the "with MySQL" failures that don't check `DB_HOST` are identical to `main` (58 = 58).
+- **Backend in CI** (MySQL, run 46060075391): **887 tests, 887 pass, 0 skipped**. That includes `questService.db.test.js` (9 cases, concurrency among them), the new and updated `gamesSubmit.http.test.js` cases, the rule 8 dashboard test (AC2–AC4), and the unchanged `questRewards` and `gameLogicSubmit` tests.
+  - The first CI run failed the concurrency test, which led to the lock fix.
+- **Frontend:** `npm run lint` passes. `vite build` succeeds. `tsc`: 63 errors, identical to `main`. Two new errors from the `http` typing baseline were fixed with the `authApi.ts` cast pattern.
+- **Not done:** the manual EN/KO 360 px run (new user → rule 8 card → Quests view → Play → results → dashboard). It needs a DB, and the agent's machine has none.
+
+Outside this ticket (reported, not fixed):
+- `database/schema.mysql.sql` is missing `unique_user_quest` and `unique_team_quest`, which migration 18 adds.
+- `gameRoutes` `/submit` reads the account, computes XP, then writes it. A concurrent writer between the read and the write can lose XP. This was already true before this task, and quest XP is now applied in its own locked step.
