@@ -50,6 +50,22 @@ Accent and status colors are CSS variables in `src/styles/theme.css`, with light
 - No Tailwind palette classes (`bg-orange-100`, `text-blue-600`) in new code. Use a token. If no token fits, add one here and in `theme.css`.
 - Plain `bg-accent` / `text-accent-foreground` is **not** a family: it is shadcn's grey hover color (menus, ghost buttons).
 - Keep loading skeletons neutral (`bg-muted`).
+- `text-muted-foreground` is under 4.5:1 on the light `accent-blue-soft`, `accent-purple-soft` and `info-soft` backgrounds (4.39, 4.36, 4.39). On any soft tile use `text-foreground` for labels and notes.
+- Orange also means "needs attention soon", not only streaks: the meeting-soon recommendation is orange even though meetings are otherwise blue.
+
+**Home Dashboard mapping (task 051).** Components take a `Tone` from `components/ui/tone.ts` (`tone="green"`, `TONE[tone].soft`), never a class built by hand. Header badge: `CardIconBadge`.
+
+| Widget | Tone |
+|---|---|
+| Streak | orange |
+| Learning stats (tiles, level bar) | green |
+| Social stats | blue |
+| Milestones (badge chips, progress bars) | gold |
+| Trends | Activities = green, XP = gold |
+| Up next, My profile | blue |
+| Activity feed | dot per event: social = blue, games = green, badges/quests = gold |
+| Quick links | icon in its section's color (Games green, AI Tutor purple, the rest blue) |
+| For you | neutral header; each card by `reasonKey` (`RECOMMENDATION_TONE`) |
 - To preview every token in both themes, run the dev server and open `/dev/colors` (dev builds only).
 
 ## Internationalization (EN / KO)

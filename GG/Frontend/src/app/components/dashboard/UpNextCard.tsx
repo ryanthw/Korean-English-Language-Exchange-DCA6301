@@ -8,6 +8,7 @@ import { Skeleton } from '../ui/skeleton';
 import { FadeIn } from '../motion/FadeIn';
 import { PRESS_CLASS } from '../motion/motionPresets';
 import { UserAvatar } from '../UserAvatar';
+import { CardIconBadge } from './CardIconBadge';
 import { DashboardEmptyState } from './DashboardEmptyState';
 import { useEmptyStateCopy } from './emptyStates';
 import type { PendingItem, Upcoming } from './types';
@@ -213,7 +214,10 @@ export function UpNextCard({ data, loading, onChanged }: UpNextCardProps) {
   return (
     <Card className="gap-4">
       <CardHeader className="pt-5">
-        <CardTitle className="font-semibold">{t('Up next', '다음 일정')}</CardTitle>
+        <div className="flex min-w-0 items-center gap-2">
+          <CardIconBadge icon={CalendarClock} tone="blue" />
+          <CardTitle className="font-semibold">{t('Up next', '다음 일정')}</CardTitle>
+        </div>
       </CardHeader>
       <CardContent className="pb-5">{loading ? body : <FadeIn>{body}</FadeIn>}</CardContent>
     </Card>
