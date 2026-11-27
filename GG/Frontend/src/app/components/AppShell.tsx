@@ -29,7 +29,7 @@ import { getChallengesForUser } from '@/api/challengesApi';
 export function AppShell() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { language, setLanguage, t } = useLanguage();
+  const { t } = useLanguage();
   const { setIsTranslatorOpen } = useTranslator();
   const { setIsAssistantOpen } = useAIAssistant();
   const { logout, userId } = useAuth();
@@ -279,13 +279,6 @@ export function AppShell() {
               title={t('AI Assistant', 'AI 도우미')}
             >
               <Bot className="w-5 h-5 text-neutral-700" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setLanguage(language === 'en' ? 'ko' : 'en')}
-              className="px-2.5 sm:px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs sm:text-sm font-medium hover:bg-blue-700 transition-colors"
-            >
-              {language === 'en' ? '한국어' : 'English'}
             </button>
             <button
               type="button"

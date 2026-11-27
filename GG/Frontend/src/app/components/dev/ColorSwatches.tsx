@@ -59,14 +59,20 @@ function Panel({ dark }: { dark: boolean }) {
 }
 
 export function ColorSwatches() {
-  const { language, setLanguage, t } = useLanguage();
+  const { language, setDevLanguageOverride, t } = useLanguage();
   return (
     <main className="min-h-full overflow-y-auto bg-background p-4 text-foreground">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <h1>{t('Color tokens (dev only)', '색상 토큰 (개발용)')}</h1>
-        <Button variant="outline" size="sm" onClick={() => setLanguage(language === 'en' ? 'ko' : 'en')}>
-          {language === 'en' ? '한국어' : 'English'}
-        </Button>
+        <div className="flex gap-2">
+          {/* Dev-only override over the profile language (task 073, D4). */}
+          <Button variant="outline" size="sm" onClick={() => setDevLanguageOverride(language === 'en' ? 'ko' : 'en')}>
+            {language === 'en' ? '한국어' : 'English'}
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => setDevLanguageOverride(null)}>
+            {t('Use profile language', '프로필 언어 사용')}
+          </Button>
+        </div>
       </div>
       <div className="flex flex-col gap-4 md:flex-row">
         <Panel dark={false} />

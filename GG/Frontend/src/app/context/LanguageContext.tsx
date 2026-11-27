@@ -1,45 +1,116 @@
-import { createContext, useContext, useState, ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState, ReactNode } from 'react';
+import { useAuth } from './AuthContext';
+import { fetchUserProfilePayload } from '@/api/profileApi';
 
 type Language = 'en' | 'ko';
 
 interface LanguageContextType {
   language: Language;
-  setLanguage: (lang: Language) => void;
   t: (en: string, ko: string) => string;
+  /** Call after a profile save succeeds. 'Korean' → ko, anything else → en. */
+  applyNativeLanguage: (nativeLanguage: string | null | undefined) => void;
+  /** Dev builds only: force a UI language over the profile (null clears it). No-op in production. */
+  setDevLanguageOverride: (lang: Language | null) => void;
 }
 
-const LANGUAGE_STORAGE_KEY = 'lm_lang';
+// Cache of the language derived from the profile, so the first paint after a reload matches.
+// The profile always wins once it loads (task 073, D3).
+const LANGUAGE_CACHE_KEY = 'lm_lang';
+// Dev-only override for checking both languages (task 073, D4). Ignored in production builds.
+const DEV_OVERRIDE_KEY = 'lm_lang_dev';
 
-function readStoredLanguage(): Language {
+/** The UI language follows the user's native language (task 073). */
+export function languageFromNative(native?: string | null): Language {
+  return native === 'Korean' ? 'ko' : 'en';
+}
+
+function isLanguage(value: unknown): value is Language {
+  return value === 'en' || value === 'ko';
+}
+
+/** Before login or before a profile exists (task 073, D1). */
+function browserLanguage(): Language {
   try {
-    const saved = localStorage.getItem(LANGUAGE_STORAGE_KEY);
-    if (saved === 'en' || saved === 'ko') return saved;
+    return navigator.language.toLowerCase().startsWith('ko') ? 'ko' : 'en';
   } catch {
-    // storage blocked (private window, site data disabled): fall back to English
+    return 'en';
   }
-  return 'en';
+}
+
+function readStorage(key: string): Language | null {
+  try {
+    const saved = localStorage.getItem(key);
+    return isLanguage(saved) ? saved : null;
+  } catch {
+    // storage blocked (private window, site data disabled)
+    return null;
+  }
+}
+
+function writeStorage(key: string, value: Language | null) {
+  try {
+    if (value) localStorage.setItem(key, value);
+    else localStorage.removeItem(key);
+  } catch {
+    // not persisted; the value still applies until the next page load
+  }
+}
+
+function readDevOverride(): Language | null {
+  return import.meta.env.DEV ? readStorage(DEV_OVERRIDE_KEY) : null;
 }
 
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
-  const [language, setLanguageState] = useState<Language>(readStoredLanguage);
+  const { userId } = useAuth();
+  const [derived, setDerived] = useState<Language>(() => readStorage(LANGUAGE_CACHE_KEY) ?? browserLanguage());
+  const [devOverride, setDevOverride] = useState<Language | null>(readDevOverride);
 
-  const setLanguage = (lang: Language) => {
-    setLanguageState(lang);
-    try {
-      localStorage.setItem(LANGUAGE_STORAGE_KEY, lang);
-    } catch {
-      // not persisted; the choice still applies until the next page load
+  const applyDerived = useCallback((lang: Language) => {
+    setDerived(lang);
+    writeStorage(LANGUAGE_CACHE_KEY, lang);
+  }, []);
+
+  useEffect(() => {
+    if (!userId) {
+      // Logged out: forget the previous user's language and fall back to the browser locale.
+      writeStorage(LANGUAGE_CACHE_KEY, null);
+      setDerived(browserLanguage());
+      return;
     }
-  };
+    let cancelled = false;
+    void fetchUserProfilePayload(userId).then((profile) => {
+      // No profile yet, or the request failed: keep the cached / locale value.
+      if (cancelled || !profile?.native_language) return;
+      applyDerived(languageFromNative(profile.native_language));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, applyDerived]);
+
+  const applyNativeLanguage = useCallback(
+    (nativeLanguage: string | null | undefined) => {
+      if (nativeLanguage) applyDerived(languageFromNative(nativeLanguage));
+    },
+    [applyDerived]
+  );
+
+  const setDevLanguageOverride = useCallback((lang: Language | null) => {
+    if (!import.meta.env.DEV) return;
+    setDevOverride(lang);
+    writeStorage(DEV_OVERRIDE_KEY, lang);
+  }, []);
+
+  const language = devOverride ?? derived;
 
   const t = (en: string, ko: string) => {
     return language === 'ko' ? ko : en;
   };
 
   return (
-    <LanguageContext.Provider value={{ language, setLanguage, t }}>
+    <LanguageContext.Provider value={{ language, t, applyNativeLanguage, setDevLanguageOverride }}>
       {children}
     </LanguageContext.Provider>
   );
