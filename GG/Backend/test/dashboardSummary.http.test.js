@@ -265,5 +265,31 @@ describe('GET /api/dashboard/summary', () => {
       assert.equal(today.date, localDateFor(new Date(), 'America/New_York')); // the user's zone
       assert.ok(today.xpEarned > 0 && today.activities >= 1);
     });
+
+    test('the quest card opens the Quests view and is gone once its quest is done (task 076, AC2–AC4)', async () => {
+      // Seeded "First Term Match" (goal 1, lowest id) is a new user's first quest card.
+      const ftm = await db.Quest.findOne({ where: { title: 'First Term Match', type: 'individual', isActive: true } });
+      assert.ok(ftm, 'seeded First Term Match quest is missing');
+      const user = await createUser('Quester');
+      await createProfile(user);
+      const cookie = await seedSession(user.id);
+
+      const beforeGame = (await summaryFor(cookie)).body.recommendations;
+      const card = beforeGame.find((r) => r.reasonKey === 'questActive');
+      assert.equal(card?.key, `quest:${ftm.id}`);
+      assert.equal(card.action.route, `/games?view=quests&quest=${ftm.id}`);
+      assert.deepEqual(card.params, { quest: ftm.title, progress: 0, goal: ftm.goal });
+
+      const submit = await request('POST', '/api/games/submit', {
+        cookie, body: { userId: user.id, gameType: 'term-matching', score: 3, totalQuestions: 5 },
+      });
+      assert.equal(submit.status, 200, await submit.clone().text());
+
+      const afterGame = (await summaryFor(cookie)).body.recommendations;
+      assert.ok(!afterGame.some((r) => r.key === `quest:${ftm.id}`));
+      const next = afterGame.find((r) => r.reasonKey === 'questActive');
+      assert.ok(next, 'the next open quest gets the card');
+      assert.notEqual(next.key, card.key);
+    });
   });
 });

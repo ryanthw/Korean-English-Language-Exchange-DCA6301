@@ -127,6 +127,40 @@ The v5 `GET /api/v1/dashboard/:userId` was removed in task 009 (D6KELE-19): noth
 - **204** always on success, including a repeat the same local day (nothing changes) and a recording failure (logged, never breaks the call). **400** `VALIDATION_ERROR` bad id, **401** not logged in, **403** `FORBIDDEN` unless the caller is the meeting's `user1_id` or `user2_id`, **404** `NOT_FOUND` unknown meeting.
 - Effect: `UserDailyActivity.callsCompleted` +1 for the caller only, on their local date (`default_time_zone`), once per user per meeting per day (`MeetingCallActivity`).
 
+## Games and individual quests (v5 endpoints, documented in task 076)
+
+All three take the v5 `userId` and check it with `self()` (403 unless it's the session user). Individual quest progress has **one implementation**, `Service/questService.js`. These endpoints and `gameLogicRoutes`' per-game `/submit` all call it.
+
+`POST /api/games/submit`: a finished solo game. Body: `{ userId, gameType, score, totalQuestions }`, where `gameType` is `term-matching` | `grammar-quiz` | `pronunciation-drill`.
+- **200:**
+  ```json
+  { "errorCode": 0, "xpAwarded": 40, "totalXp": 80, "level": 1, "xpToNext": 500, "leveledUp": false, "newBadges": [],
+    "quests": [{ "questId": 2, "title": "First Term Match", "gameType": "term-matching", "progress": 1, "goal": 1,
+                 "xpReward": 25, "completed": true, "justCompleted": true }],
+    "questXpAwarded": 40 }
+  ```
+  - `xpAwarded` is the **game's** XP only.
+  - `totalXp`, `level`, `xpToNext` and `leveledUp` are the account **after** game XP **and** quest XP (task 076, D3).
+  - `quests` lists the quests this game advanced: active individual quests of that `gameType` plus "any game" quests (`gameType` NULL). A completed quest that didn't reset is left out.
+  - `justCompleted` is true only on the request that completed (and paid) the quest.
+- **Order:** game XP, then the `GameSession` and `UserDailyActivity` writes, then quests, then badges.
+  - A quest failure is logged and returns `quests: []` and `questXpAwarded: 0`. The game still counts.
+- **Errors:** 400 for a missing or invalid result, 401 not logged in, 403 for someone else's `userId`, 404 unknown user.
+
+`GET /api/quests/user/:userId`: every active individual quest with the user's progress.
+- Returns `{ quests: [{ ...Quest, userProgress, completed, completedAt }] }`.
+- **Writes on read:** it creates a missing progress row and applies daily/weekly resets, as v5 did.
+
+`POST /api/quests/user/increment`: body `{ userId, gameType }`. It's the same advance as a game submit, for callers that don't submit a game.
+- Returns `{ updated: [{ questId, progress, completed }] }`.
+
+**Quest rules** (`questService`):
+- **Resets** (`questNeedsReset`): `daily` resets on a new server-local date, and `weekly` resets 7 × 24 h after `lastResetAt`. `permanent` never resets. The dashboard's rule 8 reads the same function.
+- **Paying once:** completing a quest pays `xpReward` (with level-ups), adds `UserDailyActivity.xpEarned` and one `quest_completed` activity event, **once**.
+  - A per-user MySQL `GET_LOCK` serializes concurrent requests, because `UserQuestProgress` has no unique (userId, questId) key.
+  - Completion is also claimed with a conditional `UPDATE … WHERE completed = 0`.
+- **Team quests** advance only through `POST /api/quests/team/increment` ("Play this quest" in Team Battles). `TODO(team)`: should solo play also count for the player's team? (D6KELE-80, D6)
+
 ## AI rate limiting
 
 - Applies to every endpoint that calls the LLM Gateway (tutor messages, session start/end, AI assistant, translate).
