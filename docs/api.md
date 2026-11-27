@@ -157,7 +157,7 @@ All three take the v5 `userId` and check it with `self()` (403 unless it's the s
 **Quest rules** (`questService`):
 - **Resets** (`questNeedsReset`): `daily` resets on a new server-local date, and `weekly` resets 7 × 24 h after `lastResetAt`. `permanent` never resets. The dashboard's rule 8 reads the same function.
 - **Paying once:** completing a quest pays `xpReward` (with level-ups), adds `UserDailyActivity.xpEarned` and one `quest_completed` activity event, **once**.
-  - A per-user MySQL `GET_LOCK` serializes concurrent requests, because `UserQuestProgress` has no unique (userId, questId) key.
+  - Each user's quest writes run one at a time: a `SELECT … FOR UPDATE` lock on the user's `useraccount` row, held until commit, in a READ COMMITTED transaction. Without it, a second request would hit the `unique_user_quest` key (migration 18) or pay twice.
   - Completion is also claimed with a conditional `UPDATE … WHERE completed = 0`.
 - **Team quests** advance only through `POST /api/quests/team/increment` ("Play this quest" in Team Battles). `TODO(team)`: should solo play also count for the player's team? (D6KELE-80, D6)
 

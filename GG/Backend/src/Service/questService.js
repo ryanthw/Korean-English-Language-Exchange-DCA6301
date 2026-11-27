@@ -9,8 +9,6 @@ import { recordActivity } from './dailyActivityService.js';
 import { recordQuestCompleted } from './activityFeedService.js';
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
-// Seconds to wait for another request of the same user to finish its quest update (plan D8).
-const LOCK_TIMEOUT_S = 5;
 
 /**
  * v5's reset rule (formerly questRoutes.js → shouldReset). Daily uses the server's local date,
@@ -51,25 +49,17 @@ function questWithProgress(quest, row) {
 }
 
 /**
- * Runs `fn(transaction)` while holding a per-user MySQL named lock, so two requests of the same
- * user (two tabs, several Passenger processes) can't both create a progress row or both pay a
- * quest (plan D8). UserQuestProgress has no unique (userId, questId) key, so a conditional UPDATE
- * alone wouldn't stop duplicate rows.
+ * Runs `fn(transaction)` while holding a row lock on the user's account (SELECT … FOR UPDATE), so
+ * two requests of the same user (two tabs, several Passenger processes) run their quest updates one
+ * after the other (plan D8). The lock is held until commit, and READ COMMITTED lets the second request
+ * see the first one's rows once it gets the lock. (A named lock released inside the transaction let
+ * the second request in before the first had committed: CI, 2026-11-27.)
  */
 async function withUserQuestLock(userId, fn) {
-  return db.sequelize.transaction(async (transaction) => {
-    const lockName = `langmatch:quests:${Number(userId)}`;
-    const [row] = await db.sequelize.query('SELECT GET_LOCK(?, ?) AS got', {
-      replacements: [lockName, LOCK_TIMEOUT_S],
-      type: db.Sequelize.QueryTypes.SELECT,
-      transaction,
-    });
-    if (Number(row?.got) !== 1) throw new Error(`could not lock quests for user ${userId}`);
-    try {
-      return await fn(transaction);
-    } finally {
-      await db.sequelize.query('SELECT RELEASE_LOCK(?)', { replacements: [lockName], transaction }).catch(() => {});
-    }
+  const { Transaction } = db.Sequelize;
+  return db.sequelize.transaction({ isolationLevel: Transaction.ISOLATION_LEVELS.READ_COMMITTED }, async (transaction) => {
+    await db.UserAccount.findByPk(userId, { attributes: ['id'], transaction, lock: transaction.LOCK.UPDATE });
+    return fn(transaction);
   });
 }
 

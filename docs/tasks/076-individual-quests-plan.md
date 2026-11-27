@@ -1,6 +1,6 @@
 # Plan: Task 076, individual quests page and progress from game submits (D6KELE-80)
 
-Status: **agent-proposed, waiting for ticket owner review (Daniel Lim). Decisions D1–D9 are open, and D6 is a team decision. No code has changed yet.**
+Status: **agent-proposed. The ticket owner, Daniel Lim, approved the plan and D1–D9 (all as recommended, D6 = no change for now) on 2026-11-27. Implementation in progress on draft PR #71.**
 
 Task: [076-individual-quests.md](076-individual-quests.md) · Jira: [D6KELE-80](https://dca-6301.atlassian.net/browse/D6KELE-80)
 
@@ -31,7 +31,7 @@ Task: [076-individual-quests.md](076-individual-quests.md) · Jira: [D6KELE-80](
 - **The test-isolation rule (D6KELE-56)** forbids test quests with `gameType` NULL, and since `/submit` accepts only the three real game types, any test quest of a real type would also pay **other test files'** users. So new quest rows in tests go through the **service** with a random marker `gameType`. HTTP tests use only the seeded quests and fresh users.
 - **No local database:** the agent's machine has no MySQL, Docker or WSL. DB and HTTP tests skip locally (`DB_HOST` unset) and run in CI.
 
-## Decisions (ticket owner to decide; D6 = team)
+## Decisions (ticket owner, 2026-11-27: all as recommended; D6 stays an open team question)
 
 | # | Question | Options | Recommendation |
 |---|---|---|---|
@@ -88,6 +88,13 @@ Task: [076-individual-quests.md](076-individual-quests.md) · Jira: [D6KELE-80](
 | `test/gameLogicSubmit.http.test.js` | HTTP (keep) | Must still pass. Its "plus any quest XP" assertion still holds |
 
 Frontend: `npm run lint`, `npm run verify` and the manual checks below. There are no component tests (out of scope).
+
+## Implementation notes (deviations, 2026-11-27)
+
+- **D8 lock:** the first version serialized with a MySQL `GET_LOCK` that was released *inside* the transaction. In CI, the second concurrent request got the lock before the first had committed, didn't see its row, and its insert hit `unique_user_quest`.
+  - That unique key **does** exist: migration 18 adds it. The finding above came from `database/schema.mysql.sql`, which is missing the index (existing drift, reported and not fixed here).
+  - The fix is a `SELECT … FOR UPDATE` on the user's `useraccount` row, held until commit, in a READ COMMITTED transaction. The concurrency test now covers it.
+- **Reset now clears `completedAt`**, as the team-vs board already did. A completed quest that didn't reset is skipped entirely, so a done-today daily quest no longer climbs past its goal. Neither change is visible through the API apart from `completedAt`.
 
 ## Implementation steps (after approval)
 
