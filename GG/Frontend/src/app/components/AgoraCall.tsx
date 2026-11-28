@@ -320,6 +320,7 @@ export function AgoraCall() {
                   {t('Remote participants', '상대 참여자')} ({remoteUsers.length})
                 </p>
                 <div className="space-y-2">
+                  {/* bg-black below: camera letterbox behind live video, stays black in both themes */}
                   {remoteUsers.map((u) => (
                     <div
                       key={String(u.uid)}
