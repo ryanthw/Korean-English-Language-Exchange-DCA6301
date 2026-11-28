@@ -19,7 +19,7 @@ Source: DDD "Data Exchange" (Table 8, API conventions, the Tutor and Dashboard e
 
 | Prefix | Defined in | Contents |
 |---|---|---|
-| `/api/login`, `/api/logout`, `/api/getUser/:userId` + legacy non-`/api` routes (`/Register`, `/Chat`, …) | `src/route/web.js` | Auth and legacy routes |
+| `/api/login`, `/api/logout`, `/api/getUser/:userId` + legacy non-`/api` routes (`/Register`, `/Chat`, …) | `src/route/web.js` | Auth and legacy routes. `getUser`: the owner's account row, or another user's public fields only (security.md, task 077) |
 | `/api/v1/*` | `src/route/api.js` | Most features: users, profile, friends, discover, meetings, chats/messages, postcards, AI assistant, translate, agora token |
 | `/api/games`, `/api/teams`, `/api/quests`, `/api/badges`, `/api/challenges`, `/api/upload` | `src/route/*Routes.js` | Feature routers |
 | `/api/health`, `/api/db-health` | `server.js` | Ops checks (public) |

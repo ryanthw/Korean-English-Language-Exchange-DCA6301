@@ -254,15 +254,22 @@ let handleDataPopulation = async (req, res) => {
     }
 }
 
+// GET /api/getUser/:userId. The owner gets their account row (no password); anyone else only the
+// public fields, never the email. A hidden profile is 404 for others (task 077, D6KELE-77).
 let handleGetUser = async (req, res) => {
-    console.log("Second Check")
-    const userId = req.params.userId
-    if (userId) {
-        let userData = await userService.getUserInfoById(userId)
-        return res.send(userData)
-
-    }else {
-        return res.send("User not found !");
+    const userId = Number(req.params.userId);
+    if (!Number.isInteger(userId) || userId <= 0) {
+        return res.status(400).json({ message: 'Missing or invalid userId parameter', code: 'VALIDATION_ERROR' });
+    }
+    try {
+        const result = await userService.getUserAccountForViewer(userId, req.user?.id);
+        if (result.status !== 'ok') {
+            return res.status(404).json({ message: 'User not found', code: 'NOT_FOUND' });
+        }
+        return res.status(200).json(result.account);
+    } catch (err) {
+        console.error('Error retrieving user account:', err);
+        return res.status(500).json({ message: 'Internal server error' });
     }
 }
 
