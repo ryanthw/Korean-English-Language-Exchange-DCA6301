@@ -105,3 +105,20 @@ Mechanical swaps use a scripted sed per file (same ~15 patterns), reviewed by di
 
 - Palette classes remain in `ui/*` and `tutor/*`; not touched.
 - Local working tree has an unrelated uncommitted change to `GG/Backend/src/Service/gameConfig.js`. Not part of this task and not committed here.
+
+## Results (2026-11-27)
+
+Approved with all recommendations (Q1 to Q6). Task 054 merged (PR #72) before work started, so the branch is based on `main` with `--overlay` and the ui-spec mapping already present; `theme.css` is unchanged.
+
+**Commits (one PR):** calls/translator/AI assistant; schedule + game profile; games; postcard hub.
+
+Decisions made while implementing (small, reversible):
+- Schedule state logic is in new `src/lib/scheduleCellState.ts`. Colors: free `accent-blue`, booked meeting and selected `destructive`, partner free `accent-gold`, both free `accent-green`, empty `bg-muted`. Each state also has an icon (Check, CalendarCheck, UserRound, CheckCheck, CalendarPlus) and an `aria-label`; the legends use the same icons. The highlight ring is `ring-foreground`. Two new bilingual labels per state are English/Korean drafts for Dr. Kim's review: Available/가능, Partner available/파트너 가능, Both available/둘 다 가능, Selected/선택됨 (Scheduled meeting and Not available already existed).
+- Games: hub cards use solid accent pairs (vocabulary green, challenges orange to destructive, teams purple to blue); page gradients use `accent-X-soft` to `muted/30`; the solo question card is `accent-purple` to `accent-blue` (was purple to pink).
+- Solid accent fills use `text-accent-X-foreground`, not `text-white`, so they stay readable in dark mode. Hover on solid fills is `/90`.
+- PostcardHub: the artwork preview keeps fixed `text-neutral-900`/white/black (commented); a first attempt at `text-foreground` would have turned white on light postcards in dark mode. Photo-overlay arrows and counter use `bg-card/90 text-foreground`. Artwork that may look wrong on dark backgrounds is for task 058 to check: light postcard backgrounds against a dark page.
+- `AgoraCall` camera surfaces stay `bg-black` (commented). `lib/postcardAssets.ts` unchanged (artwork only).
+
+**Checks run:** AC1 grep over the nine files: only the commented exceptions above remain (postcard artwork, photo thumbnail control, camera surfaces). `npm run lint` passes. `npm run build` passes. `tsc --noEmit`: 63 errors, same count as `main` (the two in `Schedule.tsx` at the meeting-create response were already there), so `npm run verify` fails as on `main`.
+
+**Not done (needs backend, database and a logged-in user):** before/after screenshots, the manual `class="dark"` check (AC3), the smoke test of each game mode (AC4), the EN/KO 360 px pass, and the grayscale check of the Schedule grid (AC2). These must be done before the PR is marked ready.
