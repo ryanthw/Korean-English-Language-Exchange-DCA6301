@@ -52,6 +52,29 @@ Accent and status colors are CSS variables in `src/styles/theme.css`, with light
 - Keep loading skeletons neutral (`bg-muted`).
 - To preview every token in both themes, run the dev server and open `/dev/colors` (dev builds only).
 
+### Moving old pages to tokens (tasks 054 and 055)
+
+Follow this mapping so every v5 page changes the same way.
+
+| Old classes | Use |
+|---|---|
+| `bg-white` | `bg-card` (surfaces) or `bg-background` (page) |
+| `bg-neutral-50` / `-100` | `bg-muted/30` for page and info boxes, `bg-muted` for chips and bubbles |
+| `text-neutral-900` / `-800` / `-700` | `text-foreground` |
+| `text-neutral-600` / `-500` / `-400` | `text-muted-foreground` |
+| `text-neutral-300` (empty star or similar) | `text-muted-foreground/30` |
+| `border-neutral-200` / `-300` | `border-border` |
+| `focus:ring-blue-500` | `focus:ring-accent-blue` (solid; match the family of purple forms) |
+| `bg-blue-600 text-white hover:bg-blue-700` | `bg-accent-blue text-accent-blue-foreground hover:bg-accent-blue/90` |
+| `violet` / `purple` / `indigo` | `accent-purple`, or `accent-blue` for a generic action |
+| `red-*` | `destructive`; tinted error banners `bg-destructive/5` |
+| `yellow` / `amber` | `accent-gold` |
+| `green-*` | `success` |
+| `bg-black/40`, `/50` overlays | `bg-overlay` |
+
+- A hover class must differ from the resting one: on `bg-muted` use `hover:bg-muted-foreground/20`; on `text-muted-foreground` use `hover:text-foreground`.
+- `text-muted-foreground` text goes on `bg-card`, `bg-background` or `bg-muted/30`. On `bg-muted` or `bg-muted/50` it is under 4.5:1, so use `text-foreground`.
+
 ## Internationalization (EN / KO)
 
 - **Every user-visible string** in new UI uses `const { t } = useLanguage()` → `t('English', '한국어')` (`context/LanguageContext.tsx`). No hard-coded single-language strings.

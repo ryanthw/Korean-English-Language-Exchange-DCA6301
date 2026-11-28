@@ -14,6 +14,8 @@ const FAMILIES = ['accent-blue', 'accent-green', 'accent-orange', 'accent-purple
 // [label, foreground token, background token]
 const PAIRS = [
   ['muted-foreground on card (reference)', 'muted-foreground', 'card'],
+  ['destructive on card', 'destructive', 'card'],
+  ['destructive-foreground on destructive', 'destructive-foreground', 'destructive'],
   ...FAMILIES.flatMap((f) => [
     [`${f} on card`, f, 'card'],
     [`${f} on ${f}-soft`, f, `${f}-soft`],

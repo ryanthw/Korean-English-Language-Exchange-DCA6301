@@ -93,7 +93,7 @@ export function Register() {
         <div className="bg-card rounded-2xl border border-border p-8 shadow-lg">
           <form onSubmit={handleSubmit} className="space-y-4">
             {errMsg ? (
-              <div className="rounded-xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+              <div className="rounded-xl border border-destructive/20 bg-destructive/5 px-4 py-3 text-sm text-destructive">
                 {errMsg}
               </div>
             ) : null}
@@ -108,7 +108,7 @@ export function Register() {
                   value={formData.name}
                   onChange={(e) => setFormData((prev) => ({ ...prev, name: e.target.value }))}
                   placeholder={t('Enter your name', '이름을 입력하세요')}
-                  className="w-full pl-12 pr-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-purple/50"
+                  className="w-full pl-12 pr-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-purple"
                   required
                 />
               </div>
@@ -125,7 +125,7 @@ export function Register() {
                   value={formData.email}
                   onChange={(e) => setFormData((prev) => ({ ...prev, email: e.target.value }))}
                   placeholder={t('Enter your email', '이메일을 입력하세요')}
-                  className="w-full pl-12 pr-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-purple/50"
+                  className="w-full pl-12 pr-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-purple"
                   required
                 />
               </div>
@@ -142,14 +142,14 @@ export function Register() {
                   value={formData.password}
                   onChange={(e) => setFormData((prev) => ({ ...prev, password: e.target.value }))}
                   placeholder={t('Create a password', '비밀번호 생성')}
-                  className="w-full pl-12 pr-12 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-purple/50"
+                  className="w-full pl-12 pr-12 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-purple"
                   required
                   minLength={8}
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-muted-foreground"
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                 >
                   {showPassword ? (
                     <EyeOff className="w-5 h-5" />
@@ -174,13 +174,13 @@ export function Register() {
                   value={formData.confirmPassword}
                   onChange={(e) => setFormData((prev) => ({ ...prev, confirmPassword: e.target.value }))}
                   placeholder={t('Confirm your password', '비밀번호 확인')}
-                  className="w-full pl-12 pr-12 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-purple/50"
+                  className="w-full pl-12 pr-12 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-purple"
                   required
                 />
                 <button
                   type="button"
                   onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-muted-foreground"
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                 >
                   {showConfirmPassword ? (
                     <EyeOff className="w-5 h-5" />

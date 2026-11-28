@@ -291,7 +291,7 @@ export function CreateProfile() {
   );
   const inputClass = (field: string) =>
     `w-full px-4 py-3 rounded-lg border ${
-      errors[field] ? 'border-destructive focus:ring-destructive/50' : 'border-border focus:ring-accent-blue/50'
+      errors[field] ? 'border-destructive focus:ring-destructive' : 'border-border focus:ring-accent-blue'
     } focus:outline-none focus:ring-2`;
   const fieldError = (field: string) =>
     errors[field] ? <p className="text-xs text-destructive mt-1">{errors[field]}</p> : null;
@@ -398,7 +398,7 @@ export function CreateProfile() {
               <select
                 value={profile.nativeLanguage}
                 onChange={(e) => set('nativeLanguage', e.target.value)}
-                className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50"
+                className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue"
               >
                 {NativeLanguageOptions.map((o) => (
                   <option key={o.value} value={o.value}>{o.label}</option>
@@ -412,7 +412,7 @@ export function CreateProfile() {
               <select
                 value={profile.learningLanguage}
                 onChange={(e) => set('learningLanguage', e.target.value)}
-                className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50"
+                className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue"
               >
                 {TargetLanguageOptions.map((o) => (
                   <option key={o.value} value={o.value}>{o.label}</option>
@@ -429,7 +429,7 @@ export function CreateProfile() {
             <select
               value={profile.level}
               onChange={(e) => set('level', e.target.value)}
-              className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50"
+              className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue"
             >
               {TargetLanguageProficiencyOptions.map((o) => (
                 <option key={o.value} value={o.value}>{o.label}</option>
@@ -507,7 +507,7 @@ export function CreateProfile() {
               <select
                 value={profile.mbti}
                 onChange={(e) => set('mbti', e.target.value)}
-                className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50"
+                className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue"
               >
                 <option value="" disabled>{t('Select MBTI', 'MBTI 선택')}</option>
                 {MBTIOptions.map((o) => (
@@ -522,7 +522,7 @@ export function CreateProfile() {
               <select
                 value={profile.zodiac}
                 onChange={(e) => set('zodiac', e.target.value)}
-                className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50"
+                className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue"
               >
                 <option value="" disabled>{t('Select zodiac', '별자리 선택')}</option>
                 {ZodiacOptions.map((o) => (
@@ -540,7 +540,7 @@ export function CreateProfile() {
             <select
               value={profile.defaultTimeZone}
               onChange={(e) => set('defaultTimeZone', e.target.value)}
-              className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50"
+              className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue"
             >
               <option value="" disabled>{t('Select time zone', '시간대 선택')}</option>
               {TimeZoneOptions.map((o) => (
@@ -557,7 +557,7 @@ export function CreateProfile() {
             <select
               value={profile.visibility}
               onChange={(e) => set('visibility', e.target.value)}
-              className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50"
+              className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue"
             >
               {VisibilityOptions.map((o) => (
                 <option key={o.value} value={o.value}>{o.label}</option>
@@ -620,7 +620,7 @@ export function CreateProfile() {
                   type="button"
                   onClick={() => set('commitmentLevel', n)}
                   className={`text-2xl transition-colors ${
-                    n <= profile.commitmentLevel ? 'text-accent-gold' : 'text-muted-foreground'
+                    n <= profile.commitmentLevel ? 'text-accent-gold' : 'text-muted-foreground/30'
                   }`}
                   aria-label={`${n} star${n > 1 ? 's' : ''}`}
                 >
@@ -649,7 +649,7 @@ export function CreateProfile() {
                   className={`px-4 py-2 rounded-full text-sm font-medium transition-colors ${
                     profile.interests.includes(interest)
                       ? 'bg-accent-blue text-accent-blue-foreground'
-                      : 'bg-muted text-foreground hover:bg-muted'
+                      : 'bg-muted text-foreground hover:bg-muted-foreground/20'
                   }`}
                 >
                   {interest}
@@ -670,7 +670,7 @@ export function CreateProfile() {
               rows={2}
               maxLength={2000}
               placeholder={t('Short intro…', '짧은 소개…')}
-              className="w-full px-4 py-2.5 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50 text-sm resize-none"
+              className="w-full px-4 py-2.5 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue text-sm resize-none"
             />
           </div>
 

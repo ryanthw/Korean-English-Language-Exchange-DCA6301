@@ -107,3 +107,15 @@ Q1–Q5 went with the recommendations. Mapping decisions made while implementing
 **Checks run:** AC1 grep over the 11 listed files plus the three shared components: 0 hits. `npm run lint` passes. `npm run build` passes. `tsc --noEmit`: 63 errors, the same count as `main` (none in the changed files), so `npm run verify` fails as on `main`. `npm run check:contrast`: all pairs pass. Login and Register rendered in headless Chrome at 1280×900 in light mode.
 
 **Not yet done:** before/after screenshots of the logged-in pages (needs the backend and seeded data), the manual `class="dark"` check (AC3), and the EN/KO 360 px pass. These must be done before the PR is marked ready.
+
+## Review fixes (2026-11-27, PR #72 review)
+
+These replace the matching points in the Results above.
+
+- Dark `--destructive` is now red-400 with a dark `--destructive-foreground` (was about 2.0:1 on the card). Both pairs are in `check:contrast`.
+- Hover states that matched the resting color now differ.
+- Empty commitment stars are `text-muted-foreground/30`.
+- Wrapped the remaining English-only strings on Discover, Chat and View Profile in `t()`. This is an exception to the "no new strings" line under Verification. The Korean is a draft for Dr. Kim's review.
+- Focus rings are solid `accent-*` / `destructive`, replacing the `/50` from Q3 (about 2.2:1 on white).
+- Muted text sits on `bg-muted/30` (4.56:1) instead of `bg-muted/50`; the Private Profile badge uses `text-foreground`. Login and Register error banners use `bg-destructive/5`.
+- Added the Step 1 mapping note to `docs/design/ui-spec.md`.

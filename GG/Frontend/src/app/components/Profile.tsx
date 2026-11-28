@@ -384,7 +384,7 @@ export function Profile() {
                 setLastName(parts.slice(1).join(' '));
               }}
               placeholder={t('Enter your name • 이름을 입력하세요', '이름을 입력하세요')}
-              className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50"
+              className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue"
             />
           </div>
 
@@ -396,7 +396,7 @@ export function Profile() {
               <select
                 value={nativeLanguage}
                 onChange={(e) => setNativeLanguage(e.target.value)}
-                className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50"
+                className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue"
               >
                 <option>English</option>
                 <option>Korean 한국어</option>
@@ -410,7 +410,7 @@ export function Profile() {
               <select
                 value={targetLanguage}
                 onChange={(e) => setTargetLanguage(e.target.value)}
-                className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50"
+                className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue"
               >
                 <option>Korean 한국어</option>
                 <option>English</option>
@@ -418,7 +418,7 @@ export function Profile() {
             </div>
           </div>
 
-          <div className="mt-8 rounded-xl border border-border bg-muted/50 p-4 space-y-4">
+          <div className="mt-8 rounded-xl border border-border bg-muted/30 p-4 space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-sm font-semibold text-foreground">
@@ -448,7 +448,7 @@ export function Profile() {
                   <select
                     value={proficiency}
                     onChange={(e) => setProficiency(e.target.value)}
-                    className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50 bg-card"
+                    className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue bg-card"
                   >
                     {PROFICIENCIES.map((p) => (
                       <option key={p} value={p}>
@@ -465,7 +465,7 @@ export function Profile() {
                   <select
                     value={learningGoal}
                     onChange={(e) => setLearningGoal(e.target.value)}
-                    className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50 bg-card"
+                    className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue bg-card"
                   >
                     {opts.learningGoals.map((g) => (
                       <option key={g} value={g}>
@@ -482,7 +482,7 @@ export function Profile() {
                   <select
                     value={communicationStyle}
                     onChange={(e) => setCommunicationStyle(e.target.value)}
-                    className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50 bg-card"
+                    className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue bg-card"
                   >
                     {opts.communicationStyles.map((s) => (
                       <option key={s} value={s}>
@@ -521,7 +521,7 @@ export function Profile() {
                       max={120}
                       value={age}
                       onChange={(e) => setAge(Number(e.target.value))}
-                      className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50 bg-card"
+                      className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue bg-card"
                     />
                   </div>
                   <div>
@@ -531,7 +531,7 @@ export function Profile() {
                     <select
                       value={gender}
                       onChange={(e) => setGender(e.target.value)}
-                      className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50 bg-card"
+                      className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue bg-card"
                     >
                       {GENDERS.map((g) => (
                         <option key={g} value={g}>
@@ -549,7 +549,7 @@ export function Profile() {
                   <select
                     value={profession}
                     onChange={(e) => setProfession(e.target.value)}
-                    className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50 bg-card"
+                    className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue bg-card"
                   >
                     {PROFESSIONS.map((p) => (
                       <option key={p} value={p}>
@@ -567,7 +567,7 @@ export function Profile() {
                     <select
                       value={mbti}
                       onChange={(e) => setMbti(e.target.value)}
-                      className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50 bg-card"
+                      className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue bg-card"
                     >
                       {MBTI_OPTIONS.map((m) => (
                         <option key={m} value={m}>
@@ -583,7 +583,7 @@ export function Profile() {
                     <select
                       value={zodiac}
                       onChange={(e) => setZodiac(e.target.value)}
-                      className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50 bg-card"
+                      className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue bg-card"
                     >
                       {ZODIAC_OPTIONS.map((z) => (
                         <option key={z} value={z}>
@@ -602,7 +602,7 @@ export function Profile() {
                     <select
                       value={defaultTimeZone}
                       onChange={(e) => setDefaultTimeZone(e.target.value)}
-                      className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50 bg-card"
+                      className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue bg-card"
                     >
                       {TIME_ZONES.map((tz) => (
                         <option key={tz} value={tz}>
@@ -618,7 +618,7 @@ export function Profile() {
                     <select
                       value={visibility}
                       onChange={(e) => setVisibility(e.target.value as 'Show' | 'Hide')}
-                      className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50 bg-card"
+                      className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue bg-card"
                     >
                       <option value="Show">{t('Show', '공개')}</option>
                       <option value="Hide">{t('Hide', '비공개')}</option>
@@ -643,7 +643,7 @@ export function Profile() {
                   className={`px-4 py-2 rounded-full text-sm font-medium transition-colors ${
                     interests.includes(interest)
                       ? 'bg-accent-blue text-accent-blue-foreground'
-                      : 'bg-muted text-foreground hover:bg-muted'
+                      : 'bg-muted text-foreground hover:bg-muted-foreground/20'
                   }`}
                 >
                   {interest}
@@ -661,7 +661,7 @@ export function Profile() {
                     <button
                       type="button"
                       onClick={() => removeInterest(name)}
-                      className="rounded-full p-0.5 hover:bg-muted/70 leading-none"
+                      className="rounded-full p-0.5 hover:bg-muted-foreground/20 leading-none"
                       aria-label={t('Remove', '제거')}
                     >
                       ×
@@ -682,7 +682,7 @@ export function Profile() {
               rows={2}
               maxLength={2000}
               placeholder={t('Short intro…', '짧은 소개…')}
-              className="w-full px-4 py-2.5 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50 text-sm resize-none"
+              className="w-full px-4 py-2.5 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue text-sm resize-none"
             />
           </div>
 

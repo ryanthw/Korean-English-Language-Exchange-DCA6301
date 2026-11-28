@@ -35,7 +35,7 @@ export function PreferredPartnerGenderSelect({ value, onChange, options }: Prefe
         value={value}
         onChange={(e) => onChange(e.target.value)}
         aria-describedby={helpId}
-        className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50"
+        className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue"
       >
         <option value="">{t('No preference', '선호 없음')}</option>
         {choices.map((g) => (

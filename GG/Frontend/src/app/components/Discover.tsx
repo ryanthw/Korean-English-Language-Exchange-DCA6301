@@ -229,7 +229,7 @@ export function Discover() {
 
             <div className="p-4 space-y-3">
               <div>
-                <div className="text-xs font-medium text-muted-foreground mb-1">LEVEL</div>
+                <div className="text-xs font-medium text-muted-foreground mb-1">{t('LEVEL', '레벨')}</div>
                 <div className="text-sm text-foreground">{currentPartner.level}</div>
               </div>
 
@@ -261,7 +261,7 @@ export function Discover() {
               </div>
 
               <div>
-                <div className="text-xs font-medium text-muted-foreground mb-2">INTERESTS</div>
+                <div className="text-xs font-medium text-muted-foreground mb-2">{t('INTERESTS', '관심사')}</div>
                 <div className="flex flex-wrap gap-2">
                   {currentPartner.interests.length ? (
                     currentPartner.interests.map((interest) => (
@@ -284,7 +284,7 @@ export function Discover() {
               </div>
 
               <div>
-                <div className="text-xs font-medium text-muted-foreground mb-2">BIO</div>
+                <div className="text-xs font-medium text-muted-foreground mb-2">{t('BIO', '자기소개')}</div>
                 <p className="text-sm text-foreground whitespace-pre-wrap">{currentPartner.bio}</p>
               </div>
 

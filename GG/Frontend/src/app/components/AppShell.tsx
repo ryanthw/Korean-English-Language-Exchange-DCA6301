@@ -238,7 +238,7 @@ export function AppShell() {
   ];
 
   return (
-    <div className="h-full min-h-0 flex flex-col bg-muted/50">
+    <div className="h-full min-h-0 flex flex-col bg-muted/30">
       <header className="shrink-0 border-b border-border bg-card">
         <div className="px-4 sm:px-6 py-3 sm:py-4 flex items-center justify-between gap-2">
           <div className="min-w-0">

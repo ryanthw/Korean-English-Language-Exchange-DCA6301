@@ -421,7 +421,7 @@ export function EditProfile() {
                 setLastName(parts.slice(1).join(' '));
               }}
               placeholder={t('Enter your name • 이름을 입력하세요', '이름을 입력하세요')}
-              className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50"
+              className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue"
             />
           </div>
 
@@ -434,7 +434,7 @@ export function EditProfile() {
               <select
                 value={nativeLanguage}
                 onChange={(e) => setNativeLanguage(e.target.value)}
-                className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50"
+                className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue"
               >
                 {NativeLanguageOptions.map((o) => (
                   <option key={o.value} value={o.value}>{o.label}</option>
@@ -448,7 +448,7 @@ export function EditProfile() {
               <select
                 value={targetLanguage}
                 onChange={(e) => setTargetLanguage(e.target.value)}
-                className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50"
+                className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue"
               >
                 {TargetLanguageOptions.map((o) => (
                   <option key={o.value} value={o.value}>{o.label}</option>
@@ -465,7 +465,7 @@ export function EditProfile() {
             <select
               value={proficiency}
               onChange={(e) => setProficiency(e.target.value)}
-              className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50"
+              className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue"
             >
               {TargetLanguageProficiencyOptions.map((o) => (
                 <option key={o.value} value={o.value}>{o.label}</option>
@@ -487,7 +487,7 @@ export function EditProfile() {
                 const digits = e.target.value.replace(/[^0-9]/g, '');
                 setAge(digits === '' ? '' : Number(digits));
               }}
-              className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50"
+              className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue"
             />
           </div>
 
@@ -500,7 +500,7 @@ export function EditProfile() {
               <select
                 value={gender}
                 onChange={(e) => setGender(e.target.value)}
-                className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50"
+                className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue"
               >
                 <option value="" disabled>{t('Select gender', '성별 선택')}</option>
                 {GenderOptions.map((o) => (
@@ -515,7 +515,7 @@ export function EditProfile() {
               <select
                 value={profession}
                 onChange={(e) => setProfession(e.target.value)}
-                className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50"
+                className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue"
               >
                 <option value="" disabled>{t('Select profession', '직업 선택')}</option>
                 {ProfessionOptions.map((o) => (
@@ -539,7 +539,7 @@ export function EditProfile() {
               <select
                 value={mbti}
                 onChange={(e) => setMbti(e.target.value)}
-                className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50"
+                className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue"
               >
                 <option value="" disabled>{t('Select MBTI', 'MBTI 선택')}</option>
                 {MBTIOptions.map((o) => (
@@ -554,7 +554,7 @@ export function EditProfile() {
               <select
                 value={zodiac}
                 onChange={(e) => setZodiac(e.target.value)}
-                className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50"
+                className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue"
               >
                 <option value="" disabled>{t('Select zodiac', '별자리 선택')}</option>
                 {ZodiacOptions.map((o) => (
@@ -572,7 +572,7 @@ export function EditProfile() {
             <select
               value={defaultTimeZone}
               onChange={(e) => setDefaultTimeZone(e.target.value)}
-              className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50"
+              className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue"
             >
               <option value="" disabled>{t('Select time zone', '시간대 선택')}</option>
               {TimeZoneOptions.map((o) => (
@@ -589,7 +589,7 @@ export function EditProfile() {
             <select
               value={visibility}
               onChange={(e) => setVisibility(e.target.value)}
-              className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50"
+              className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue"
             >
               {VisibilityOptions.map((o) => (
                 <option key={o.value} value={o.value}>{o.label}</option>
@@ -605,7 +605,7 @@ export function EditProfile() {
             <select
               value={learningGoal}
               onChange={(e) => setLearningGoal(e.target.value)}
-              className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50"
+              className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue"
             >
               <option value="" disabled>{t('Select learning goal', '학습 목표 선택')}</option>
               {LearningGoalOptions.map((o) => (
@@ -622,7 +622,7 @@ export function EditProfile() {
             <select
               value={communicationStyle}
               onChange={(e) => setCommunicationStyle(e.target.value)}
-              className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50"
+              className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue"
             >
               <option value="" disabled>{t('Select communication style', '소통 방식 선택')}</option>
               {CommunicationStyleOptions.map((o) => (
@@ -645,7 +645,7 @@ export function EditProfile() {
                   key={n}
                   type="button"
                   onClick={() => setCommitmentLevel(n)}
-                  className={`text-2xl transition-colors ${n <= commitmentLevel ? 'text-accent-gold' : 'text-muted-foreground'}`}
+                  className={`text-2xl transition-colors ${n <= commitmentLevel ? 'text-accent-gold' : 'text-muted-foreground/30'}`}
                   aria-label={`${n} star${n > 1 ? 's' : ''}`}
                 >
                   ★
@@ -669,7 +669,7 @@ export function EditProfile() {
                   className={`px-4 py-2 rounded-full text-sm font-medium transition-colors ${
                     interests.includes(interest)
                       ? 'bg-accent-blue text-accent-blue-foreground'
-                      : 'bg-muted text-foreground hover:bg-muted'
+                      : 'bg-muted text-foreground hover:bg-muted-foreground/20'
                   }`}
                 >
                   {interest}
@@ -687,7 +687,7 @@ export function EditProfile() {
                     <button
                       type="button"
                       onClick={() => removeInterest(name)}
-                      className="rounded-full p-0.5 hover:bg-muted/70 leading-none"
+                      className="rounded-full p-0.5 hover:bg-muted-foreground/20 leading-none"
                       aria-label={t('Remove', '제거')}
                     >
                       ×
@@ -709,7 +709,7 @@ export function EditProfile() {
               rows={2}
               maxLength={2000}
               placeholder={t('Short intro…', '짧은 소개…')}
-              className="w-full px-4 py-2.5 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50 text-sm resize-none"
+              className="w-full px-4 py-2.5 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue text-sm resize-none"
             />
           </div>
 

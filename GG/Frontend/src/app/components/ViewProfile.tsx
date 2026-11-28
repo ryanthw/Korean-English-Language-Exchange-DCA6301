@@ -26,7 +26,7 @@ interface InfoCardProps {
 function InfoCard({ label, value, note }: InfoCardProps) {
   if (value === '' || value === null || value === undefined) return null;
   return (
-    <div className="rounded-lg border border-border bg-muted/50 px-3 py-2">
+    <div className="rounded-lg border border-border bg-muted/30 px-3 py-2">
       <p className="text-xs text-muted-foreground mb-0.5">{label}</p>
       <p className="text-sm font-medium text-foreground">{String(value)}</p>
       {note ? (
@@ -182,10 +182,12 @@ export function ViewProfile() {
                   className={`mt-1 inline-block rounded-full px-3 py-0.5 text-xs font-medium ${
                     visibility === 'Show'
                       ? 'bg-success-soft text-success'
-                      : 'bg-muted text-muted-foreground'
+                      : 'bg-muted text-foreground'
                   }`}
                 >
-                  {visibility === 'Show' ? '🌐 Public Profile' : '🔒 Private Profile'}
+                  {visibility === 'Show'
+                    ? `🌐 ${t('Public Profile', '공개 프로필')}`
+                    : `🔒 ${t('Private Profile', '비공개 프로필')}`}
                 </span>
               )}
             </div>
@@ -229,8 +231,8 @@ export function ViewProfile() {
           {/* ── Bio ── */}
           {bio && (
             <div>
-              <p className="text-sm font-semibold text-foreground mb-2">Bio</p>
-              <p className="text-sm text-foreground rounded-lg border border-border bg-muted/50 px-3 py-2">
+              <p className="text-sm font-semibold text-foreground mb-2">{t('Bio', '자기소개')}</p>
+              <p className="text-sm text-foreground rounded-lg border border-border bg-muted/30 px-3 py-2">
                 {bio}
               </p>
             </div>
@@ -245,13 +247,13 @@ export function ViewProfile() {
               <InfoCard label={t('Time Zone', '시간대')} value={defaultTimeZone} />
             </div>
             {commitmentLevel != null && (
-              <div className="mt-2 rounded-lg border border-border bg-muted/50 px-3 py-2">
+              <div className="mt-2 rounded-lg border border-border bg-muted/30 px-3 py-2">
                 <p className="text-xs text-muted-foreground mb-1">{t('Commitment Level', '헌신도')}</p>
                 <div className="flex items-center gap-1">
                   {[1, 2, 3, 4, 5].map((n) => (
                     <span
                       key={n}
-                      className={`text-xl ${n <= commitmentLevel ? 'text-accent-gold' : 'text-muted-foreground'}`}
+                      className={`text-xl ${n <= commitmentLevel ? 'text-accent-gold' : 'text-muted-foreground/30'}`}
                     >
                       ★
                     </span>
@@ -272,7 +274,7 @@ export function ViewProfile() {
           <button
             type="button"
             onClick={() => navigate(userId ? `/games/profile/${userId}?from=profile` : '/games/profile?from=profile')}
-            className="block w-full text-left rounded-xl border border-border bg-muted/50 p-3 hover:border-accent-blue/40 hover:bg-muted transition-colors"
+            className="block w-full text-left rounded-xl border border-border bg-muted/30 p-3 hover:border-accent-blue/40 hover:bg-muted transition-colors"
           >
             <div className="flex items-center justify-between mb-3">
               <p className="text-sm font-bold text-foreground">

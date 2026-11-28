@@ -310,9 +310,9 @@ export function Chat() {
     return (
       <div className="size-full flex items-center justify-center">
         <div className="text-center">
-          <p className="text-muted-foreground">Partner not found</p>
+          <p className="text-muted-foreground">{t('Partner not found', '파트너를 찾을 수 없습니다')}</p>
           <button type="button" onClick={goBack} className="text-accent-blue hover:underline mt-2 inline-block">
-            Go back
+            {t('Go back', '뒤로 가기')}
           </button>
         </div>
       </div>
@@ -434,7 +434,7 @@ export function Chat() {
             className={`shrink-0 w-10 h-10 rounded-full flex items-center justify-center transition-colors ${
               promptsOpen
                 ? 'bg-accent-purple-soft text-accent-purple'
-                : 'bg-muted text-muted-foreground hover:bg-muted'
+                : 'bg-muted text-muted-foreground hover:bg-muted-foreground/20 hover:text-foreground'
             }`}
           >
             <Sparkles className="w-[18px] h-[18px]" />
@@ -447,7 +447,7 @@ export function Chat() {
               onChange={(e) => setNewMessage(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && void handleSend()}
               placeholder={t('Type a message...', '메시지를 입력하세요...')}
-              className="w-full pl-4 pr-14 py-3.5 rounded-full border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50 focus:border-transparent text-sm"
+              className="w-full pl-4 pr-14 py-3.5 rounded-full border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue focus:border-transparent text-sm"
               disabled={loadingMessages || sendingMessage || !chatId}
             />
             <button
