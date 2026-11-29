@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { motion } from 'motion/react';
 import { toast } from 'sonner';
+import axios from 'axios';
 import { Mail, Lock, Eye, EyeOff, LogIn } from 'lucide-react';
 import { loginApi } from '@/api/authApi';
 import { fetchUserProfilePayload } from '@/api/profileApi';
@@ -20,6 +21,7 @@ export function Login() {
     password: '',
   });
   const [errMsg, setErrMsg] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const navigate = useNavigate();
   const { setUserId } = useAuth();
   const [searchParams] = useSearchParams();
@@ -36,10 +38,11 @@ export function Login() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrMsg('');
+    setSubmitting(true);
     try {
       const data = await loginApi(formData.email.trim(), formData.password);
       if (data.errorCode !== 0 || data.id == null) {
-        setErrMsg(data.message || 'Login failed.');
+        setErrMsg(t('Email or password is incorrect.', '이메일 또는 비밀번호가 올바르지 않아요.'));
         return;
       }
       const nextUserId = String(data.id);
@@ -51,12 +54,17 @@ export function Login() {
         navigate('/create-profile', { replace: true });
       }
     } catch (err: unknown) {
-      const ax = err as { response?: { data?: { message?: string } }; message?: string };
-      setErrMsg(
-        ax.response?.data?.message ||
-          ax.message ||
-          'Server error. Is the backend running on port 8080?'
-      );
+      console.error('login failed:', err);
+      if (axios.isAxiosError(err) && !err.response) {
+        setErrMsg(t(
+          "Can't reach the server. Check your connection and try again.",
+          '서버에 연결할 수 없어요. 인터넷 연결을 확인하고 다시 시도해 주세요.'
+        ));
+      } else {
+        setErrMsg(t('Something went wrong. Please try again.', '문제가 발생했어요. 다시 시도해 주세요.'));
+      }
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -80,18 +88,20 @@ export function Login() {
         <div className="bg-card rounded-2xl border border-border p-8 shadow-lg">
           <form onSubmit={handleSubmit} className="space-y-4">
             {errMsg ? (
-              <div className="rounded-xl border border-destructive/20 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+              <div role="alert" className="rounded-xl border border-destructive/20 bg-destructive/5 px-4 py-3 text-sm text-destructive">
                 {errMsg}
               </div>
             ) : null}
             <div>
-              <label className="block text-sm font-medium text-foreground mb-2">
+              <label htmlFor="login-email" className="block text-sm font-medium text-foreground mb-2">
                 {t('Email', '이메일')}
               </label>
               <div className="relative">
                 <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
                 <input
+                  id="login-email"
                   type="email"
+                  autoComplete="email"
                   value={formData.email}
                   onChange={(e) => setFormData((prev) => ({ ...prev, email: e.target.value }))}
                   placeholder={t('Enter your email', '이메일을 입력하세요')}
@@ -102,13 +112,15 @@ export function Login() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-foreground mb-2">
+              <label htmlFor="login-password" className="block text-sm font-medium text-foreground mb-2">
                 {t('Password', '비밀번호')}
               </label>
               <div className="relative">
                 <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
                 <input
+                  id="login-password"
                   type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
                   value={formData.password}
                   onChange={(e) => setFormData((prev) => ({ ...prev, password: e.target.value }))}
                   placeholder={t('Enter your password', '비밀번호를 입력하세요')}
@@ -118,6 +130,8 @@ export function Login() {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? t('Hide password', '비밀번호 숨기기') : t('Show password', '비밀번호 보기')}
+                  aria-pressed={showPassword}
                   className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                 >
                   {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
@@ -139,7 +153,9 @@ export function Login() {
 
             <button
               type="submit"
-              className="w-full bg-gradient-to-r from-accent-blue to-accent-purple text-accent-blue-foreground py-4 rounded-lg font-medium hover:from-accent-blue/90 hover:to-accent-purple/90 transition-all flex items-center justify-center gap-2"
+              disabled={submitting}
+              aria-busy={submitting}
+              className="w-full bg-gradient-to-r from-accent-blue to-accent-purple text-accent-blue-foreground py-4 rounded-lg font-medium hover:from-accent-blue/90 hover:to-accent-purple/90 transition-all flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
             >
               <LogIn className="w-5 h-5" />
               {t('Sign In', '로그인')}

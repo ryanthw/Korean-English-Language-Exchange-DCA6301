@@ -277,7 +277,8 @@ export function CreateProfile() {
       } catch {
         toast.error(t('Could not save interests', '관심사를 저장하지 못했습니다'));
       }
-      navigate('/discover');
+      // A new profile lands on the Home Dashboard (D6KELE-34, C9; ticket owner 2026-11-29).
+      navigate('/home', { replace: true });
     } catch {
       toast.error(t('Could not save your profile', '프로필을 저장하지 못했습니다'));
     } finally {
