@@ -925,26 +925,26 @@ export function Games() {
                 setHighlightQuestId(null);
                 setView('quests');
               }}
-              className="relative w-full bg-gradient-to-br from-amber-500 to-orange-500 rounded-2xl p-5 sm:p-6 hover:shadow-lg transition-shadow text-left group"
+              className="relative w-full bg-gradient-to-br from-accent-gold to-accent-gold/80 rounded-2xl p-5 sm:p-6 hover:shadow-lg transition-shadow text-left group"
             >
               {openQuests ? (
-                <span className="absolute top-3 right-3 min-w-[1.2rem] h-[1.2rem] px-1 rounded-full bg-white text-orange-600 text-[10px] leading-[1.2rem] text-center font-bold">
+                <span className="absolute top-3 right-3 min-w-[1.2rem] h-[1.2rem] px-1 rounded-full bg-card text-accent-gold text-[10px] leading-[1.2rem] text-center font-bold">
                   {openQuests > 9 ? '9+' : openQuests}
                 </span>
               ) : null}
               <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
-                  <Target className="w-6 h-6 text-white" />
+                <div className="w-12 h-12 rounded-xl bg-accent-gold-foreground/15 flex items-center justify-center shrink-0">
+                  <Target className="w-6 h-6 text-accent-gold-foreground" />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <h3 className="text-lg sm:text-xl font-semibold text-white mb-0.5">
+                  <h3 className="text-lg sm:text-xl font-semibold text-accent-gold-foreground mb-0.5">
                     {t('Quests', '퀘스트')}
                   </h3>
-                  <p className="text-sm text-amber-50">
+                  <p className="text-sm text-accent-gold-foreground/80">
                     {t('Complete goals and earn bonus XP', '목표를 달성하고 보너스 XP를 받으세요')}
                   </p>
                 </div>
-                <ArrowRight className="w-5 h-5 text-white/80 group-hover:text-white transition-colors shrink-0" />
+                <ArrowRight className="w-5 h-5 text-accent-gold-foreground/80 group-hover:text-accent-gold-foreground transition-colors shrink-0" />
               </div>
             </button>
 
@@ -2074,17 +2074,17 @@ export function Games() {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.2 }}
-            className="bg-white border border-neutral-200 rounded-2xl p-4 mb-4 text-left"
+            className="bg-card border border-border rounded-2xl p-4 mb-4 text-left"
           >
-            <p className="text-sm font-semibold text-neutral-900 mb-2 flex items-center gap-1.5">
-              <Target className="w-4 h-4 text-orange-500" />
+            <p className="text-sm font-semibold text-foreground mb-2 flex items-center gap-1.5">
+              <Target className="w-4 h-4 text-accent-gold" />
               {t('Quest progress', '퀘스트 진행도')}
             </p>
             <ul className="space-y-1.5">
               {questUpdates.map((q) => (
                 <li key={q.questId} className="flex items-center justify-between gap-3 text-sm">
-                  <span className="min-w-0 break-words text-neutral-800">{q.title}</span>
-                  <span className={`shrink-0 font-medium ${q.completed ? 'text-emerald-600' : 'text-neutral-500'}`}>
+                  <span className="min-w-0 break-words text-foreground">{q.title}</span>
+                  <span className={`shrink-0 font-medium ${q.completed ? 'text-accent-green' : 'text-muted-foreground'}`}>
                     {Math.min(q.progress, q.goal)}/{q.goal}
                     {q.justCompleted ? ` ✓ +${q.xpReward} XP` : q.completed ? ' ✓' : ''}
                   </span>
@@ -2098,7 +2098,7 @@ export function Games() {
                 setHighlightQuestId(null);
                 setView('quests');
               }}
-              className="mt-3 text-xs font-semibold text-indigo-700 hover:text-indigo-800"
+              className="mt-3 text-xs font-semibold text-primary hover:text-primary/80"
             >
               {t('See all quests', '모든 퀘스트 보기')}
             </button>
