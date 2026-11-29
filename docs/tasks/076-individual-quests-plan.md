@@ -151,6 +151,7 @@ Outside this ticket (reported, not fixed):
 
 ## Review (2026-11-29)
 
+- **D6 decided (Ryan, 2026-11-29): (a).** Solo games don't advance team quests; team quests stay a Team Battle mechanic. `api.md` records it in place of the `TODO(team)`.
 - **Merged `main`.** `api.md` conflicted with task 071's accept-friend-request section; both sections kept.
 - **Flaky DB test, real race (fixed):** `questService.db.test.js` failed when run in parallel with the other quest-creating test files. `listUserQuests` lists every active quest, so another file's quest deleted between the list and the `findOrCreate` failed the insert's foreign key and the whole call. The same race exists in production behind the dev-only `DELETE /api/quests/:id`. `findOrCreateProgress` now returns null on a foreign-key error and the callers skip that quest, with a DB test that fails without the fix.
 - **Theme tokens:** the new Quests menu card and results block used Tailwind palette classes, which `main`'s `Games.tsx` no longer has (tasks 054/055). Switched to tokens; quests use gold.
