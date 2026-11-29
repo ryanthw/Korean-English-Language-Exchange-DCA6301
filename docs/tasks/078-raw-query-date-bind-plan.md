@@ -33,11 +33,14 @@ At the next deploy, **with the app disabled, after Deploy now and before Enable 
 ```sql
 -- D6KELE-78: rows written by the EST Node process before the fix are 5 h early.
 -- Every row is after 2026-11-01 (end of daylight time), so +5 h is exact.
-SELECT COUNT(*), MIN(createdAt), MAX(updatedAt) FROM TutorVocabulary;   -- note the numbers
+-- updatedAt is shifted only where the raw upsert wrote it last (updatedAt = lastSeenAt). Marking a word
+-- mastered is a model update (tutorService saveTurnVocabulary), which already wrote updatedAt in UTC.
+-- MySQL applies SET assignments left to right, so updatedAt must come before lastSeenAt.
+SELECT COUNT(*), SUM(updatedAt = lastSeenAt), MIN(createdAt), MAX(updatedAt) FROM TutorVocabulary;   -- note the numbers
 UPDATE TutorVocabulary
-   SET lastSeenAt = lastSeenAt + INTERVAL 5 HOUR,
-       createdAt  = createdAt  + INTERVAL 5 HOUR,
-       updatedAt  = updatedAt  + INTERVAL 5 HOUR;
+   SET updatedAt  = IF(updatedAt = lastSeenAt, updatedAt + INTERVAL 5 HOUR, updatedAt),
+       lastSeenAt = lastSeenAt + INTERVAL 5 HOUR,
+       createdAt  = createdAt  + INTERVAL 5 HOUR;
 ```
 
 Run it **once**: a second run shifts again. Not a migration, because dev databases weren't written by an EST process in the same way. `UserDailyActivity` and `MeetingCallActivity` timestamps are cosmetic and left as they are. Saved recaps aren't touched.
