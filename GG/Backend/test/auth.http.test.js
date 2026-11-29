@@ -308,7 +308,9 @@ describe('with MySQL (register, login, /me, delete)', { skip: hasDb ? false : 'D
     assert.equal(profile.status, 200);
     const account = await callApi('GET', `/api/getUser/${users.B.id}`, { cookie: users.A.cookie });
     assert.equal(account.status, 200);
-    assert.equal(hasPasswordLeak(await account.json()), false);
+    const accountBody = await account.json();
+    assert.equal(hasPasswordLeak(accountBody), false);
+    assert.equal('email' in accountBody, false, 'another user\'s email is never returned (D6KELE-77)');
   });
 
   test('A can award XP to A but not to B', async () => {

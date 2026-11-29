@@ -8,7 +8,7 @@ export function RequireAuthLayout() {
   if (status === 'loading') {
     return (
       <div className="size-full flex items-center justify-center p-6">
-        <Loader2 className="w-7 h-7 animate-spin text-blue-600" />
+        <Loader2 className="w-7 h-7 animate-spin text-accent-blue" />
       </div>
     );
   }

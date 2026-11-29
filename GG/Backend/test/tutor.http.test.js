@@ -16,7 +16,7 @@ const { default: db } = await import('../src/models/index.js');
 const { pool } = await import('../src/config/connectDB.js');
 const { default: llmGateway, LlmError, MAX_HISTORY_TURNS } = await import('../src/Service/llmGateway.js');
 const { localDateFor } = await import('../src/Service/localDate.js');
-const { FIXED_TIPS } = await import('../src/Service/tutorService.js');
+const { FIXED_TIPS, MAX_SPEECH_DURATION_MS } = await import('../src/Service/tutorService.js');
 
 const TIME_ZONE = 'Asia/Seoul';
 const FORBIDDEN_KEYS = ['systemPrompt', 'contextSummary', 'tokenCount', 'userId', 'You are Nuri'];
@@ -234,6 +234,9 @@ describe('AI Tutor API', () => {
         { content: 'hi', inputMode: 'audio' },
         { content: 'hi', inputMode: 'text', speechDurationMs: 1200 },
         { content: 'hi', inputMode: 'voice', speechDurationMs: -1 },
+        { content: 'hi', inputMode: 'voice', speechDurationMs: MAX_SPEECH_DURATION_MS + 1 },
+        { content: 'hi', inputMode: 'voice', speechDurationMs: 4200.5 },
+        { content: 'hi', inputMode: 'voice', speechDurationMs: '4200' },
       ]) {
         const res = await send(body);
         assert.equal(res.status, 400, JSON.stringify(body).slice(0, 80));
@@ -358,6 +361,32 @@ describe('AI Tutor API', () => {
       assert.equal(second.status, 200);
       assert.equal(second.body.xpEarned, 0);
       assert.equal((await todayRow(userId)).tutorXpEarned, 100);
+    });
+
+    it('a voice message adds its speaking time to speakingSeconds; text and failed turns add none (task 033, D6KELE-20 AC5)', async () => {
+      await makeUser('speaker', { native_language: 'Korean', target_language: 'English', target_language_proficiency: 'Beginner' });
+      const userId = users.speaker.account.id;
+      const { session } = (await api('POST', '/sessions', { as: 'speaker', body: {} })).body;
+      const send = (body) => api('POST', `/sessions/${session.id}/messages`, { as: 'speaker', body });
+      const speaking = async () => (await todayRow(userId))?.speakingSeconds ?? 0;
+
+      assert.equal((await send({ content: 'I would like a latte', inputMode: 'voice', speechDurationMs: 4200 })).status, 200);
+      assert.equal(await speaking(), 4, '4200 ms → +4');
+
+      assert.equal((await send({ content: 'Make it iced, please', inputMode: 'text' })).status, 200);
+      assert.equal(await speaking(), 4, 'text → +0');
+
+      assert.equal((await send({ content: 'Yes', inputMode: 'voice', speechDurationMs: 400 })).status, 200);
+      assert.equal((await send({ content: 'Thanks', inputMode: 'voice' })).status, 200);
+      assert.equal(await speaking(), 4, 'under half a second, or no duration → +0');
+
+      gatewayImpl = () => { throw new LlmError('AI_UNAVAILABLE', 'The AI tutor is not available right now.'); };
+      assert.equal((await send({ content: 'One more', inputMode: 'voice', speechDurationMs: 9000 })).status, 503);
+      assert.equal(await speaking(), 4, 'a failed turn records nothing');
+
+      gatewayImpl = undefined;
+      assert.equal((await send({ content: 'Medium size', inputMode: 'voice', speechDurationMs: MAX_SPEECH_DURATION_MS })).status, 200);
+      assert.equal(await speaking(), 4 + MAX_SPEECH_DURATION_MS / 1000, 'the longest allowed message');
     });
 
     it('the 51st tutor message of the day → 429 RATE_LIMITED, scope "user", from the MySQL counter (AC3)', async () => {

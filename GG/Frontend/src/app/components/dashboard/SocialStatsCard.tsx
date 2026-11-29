@@ -6,6 +6,9 @@ import { UserAvatar } from '../UserAvatar';
 import { Button } from '../ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Skeleton } from '../ui/skeleton';
+import { FadeIn } from '../motion/FadeIn';
+import { PRESS_CLASS } from '../motion/motionPresets';
+import { CountUp } from '../motion/CountUp';
 import { DashboardEmptyState } from './DashboardEmptyState';
 import { useEmptyStateCopy } from './emptyStates';
 import { formatNumber } from './learningStats';
@@ -29,6 +32,7 @@ const TILE_HEIGHT = 'min-h-[112px]';
 export function SocialStatsCard({ data, loading }: SocialStatsCardProps) {
   const { t, language } = useLanguage();
   const emptyCopy = useEmptyStateCopy();
+  const fmt = (n: number) => formatNumber(n, language);
 
   let body: ReactNode;
   if (loading) {
@@ -53,13 +57,13 @@ export function SocialStatsCard({ data, loading }: SocialStatsCardProps) {
       <div className="space-y-4">
         <dl className="grid grid-cols-3 gap-2">
           <StatTile icon={Users} label={t('Friends', '친구')} className={TILE_HEIGHT}>
-            {formatNumber(data.friends, language)}
+            <CountUp value={data.friends} format={fmt} />
           </StatTile>
           <StatTile icon={MessageCircle} label={t('Messages this week', '이번 주 메시지')} className={TILE_HEIGHT}>
-            {formatNumber(data.messagesThisWeek, language)}
+            <CountUp value={data.messagesThisWeek} format={fmt} />
           </StatTile>
           <StatTile icon={Video} label={t('Calls & meetings this week', '이번 주 통화 및 미팅')} className={TILE_HEIGHT}>
-            {formatNumber(data.callsAndMeetingsThisWeek, language)}
+            <CountUp value={data.callsAndMeetingsThisWeek} format={fmt} />
           </StatTile>
         </dl>
         <div className="space-y-2">
@@ -72,7 +76,7 @@ export function SocialStatsCard({ data, loading }: SocialStatsCardProps) {
               <p className="min-w-0 flex-1 truncate text-sm font-medium" title={partner.firstName}>
                 {partner.firstName}
               </p>
-              <Button asChild size="sm" variant="outline" className="shrink-0">
+              <Button asChild size="sm" variant="outline" className={`shrink-0 ${PRESS_CLASS}`}>
                 <Link
                   to={`/chat/${partner.id}`}
                   aria-label={t(`Chat with ${partner.firstName}`, `${partner.firstName}님과 채팅`)}
@@ -101,7 +105,7 @@ export function SocialStatsCard({ data, loading }: SocialStatsCardProps) {
       <CardHeader className="pt-5">
         <CardTitle className="font-semibold">{t('Social stats', '소셜 통계')}</CardTitle>
       </CardHeader>
-      <CardContent className="pb-5">{body}</CardContent>
+      <CardContent className="pb-5">{loading ? body : <FadeIn>{body}</FadeIn>}</CardContent>
     </Card>
   );
 }

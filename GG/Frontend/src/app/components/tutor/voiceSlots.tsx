@@ -1,5 +1,9 @@
 import type { ReactNode } from 'react';
 import type { TutorInputMode, TutorMessage } from '../../../api/tutor';
+import { MicButton } from './voice/MicButton';
+import { ReplayButton } from './voice/ReplayButton';
+import { SpeakerToggle } from './voice/SpeakerToggle';
+import { useTutorVoice } from './voice/useTutorVoice';
 
 // The seam for the voice UI (D6KELE-31, task 041 plan D2). TutorChat calls this hook once and
 // renders whatever comes back; it contains no voice code. D6KELE-31 part 2 replaces ONLY the body
@@ -36,8 +40,12 @@ export interface TutorVoiceSlots {
   onReply?: (reply: TutorMessage) => void;
 }
 
-const NO_SLOTS: TutorVoiceSlots = {};
-
-export function useTutorVoiceSlots(_context: TutorVoiceContext): TutorVoiceSlots {
-  return NO_SLOTS;
+export function useTutorVoiceSlots(context: TutorVoiceContext): TutorVoiceSlots {
+  const voice = useTutorVoice(context);
+  return {
+    leadingControls: <MicButton voice={voice} />,
+    headerControls: <SpeakerToggle voice={voice} />,
+    bubbleActions: (message) => <ReplayButton voice={voice} message={message} />,
+    onReply: voice.onReply,
+  };
 }

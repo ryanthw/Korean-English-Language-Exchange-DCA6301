@@ -5,6 +5,8 @@ import { useLanguage } from '../../context/LanguageContext';
 import { Button } from '../ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Skeleton } from '../ui/skeleton';
+import { FadeIn } from '../motion/FadeIn';
+import { PRESS_CLASS } from '../motion/motionPresets';
 import { UserAvatar } from '../UserAvatar';
 import { DashboardEmptyState } from './DashboardEmptyState';
 import { useEmptyStateCopy } from './emptyStates';
@@ -125,7 +127,7 @@ export function UpNextCard({ data, loading, onChanged }: UpNextCardProps) {
                   {joinable ? (
                     <div className="flex items-center gap-3 rounded-lg p-2">
                       {info}
-                      <Button asChild size="sm" className="shrink-0">
+                      <Button asChild size="sm" className={`shrink-0 ${PRESS_CLASS}`}>
                         <Link
                           to={`/call/${m.id}`}
                           aria-label={t(`Join call with ${m.partner.firstName}`, `${m.partner.firstName}님과 통화 참여`)}
@@ -135,7 +137,7 @@ export function UpNextCard({ data, loading, onChanged }: UpNextCardProps) {
                       </Button>
                     </div>
                   ) : (
-                    <Link to="/schedule" className="flex items-center gap-3 rounded-lg p-2 hover:bg-muted">
+                    <Link to="/schedule" className={`flex items-center gap-3 rounded-lg p-2 hover:bg-muted ${PRESS_CLASS}`}>
                       {info}
                       <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
                     </Link>
@@ -153,7 +155,7 @@ export function UpNextCard({ data, loading, onChanged }: UpNextCardProps) {
               return (
                 <li key={r.key}>
                   {r.to ? (
-                    <Link to={r.to} className="flex items-center justify-between gap-3 rounded-lg p-2 text-sm hover:bg-muted">
+                    <Link to={r.to} className={`flex items-center justify-between gap-3 rounded-lg p-2 text-sm hover:bg-muted ${PRESS_CLASS}`}>
                       <span className="min-w-0 break-keep">{label}</span>
                       <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
                     </Link>
@@ -170,7 +172,7 @@ export function UpNextCard({ data, loading, onChanged }: UpNextCardProps) {
           <ul className="space-y-1 border-t pt-3">
             {items.map((item) => (
               <li key={pendingItemKey(item)} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg p-2">
-                <Link to={pendingItemRoute(item.type)} className="flex min-w-0 flex-1 basis-48 items-center gap-3">
+                <Link to={pendingItemRoute(item.type)} className={`flex min-w-0 flex-1 basis-48 items-center gap-3 rounded-lg ${PRESS_CLASS}`}>
                   <UserAvatar seed={item.from.id} name={item.from.firstName} profileImage={item.from.photo} size="sm" className="shrink-0" />
                   <p className="min-w-0 flex-1 text-sm">
                     <span className="font-medium">{item.from.firstName}</span>{' '}
@@ -181,6 +183,7 @@ export function UpNextCard({ data, loading, onChanged }: UpNextCardProps) {
                   <Button
                     size="sm"
                     variant="outline"
+                    className={PRESS_CLASS}
                     disabled={isBusy(item)}
                     aria-busy={isBusy(item)}
                     onClick={() => void act(item, 'decline')}
@@ -190,6 +193,7 @@ export function UpNextCard({ data, loading, onChanged }: UpNextCardProps) {
                   </Button>
                   <Button
                     size="sm"
+                    className={PRESS_CLASS}
                     disabled={isBusy(item)}
                     aria-busy={isBusy(item)}
                     onClick={() => void act(item, 'accept')}
@@ -211,7 +215,7 @@ export function UpNextCard({ data, loading, onChanged }: UpNextCardProps) {
       <CardHeader className="pt-5">
         <CardTitle className="font-semibold">{t('Up next', '다음 일정')}</CardTitle>
       </CardHeader>
-      <CardContent className="pb-5">{body}</CardContent>
+      <CardContent className="pb-5">{loading ? body : <FadeIn>{body}</FadeIn>}</CardContent>
     </Card>
   );
 }
