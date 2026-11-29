@@ -23,6 +23,10 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { getFriendsList, type FriendRow } from '@/api/friendsApi';
 import { translateText } from '@/api/translateApi';
+import { Skeleton } from './ui/skeleton';
+import { EmptyState } from './ui/empty-state';
+import { ErrorBanner } from './ui/error-banner';
+import { friendlyLoadError } from '@/lib/loadError';
 import { publicAssetUrl } from '../utils/profileImage';
 import {
   sendPostcard,
@@ -339,6 +343,7 @@ export function PostcardHub() {
   // ── Compose state ─────────────────────────────────────────────────────────
   const [friends, setFriends] = useState<FriendRow[]>([]);
   const [loadingFriends, setLoadingFriends] = useState(false);
+  const [friendsError, setFriendsError] = useState<string | null>(null);
   const [selectedPartnerId, setSelectedPartnerId] = useState<string>(
     searchParams.get('to') ?? ''
   );
@@ -356,7 +361,8 @@ export function PostcardHub() {
 
   // ── Inbox state ───────────────────────────────────────────────────────────
   const [received, setReceived] = useState<PostcardRow[]>([]);
-  const [loadingInbox, setLoadingInbox] = useState(false);
+  const [loadingInbox, setLoadingInbox] = useState(true);
+  const [inboxError, setInboxError] = useState<string | null>(null);
   const [openedPostcard, setOpenedPostcard] = useState<PostcardRow | null>(null);
   const [modalFlipped, setModalFlipped] = useState(false);
   const [translatedMessage, setTranslatedMessage] = useState<string | null>(null);
@@ -364,9 +370,10 @@ export function PostcardHub() {
   const [friendMap, setFriendMap] = useState<Record<string, FriendRow>>({});
 
   // ── Load friends ──────────────────────────────────────────────────────────
-  useEffect(() => {
+  const loadFriends = useCallback(() => {
     if (!userId) return;
     setLoadingFriends(true);
+    setFriendsError(null);
     getFriendsList(userId)
       .then((rows) => {
         setFriends(rows);
@@ -374,9 +381,15 @@ export function PostcardHub() {
         rows.forEach((r) => { map[String(r.id)] = r; });
         setFriendMap(map);
       })
-      .catch(() => toast.error(t('Could not load partners', '파트너를 불러오지 못했습니다')))
+      .catch((e: unknown) =>
+        setFriendsError(friendlyLoadError(e, t, t("We couldn't load your partners.", '파트너를 불러오지 못했어요.')))
+      )
       .finally(() => setLoadingFriends(false));
   }, [userId, t]);
+
+  useEffect(() => {
+    loadFriends();
+  }, [loadFriends]);
 
   // ── Load recent media ─────────────────────────────────────────────────────
   useEffect(() => {
@@ -396,10 +409,11 @@ export function PostcardHub() {
   const loadInbox = useCallback(async () => {
     if (!userId) return;
     setLoadingInbox(true);
+    setInboxError(null);
     try {
       setReceived(await getReceivedPostcards(userId));
-    } catch {
-      toast.error(t('Could not load postcards', '엽서를 불러오지 못했습니다'));
+    } catch (e) {
+      setInboxError(friendlyLoadError(e, t, t("We couldn't load your postcards.", '엽서를 불러오지 못했어요.')));
     } finally {
       setLoadingInbox(false);
     }
@@ -435,7 +449,7 @@ export function PostcardHub() {
   const toggleSticker = (ref: string) => {
     setSelectedStickers((prev) => {
       if (prev.includes(ref)) return prev.filter((r) => r !== ref);
-      if (prev.length >= MAX_STICKERS) { toast.error(`Max ${MAX_STICKERS} stickers`); return prev; }
+      if (prev.length >= MAX_STICKERS) { toast.error(t(`Max ${MAX_STICKERS} stickers`, `스티커는 최대 ${MAX_STICKERS}개까지 가능합니다`)); return prev; }
       return [...prev, ref];
     });
   };
@@ -451,8 +465,8 @@ export function PostcardHub() {
     if (imageUrls.length >= maxImages) {
       toast.error(
         imagePlacement === 'background'
-          ? 'Background placement supports 1 image'
-          : `Maximum ${MAX_IMAGES_ATTACHMENT} images`
+          ? t('Background placement supports 1 image', '배경에는 이미지를 1개만 넣을 수 있습니다')
+          : t(`Maximum ${MAX_IMAGES_ATTACHMENT} images`, `이미지는 최대 ${MAX_IMAGES_ATTACHMENT}개까지 가능합니다`)
       );
       return;
     }
@@ -461,7 +475,7 @@ export function PostcardHub() {
       const url = await uploadPostcardImage(userId, file);
       setImageUrls((prev) => [...prev, url]);
     } catch {
-      toast.error('Could not upload image');
+      toast.error(t('Could not upload image', '이미지를 업로드하지 못했습니다'));
     } finally {
       setIsUploading(false);
     }
@@ -476,7 +490,7 @@ export function PostcardHub() {
     setImagePlacement(p);
     if (p === 'background' && imageUrls.length > MAX_IMAGES_BACKGROUND) {
       setImageUrls((prev) => prev.slice(0, MAX_IMAGES_BACKGROUND));
-      toast.info('Trimmed to 1 image for background placement');
+      toast.info(t('Trimmed to 1 image for background placement', '배경에는 이미지 1개만 사용할 수 있어 줄였습니다'));
     }
     setComposeFlipped(false);
   };
@@ -497,10 +511,7 @@ export function PostcardHub() {
       setComposeStep('sent');
       getRecentMedia(userId).then(setRecentMedia).catch(() => {});
     } catch (err: unknown) {
-      const msg =
-        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
-        'Could not send postcard';
-      toast.error(msg);
+      toast.error(friendlyLoadError(err, t, t('Could not send postcard', '엽서를 보내지 못했습니다')));
     } finally {
       setSending(false);
     }
@@ -554,11 +565,21 @@ export function PostcardHub() {
       <div className="space-y-1.5">
         <label className="text-sm font-medium text-foreground">{t('Send to', '받는 사람')}</label>
         {loadingFriends ? (
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Loader2 className="w-4 h-4 animate-spin" /> Loading partners…
-          </div>
+          <Skeleton
+            className="h-10 w-full rounded-xl"
+            role="status"
+            aria-busy="true"
+            aria-label={t('Loading partners…', '파트너 불러오는 중…')}
+          />
+        ) : friendsError ? (
+          <ErrorBanner className="mb-0" message={friendsError} onRetry={loadFriends} />
         ) : friends.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t('No partners yet — start swiping!', '아직 파트너가 없습니다')}</p>
+          <p className="text-sm text-muted-foreground">
+            {t('No partners yet — start swiping!', '아직 파트너가 없습니다. 스와이프해서 찾아보세요!')}{' '}
+            <Link to="/discover" className="text-accent-purple font-medium hover:underline">
+              {t('Find Partners', '파트너 찾기')}
+            </Link>
+          </p>
         ) : (
           <select
             value={selectedPartnerId}
@@ -833,17 +854,39 @@ export function PostcardHub() {
   // ── Render: inbox ─────────────────────────────────────────────────────────
   const renderInbox = () => {
     if (loadingInbox) {
-      return <div className="flex justify-center py-16"><Loader2 className="w-8 h-8 animate-spin text-accent-purple" /></div>;
+      return (
+        <div className="space-y-3" role="status" aria-busy="true" aria-label={t('Loading postcards…', '엽서 불러오는 중…')}>
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3">
+              <Skeleton className="h-16 w-24 shrink-0 rounded-lg" />
+              <div className="min-w-0 flex-1 space-y-2">
+                <Skeleton className="h-4 w-36 max-w-full" />
+                <Skeleton className="h-3 w-24" />
+              </div>
+            </div>
+          ))}
+        </div>
+      );
+    }
+    if (inboxError) {
+      return <ErrorBanner message={inboxError} onRetry={() => void loadInbox()} />;
     }
     if (received.length === 0) {
       return (
-        <div className="flex flex-col items-center text-center gap-4 py-16">
-          <div className="text-6xl">📭</div>
-          <h3 className="text-lg font-semibold text-foreground">{t('No postcards yet', '아직 엽서가 없습니다')}</h3>
-          <p className="text-muted-foreground text-sm max-w-xs">
-            {t('When a partner sends you a postcard it will appear here.', '파트너가 엽서를 보내면 여기에 표시됩니다.')}
-          </p>
-        </div>
+        <EmptyState
+          icon={Mail}
+          title={t('No postcards yet', '아직 엽서가 없습니다')}
+          body={t('When a partner sends you a postcard it will appear here.', '파트너가 엽서를 보내면 여기에 표시됩니다.')}
+          action={
+            <button
+              type="button"
+              onClick={() => setActiveTab('compose')}
+              className="text-accent-purple text-sm font-medium hover:underline"
+            >
+              {t('Write a postcard', '엽서 쓰기')}
+            </button>
+          }
+        />
       );
     }
     return (
