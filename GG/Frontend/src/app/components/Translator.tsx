@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { X, ArrowRightLeft, Volume2, Loader2 } from 'lucide-react';
 import { useTranslator } from '../context/TranslatorContext';
 import { useLanguage } from '../context/LanguageContext';
-import { dailyLimitMessage, dailyLimitRetrySeconds } from '../utils/aiLimit';
+import { friendlyLoadError } from '@/lib/loadError';
 
 export function Translator() {
   const { isTranslatorOpen, setIsTranslatorOpen, translateText } = useTranslator();
@@ -24,17 +24,7 @@ export function Translator() {
       const translated = await translateText(inputText, fromLang, toLang);
       setOutputText(translated);
     } catch (e: unknown) {
-      const limitSeconds = dailyLimitRetrySeconds(e);
-      if (limitSeconds !== null) {
-        setErrorMsg(dailyLimitMessage(limitSeconds, t));
-        return;
-      }
-      const err = e as { response?: { data?: { error?: string } }; message?: string };
-      setErrorMsg(
-        err.response?.data?.error ||
-          err.message ||
-          t('Translation failed', '번역에 실패했습니다')
-      );
+      setErrorMsg(friendlyLoadError(e, t, t("We couldn't translate that. Please try again.", '번역하지 못했어요. 다시 시도해 주세요.')));
     } finally {
       setTranslating(false);
     }
@@ -144,7 +134,16 @@ export function Translator() {
                         {t('Translating…', '번역 중…')}
                       </span>
                     ) : errorMsg ? (
-                      <span className="text-destructive">{errorMsg}</span>
+                      <span className="flex flex-col items-start gap-2 text-destructive" role="alert">
+                        <span>{errorMsg}</span>
+                        <button
+                          type="button"
+                          onClick={() => void handleTranslate()}
+                          className="text-xs font-medium underline"
+                        >
+                          {t('Try again', '다시 시도')}
+                        </button>
+                      </span>
                     ) : outputText ? (
                       outputText
                     ) : (

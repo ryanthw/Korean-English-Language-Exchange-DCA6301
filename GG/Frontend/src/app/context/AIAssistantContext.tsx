@@ -9,13 +9,12 @@ import {
 import { toast } from 'sonner';
 import { useAuth } from './AuthContext';
 import { useLanguage } from './LanguageContext';
-import { dailyLimitMessage, dailyLimitRetrySeconds } from '../utils/aiLimit';
+import { friendlyLoadError } from '@/lib/loadError';
 import {
   postAssistantChatJson,
   postAssistantChatAudio,
   getAssistantConversation,
   clearAssistantConversation,
-  type AssistantErrorBody,
 } from '@/api/aiAssistantApi';
 
 export interface AIMessage {
@@ -23,6 +22,8 @@ export interface AIMessage {
   role: 'user' | 'assistant';
   content: string;
   timestamp: Date;
+  /** Set on an error reply to a typed message: the text to send again when the user taps Try again. */
+  retryText?: string;
 }
 
 function normalizeServerConversation(raw: unknown): AIMessage[] {
@@ -39,23 +40,13 @@ function normalizeServerConversation(raw: unknown): AIMessage[] {
   }));
 }
 
+// Friendly bilingual text only: never the server's error string or an Axios message (task 056).
 function errorToAssistantText(err: unknown, t: (en: string, ko: string) => string): string {
-  const limitSeconds = dailyLimitRetrySeconds(err);
-  if (limitSeconds !== null) return dailyLimitMessage(limitSeconds, t);
-  const ax = err as {
-    response?: { status?: number; data?: AssistantErrorBody | string };
-    message?: string;
-  };
-  const status = ax.response?.status;
-  const d = ax.response?.data;
-  const msg =
-    typeof d === 'string'
-      ? d
-      : d?.error || ax.message || 'Something went wrong. Please try again.';
-  if (status === 503) {
-    return typeof d === 'object' && d?.error ? `Sorry! ${d.error}` : `Sorry! ${msg}`;
-  }
-  return msg;
+  return friendlyLoadError(
+    err,
+    t,
+    t('Sorry, something went wrong. Please try again.', '죄송해요, 문제가 생겼어요. 다시 시도해 주세요.'),
+  );
 }
 
 interface AIAssistantContextType {
@@ -136,7 +127,9 @@ export function AIAssistantProvider({ children }: { children: ReactNode }) {
           {
             id: `a-${Date.now()}`,
             role: 'assistant',
-            content: reply || "I couldn't generate a reply. Please try again.",
+            content:
+              reply ||
+              tRef.current("I couldn't generate a reply. Please try again.", '답변을 만들지 못했어요. 다시 시도해 주세요.'),
             timestamp: new Date(),
           },
         ]);
@@ -148,6 +141,7 @@ export function AIAssistantProvider({ children }: { children: ReactNode }) {
             role: 'assistant',
             content: errorToAssistantText(err, tRef.current),
             timestamp: new Date(),
+            retryText: trimmed,
           },
         ]);
       } finally {
@@ -190,7 +184,12 @@ export function AIAssistantProvider({ children }: { children: ReactNode }) {
           {
             id: `a-${Date.now()}`,
             role: 'assistant',
-            content: reply || "I couldn't process that audio. Try again or type your question.",
+            content:
+              reply ||
+              tRef.current(
+                "I couldn't process that audio. Try again or type your question.",
+                '음성을 처리하지 못했어요. 다시 시도하거나 질문을 입력해 주세요.',
+              ),
             timestamp: new Date(),
           },
         ]);

@@ -263,6 +263,15 @@ export function AIAssistant() {
                       </p>
                     )}
                   </div>
+                  {message.retryText && !isSending ? (
+                    <button
+                      type="button"
+                      onClick={() => void sendPrompt(message.retryText as string)}
+                      className="mt-1 px-1 text-xs font-medium text-accent-blue hover:underline"
+                    >
+                      {t('Try again', '다시 시도')}
+                    </button>
+                  ) : null}
                   <p className="text-[11px] text-muted-foreground mt-1 px-1">
                     {message.timestamp.toLocaleTimeString([], {
                       hour: 'numeric',
