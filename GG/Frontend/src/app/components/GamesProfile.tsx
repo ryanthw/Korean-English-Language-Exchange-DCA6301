@@ -1,12 +1,15 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
-import { Gamepad2, Loader2, Shield, Swords, Trophy, Users } from 'lucide-react';
+import { Gamepad2, Shield, Swords, Trophy, Users } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { fetchUserGameStats, fetchUserAccount } from '@/api/profileApi';
 import { getUserBadges, type UserBadgeRow } from '@/api/badgesApi';
 import { getChallengesForUser } from '@/api/challengesApi';
 import { fetchMyTeam } from '@/api/teamsApi';
+import { Skeleton } from './ui/skeleton';
+import { ErrorBanner } from './ui/error-banner';
+import { friendlyLoadError } from '@/lib/loadError';
 
 export function GamesProfile() {
   const { t } = useLanguage();
@@ -21,7 +24,12 @@ export function GamesProfile() {
         ? { to: '/view-profile', label: t('← Back to profile', '← 프로필로') }
         : { to: '/partners', label: t('← Back to friends', '← 친구 목록') };
   const targetUserId = routeUserId || authUserId || '';
+  // Latest `t` for the load effect, so switching language doesn't refetch.
+  const tRef = useRef(t);
+  tRef.current = t;
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [name, setName] = useState<string>('');
   const [xp, setXp] = useState<number | null>(null);
   const [level, setLevel] = useState<number | null>(null);
@@ -49,6 +57,7 @@ export function GamesProfile() {
         return;
       }
       setLoading(true);
+      setLoadError(null);
       try {
         const [account, stats, userBadges, challenges, team] = await Promise.all([
           fetchUserAccount(targetUserId),
@@ -82,6 +91,10 @@ export function GamesProfile() {
         });
         setTeamName(team?.team?.name || null);
         setTeamMembers(team?.team?.members?.length || 0);
+      } catch (e) {
+        if (!cancelled) {
+          setLoadError(friendlyLoadError(e, tRef.current, tRef.current("We couldn't load this game profile.", '게임 프로필을 불러오지 못했어요.')));
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -89,7 +102,7 @@ export function GamesProfile() {
     return () => {
       cancelled = true;
     };
-  }, [targetUserId]);
+  }, [targetUserId, reloadKey]);
 
   const progress = useMemo(() => {
     if (xp == null || xpToNext == null || xpToNext <= 0) return 0;
@@ -102,8 +115,30 @@ export function GamesProfile() {
 
   if (loading) {
     return (
+      <div
+        className="size-full overflow-y-auto bg-muted/30 p-6"
+        role="status"
+        aria-busy="true"
+        aria-label={t('Loading game profile…', '게임 프로필 불러오는 중…')}
+      >
+        <div className="max-w-2xl mx-auto space-y-4">
+          <Skeleton className="h-24 w-full rounded-2xl" />
+          <div className="grid grid-cols-2 gap-3">
+            <Skeleton className="h-20 rounded-2xl" />
+            <Skeleton className="h-20 rounded-2xl" />
+          </div>
+          <Skeleton className="h-32 w-full rounded-2xl" />
+        </div>
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
       <div className="size-full flex items-center justify-center p-6">
-        <Loader2 className="w-7 h-7 animate-spin text-accent-blue" />
+        <div className="w-full max-w-md">
+          <ErrorBanner message={loadError} onRetry={() => setReloadKey((k) => k + 1)} />
+        </div>
       </div>
     );
   }

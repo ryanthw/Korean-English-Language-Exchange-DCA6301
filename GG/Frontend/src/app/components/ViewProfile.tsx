@@ -1,10 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { ArrowRight, BookOpen, Gamepad2, Loader2, Lock, Mic, Target } from 'lucide-react';
+import { ArrowRight, BookOpen, Gamepad2, Lock, Mic, Target } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { genderLabel } from '../constants/genderLabels';
 import { UserAvatar } from './UserAvatar';
+import { Skeleton } from './ui/skeleton';
+import { ErrorBanner } from './ui/error-banner';
+import { friendlyLoadError } from '@/lib/loadError';
 import {
   fetchUserAccount,
   fetchUserProfilePayload,
@@ -46,7 +49,11 @@ export function ViewProfile() {
   const { userId } = useAuth();
   const { t } = useLanguage();
 
+  const tRef = useRef(t);
+  tRef.current = t;
   const [dataLoaded, setDataLoaded] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [profileImage, setProfileImage] = useState<string | null>(null);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
 
@@ -85,6 +92,8 @@ export function ViewProfile() {
     if (!userId) return;
 
     const loadAll = async () => {
+      setDataLoaded(false);
+      setLoadError(null);
       try {
         const [account, profileRow, statsRes, interestNames] = await Promise.all([
           fetchUserAccount(userId),
@@ -134,14 +143,14 @@ export function ViewProfile() {
 
         setInterests(interestNames.length ? [...interestNames] : []);
       } catch (err) {
-        console.error('Error loading view profile:', err);
+        setLoadError(friendlyLoadError(err, tRef.current, tRef.current("We couldn't load your profile.", '프로필을 불러오지 못했어요.')));
       } finally {
         setDataLoaded(true);
       }
     };
 
     loadAll();
-  }, [userId]);
+  }, [userId, reloadKey]);
 
   const handleLogout = () => navigate('/login');
 
@@ -149,8 +158,29 @@ export function ViewProfile() {
 
   if (!dataLoaded) {
     return (
-      <div className="flex justify-center py-16">
-        <Loader2 className="w-8 h-8 animate-spin text-accent-blue" />
+      <div
+        className="max-w-2xl mx-auto p-6 space-y-4"
+        role="status"
+        aria-busy="true"
+        aria-label={t('Loading profile…', '프로필 불러오는 중…')}
+      >
+        <div className="flex items-center gap-4">
+          <Skeleton className="size-20 shrink-0 rounded-full" />
+          <div className="flex-1 space-y-2">
+            <Skeleton className="h-5 w-40 max-w-full" />
+            <Skeleton className="h-4 w-28" />
+          </div>
+        </div>
+        <Skeleton className="h-24 w-full rounded-2xl" />
+        <Skeleton className="h-32 w-full rounded-2xl" />
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="max-w-md mx-auto p-6">
+        <ErrorBanner message={loadError} onRetry={() => setReloadKey((k) => k + 1)} />
       </div>
     );
   }
