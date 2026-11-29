@@ -22,7 +22,7 @@ import { useAuth } from '../context/AuthContext';
 import { Skeleton } from './ui/skeleton';
 import { EmptyState } from './ui/empty-state';
 import { ErrorBanner } from './ui/error-banner';
-import { friendlyLoadError } from '@/lib/loadError';
+import { actionErrorMessage, friendlyLoadError } from '@/lib/loadError';
 import { getFriendsList, type FriendRow } from '@/api/friendsApi';
 import { getUserAvailability, replaceUserAvailability } from '@/api/availabilityApi';
 import { createMeetingApi, deleteMeetingApi, getMeetingsForUserApi, type MeetingRow } from '@/api/meetingsApi';
@@ -539,11 +539,7 @@ export function Schedule() {
       void loadMeetings();
       setShowScheduleModal(false);
     } catch (err: unknown) {
-      const ax = err as { response?: { data?: { message?: string } } };
-      const msg =
-        ax?.response?.data?.message ||
-        t('Could not schedule meeting', '미팅 예약에 실패했습니다');
-      toast.error(msg);
+      toast.error(actionErrorMessage(err, t, t('Could not schedule meeting', '미팅 예약에 실패했습니다')));
     } finally {
       setScheduling(false);
     }

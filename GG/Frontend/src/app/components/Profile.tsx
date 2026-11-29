@@ -23,7 +23,7 @@ import {
 import { PROFILE_INTEREST_OPTIONS } from '../constants/profileInterests';
 import { Skeleton } from './ui/skeleton';
 import { ErrorBanner } from './ui/error-banner';
-import { friendlyLoadError } from '@/lib/loadError';
+import { actionErrorMessage, friendlyLoadError } from '@/lib/loadError';
 
 function profilePayloadHasBioKey(profile: Record<string, unknown> | null | undefined): boolean {
   return profile != null && Object.prototype.hasOwnProperty.call(profile, 'bio');
@@ -298,12 +298,7 @@ export function Profile() {
       navigate('/discover');
     } catch (e: unknown) {
       console.error(e);
-      const ax = e as { response?: { data?: { message?: string } }; message?: string };
-      toast.error(
-        ax.response?.data?.message ||
-          ax.message ||
-          t('Save failed', '저장 실패')
-      );
+      toast.error(actionErrorMessage(e, t, t('Save failed', '저장 실패')));
     } finally {
       setSaving(false);
     }

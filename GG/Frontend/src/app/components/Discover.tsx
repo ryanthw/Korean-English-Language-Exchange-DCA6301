@@ -13,7 +13,7 @@ import { UserAvatar } from './UserAvatar';
 import { Skeleton } from './ui/skeleton';
 import { EmptyState } from './ui/empty-state';
 import { ErrorBanner } from './ui/error-banner';
-import { friendlyLoadError } from '@/lib/loadError';
+import { actionErrorMessage, friendlyLoadError } from '@/lib/loadError';
 
 export function Discover() {
   const { t, language } = useLanguage();
@@ -75,7 +75,7 @@ export function Discover() {
           await sendFriendRequest(userId, currentPartner.id);
           toast.success(t('Friend request sent', '친구 요청을 보냈습니다'));
         } catch (e: unknown) {
-          toast.error(friendlyLoadError(e, t, t('Could not send request', '요청을 보내지 못했습니다')));
+          toast.error(actionErrorMessage(e, t, t('Could not send request', '요청을 보내지 못했습니다')));
         } finally {
           setSendingRequest(false);
         }

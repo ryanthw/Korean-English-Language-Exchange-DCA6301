@@ -34,3 +34,20 @@ export function friendlyLoadError(err: unknown, t: Translate, fallback: string):
   }
   return fallback;
 }
+
+/**
+ * For action results (a toast after Save, Invite, Schedule…). The server's own 4xx message is kept
+ * when it is a short plain string, because it explains what the user can fix ("already in a team").
+ * 5xx, network errors, Axios boilerplate ("Request failed with status code 500") and long text
+ * (stack traces, SQL) are replaced by `fallback`.
+ */
+export function actionErrorMessage(err: unknown, t: Translate, fallback: string): string {
+  const res = (err as MaybeHttpError | null)?.response;
+  const status = res?.status;
+  if (status !== undefined && status >= 400 && status < 500 && status !== 429) {
+    const data = res?.data as { message?: unknown; error?: unknown } | undefined;
+    const text = [data?.message, data?.error].find((v): v is string => typeof v === "string" && v.trim() !== "");
+    if (text && text.length <= 160 && !/\n|\bat \S+:\d+|SQL|Sequelize/i.test(text)) return text.trim();
+  }
+  return friendlyLoadError(err, t, fallback);
+}

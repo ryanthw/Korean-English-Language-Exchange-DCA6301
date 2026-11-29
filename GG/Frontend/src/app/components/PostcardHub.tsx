@@ -26,7 +26,7 @@ import { translateText } from '@/api/translateApi';
 import { Skeleton } from './ui/skeleton';
 import { EmptyState } from './ui/empty-state';
 import { ErrorBanner } from './ui/error-banner';
-import { friendlyLoadError } from '@/lib/loadError';
+import { actionErrorMessage, friendlyLoadError } from '@/lib/loadError';
 import { publicAssetUrl } from '../utils/profileImage';
 import {
   sendPostcard,
@@ -511,7 +511,7 @@ export function PostcardHub() {
       setComposeStep('sent');
       getRecentMedia(userId).then(setRecentMedia).catch(() => {});
     } catch (err: unknown) {
-      toast.error(friendlyLoadError(err, t, t('Could not send postcard', '엽서를 보내지 못했습니다')));
+      toast.error(actionErrorMessage(err, t, t('Could not send postcard', '엽서를 보내지 못했습니다')));
     } finally {
       setSending(false);
     }
