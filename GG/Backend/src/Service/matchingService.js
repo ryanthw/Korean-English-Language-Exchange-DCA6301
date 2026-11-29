@@ -327,8 +327,8 @@ const VIEWER_SQL = `
  * Who may be suggested to the viewer (matching.md → Target): `Show` profiles (NULL/'' count as
  * Show, as in v5) with a native language (nobody can exchange with a profile that has none, and
  * it guarantees the `speaks` fallback reason, task 042), not the viewer, no pending or accepted
- * FriendRequest, no legacy FriendsModel friendship, and not a removed pair still in its re-add
- * cooldown (blockedUntil, written with the DB clock, so compared with NOW()).
+ * FriendRequest, no legacy FriendsModel friendship, and not a removed or declined pair still in
+ * its cooldown (blockedUntil, written with the DB clock, so compared with NOW()).
  */
 const ELIGIBLE_SQL = `
       ua.id <> ?
@@ -337,7 +337,7 @@ const ELIGIBLE_SQL = `
   AND NOT EXISTS (
     SELECT 1 FROM FriendRequest fr
      WHERE fr.pairUser1Id = LEAST(ua.id, ?) AND fr.pairUser2Id = GREATEST(ua.id, ?)
-       AND (fr.status IN ('pending', 'accepted') OR (fr.status = 'removed' AND fr.blockedUntil > NOW()))
+       AND (fr.status IN ('pending', 'accepted') OR (fr.status IN ('removed', 'rejected') AND fr.blockedUntil > NOW()))
   )
   AND NOT EXISTS (
     SELECT 1 FROM FriendsModel f

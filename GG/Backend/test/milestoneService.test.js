@@ -109,6 +109,18 @@ describe('awardBadgesSafely (task 037, D3 and review)', () => {
     assert.equal(warn.mock.callCount(), 1);
     assert.ok(warn.mock.calls[0].arguments.some((a) => a instanceof Error && a.message === 'boom'));
   });
+
+  test('returns each user\'s badges by numeric id; [] for a failure or no result (task 071)', async (t) => {
+    t.mock.method(console, 'warn', () => {});
+    const won = [{ id: 1, name: 'Social Butterfly' }];
+    const result = await awardBadgesSafely(['7', 3, 5], async (id) => {
+      if (Number(id) === 7) return won;
+      if (id === 3) throw new Error('boom');
+      return undefined;
+    });
+    assert.ok(result instanceof Map);
+    assert.deepEqual([...result.entries()], [[7, won], [3, []], [5, []]]);
+  });
 });
 
 describe('statFromAccount (task 036)', () => {

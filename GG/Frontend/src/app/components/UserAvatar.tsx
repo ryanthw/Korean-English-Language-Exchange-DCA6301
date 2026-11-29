@@ -45,7 +45,7 @@ export function UserAvatar({
         alt=""
         aria-label={ariaLabel}
         onError={() => setImgFailed(true)}
-        className={`${sizing.box} rounded-full object-cover border border-neutral-200 ${className}`}
+        className={`${sizing.box} rounded-full object-cover border border-border ${className}`}
       />
     );
   }

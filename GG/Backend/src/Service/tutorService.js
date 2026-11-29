@@ -19,7 +19,7 @@ import { buildSystemPrompt, feedbackLanguage, normalizeLanguage, normalizeLevel 
 import { checkAiAllowance } from './tutorLimits.js';
 import { recordActivity } from './dailyActivityService.js';
 import { localDateFor } from './localDate.js';
-import { TUTOR, addXpToLevel } from './gameConfig.js';
+import { TUTOR, addXpToLevel, levelBeforeXp } from './gameConfig.js';
 
 export const MAX_MESSAGE_LENGTH = 1000;
 export const MAX_SPEECH_DURATION_MS = 10 * 60 * 1000;
@@ -229,13 +229,16 @@ export function cleanUsedTerms(terms) {
 /**
  * One atomic upsert. A term already stored only gets timesSeen and lastSeenAt: its first sessionId and
  * translation stay, and seeing it again doesn't touch mastered.
+ * Bind parameters, not replacements: Sequelize formats Date replacements in the server's local time
+ * zone (EST in production) but bind values in UTC like model writes, and /end compares lastSeenAt
+ * with TutorSession.startedAt (D6KELE-78).
  */
 export function buildVocabularyUpsert({ userId, sessionId, language, term, translation, at }) {
   const sql =
     'INSERT INTO TutorVocabulary (userId, sessionId, term, translation, language, timesSeen, mastered, lastSeenAt, createdAt, updatedAt) ' +
-    'VALUES (?, ?, ?, ?, ?, 1, 0, ?, ?, ?) ' +
-    'ON DUPLICATE KEY UPDATE timesSeen = timesSeen + 1, lastSeenAt = ?, updatedAt = ?';
-  return { sql, replacements: [userId, sessionId, term, translation, language, at, at, at, at, at] };
+    'VALUES ($userId, $sessionId, $term, $translation, $language, 1, 0, $at, $at, $at) ' +
+    'ON DUPLICATE KEY UPDATE timesSeen = timesSeen + 1, lastSeenAt = $at, updatedAt = $at';
+  return { sql, bind: { userId, sessionId, term, translation, language, at } };
 }
 
 export function shapeVocabulary(row) {
@@ -299,7 +302,7 @@ export const fixedTip = (language) => FIXED_TIPS[language] ?? FIXED_TIPS.English
  * The recap stored in TutorSession.summary (tutor-scenarios.md 5.1–5.2). Words and counts come from
  * the database; only commonMistakes and tips come from the AI (`ai`, null when no call was made).
  */
-export function buildRecap({ session, scenario, xpEarned, endedAt, feedbackItems, words, ai, language }) {
+export function buildRecap({ session, scenario, xpEarned, bonusXp = 0, endedAt, feedbackItems, words, ai, language }) {
   const tips = (ai?.tips ?? []).filter((tip) => cleanText(tip));
   return {
     version: RECAP_VERSION,
@@ -310,6 +313,8 @@ export function buildRecap({ session, scenario, xpEarned, endedAt, feedbackItems
       learnerMessages: session.messageCount,
       durationMinutes: Math.max(0, Math.round((new Date(endedAt) - new Date(session.startedAt)) / 60000)),
       xpEarned,
+      // The session bonus inside xpEarned (0 under 5 messages or at the daily cap), for the XP split (task 072).
+      bonusXp,
       corrections: countCorrections(feedbackItems),
     },
     newVocabulary: words.slice(0, RECAP_MAX_WORDS).map(({ term, translation, timesSeen }) => ({ term, translation, timesSeen })),
@@ -345,13 +350,17 @@ async function scenarioSummary(scenarioId, transaction) {
   return db.TutorScenario.findByPk(scenarioId, { attributes: scenarioSummaryAttributes, raw: true, transaction });
 }
 
-/** Adds tutor XP to useraccount with the level-up rule, row locked inside `transaction`. */
+/**
+ * Adds tutor XP to useraccount with the level-up rule, row locked inside `transaction`. Returns the
+ * new { xp, level }, or null when nothing was added.
+ */
 async function addAccountXp(userId, amount, transaction) {
-  if (amount <= 0) return;
+  if (amount <= 0) return null;
   const account = await db.UserAccount.findByPk(userId, { attributes: ['id', 'xp', 'level'], transaction, lock: transaction.LOCK.UPDATE });
-  if (!account) return;
+  if (!account) return null;
   const { xp, level } = addXpToLevel(account.xp, account.level, amount);
   await account.update({ xp, level }, { transaction });
+  return { xp, level };
 }
 
 /**
@@ -387,8 +396,8 @@ async function saveTurnVocabulary({ userId, sessionId, language, newWords, usedT
   }
   const sorted = [...newWords].sort((a, b) => (termKey(a.term) < termKey(b.term) ? -1 : 1));
   for (const { term, translation } of sorted) {
-    const { sql, replacements } = buildVocabularyUpsert({ userId, sessionId, language, term, translation, at });
-    await db.sequelize.query(sql, { replacements, transaction });
+    const { sql, bind } = buildVocabularyUpsert({ userId, sessionId, language, term, translation, at });
+    await db.sequelize.query(sql, { bind, transaction });
   }
 }
 
@@ -609,6 +618,7 @@ export async function endSession(userId, rawId, { at = new Date() } = {}) {
     if (!locked || locked.status !== 'active') throw notActive();
 
     const scenario = await scenarioSummary(locked.scenarioId, transaction);
+    let levels = {};
 
     if (locked.messageCount === 0) {
       await locked.update({ status: 'abandoned', summary: null, endedAt: at }, { transaction }); // G7 (a)
@@ -645,6 +655,7 @@ export async function endSession(userId, rawId, { at = new Date() } = {}) {
           session: locked,
           scenario,
           xpEarned,
+          bonusXp: bonus,
           endedAt: at,
           feedbackItems,
           words,
@@ -652,14 +663,19 @@ export async function endSession(userId, rawId, { at = new Date() } = {}) {
           language,
         })),
       }, { transaction });
-      await addAccountXp(userId, bonus, transaction);
+      const account = (await addAccountXp(userId, bonus, transaction))
+        ?? await db.UserAccount.findByPk(userId, { attributes: ['xp', 'level'], raw: true, transaction });
       await recordActivity(userId, { xpEarned: bonus, tutorXpEarned: bonus }, { transaction, at });
+      // The whole session's XP, messages and bonus, so a level crossed mid-chat counts too (task 072).
+      if (account) {
+        levels = { levelBefore: levelBeforeXp(account.xp, account.level, xpEarned), levelAfter: account.level };
+      }
     }
 
     // Last: the recap above reads these messages (tutor-scenarios.md 5.1).
     if (!locked.saveHistory) await db.TutorMessage.destroy({ where: { sessionId: locked.id }, transaction });
 
-    return { session: shapeSession(locked, scenario) };
+    return { session: shapeSession(locked, scenario), ...levels };
   });
 }
 

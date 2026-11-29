@@ -752,7 +752,7 @@ describe('AI Tutor API', () => {
           assert.equal(ended.summary.version, 1);
           assert.equal(ended.summary.targetLanguage, 'Korean');
           assert.equal(ended.summary.proficiencyLevel, 'Beginner');
-          assert.deepEqual(ended.summary.stats, { learnerMessages: 2, durationMinutes: 0, xpEarned: 4, corrections: { grammar: 1, vocabulary: 0, spelling: 1 } });
+          assert.deepEqual(ended.summary.stats, { learnerMessages: 2, durationMinutes: 0, xpEarned: 4, bonusXp: 0, corrections: { grammar: 1, vocabulary: 0, spelling: 1 } });
           assert.deepEqual(
             [...ended.summary.newVocabulary].sort((a, b) => a.term.localeCompare(b.term)),
             [{ term: '잔', translation: 'cup', timesSeen: 2 }, { term: '포장', translation: 'takeout', timesSeen: 1 }].sort((a, b) => a.term.localeCompare(b.term)),
@@ -889,6 +889,7 @@ describe('AI Tutor API', () => {
           const { session: ended } = (await end(name, session.id)).body;
           assert.equal(ended.xpEarned, 20);
           assert.equal(ended.summary.stats.xpEarned, 20, 'the recap includes the bonus');
+          assert.equal(ended.summary.stats.bonusXp, 10, 'and says how much of it was the bonus (task 072)');
           assert.equal((await accountOf(id)).xp, account.xp + 10);
           const after = await todayRow(id);
           assert.equal(after.tutorXpEarned, today.tutorXpEarned + 10);
@@ -905,6 +906,7 @@ describe('AI Tutor API', () => {
           const { session: ended } = (await end(name, session.id)).body;
           assert.equal(ended.status, 'completed');
           assert.equal(ended.xpEarned, 8);
+          assert.equal(ended.summary.stats.bonusXp, 0, 'no bonus to split out (task 072)');
           assert.equal((await accountOf(id)).xp, account.xp);
         });
 
@@ -916,6 +918,7 @@ describe('AI Tutor API', () => {
           const account = await accountOf(id);
           const { session: ended } = (await end(name, session.id)).body;
           assert.equal(ended.xpEarned, 13);
+          assert.equal(ended.summary.stats.bonusXp, 3, 'the trimmed bonus (task 072)');
           assert.equal((await accountOf(id)).xp, account.xp + 3);
           assert.equal((await todayRow(id)).tutorXpEarned, 100);
 
@@ -933,9 +936,39 @@ describe('AI Tutor API', () => {
           const session = await start(name);
           await sayTimes(name, session.id, 5);
           await db.UserAccount.update({ xp: 495, level: 1 }, { where: { id } });
-          await end(name, session.id);
+          const body = (await end(name, session.id)).body;
           const account = await accountOf(id);
           assert.deepEqual([account.level, account.xp], [2, 5]);
+          assert.deepEqual([body.levelBefore, body.levelAfter], [1, 2], 'reported for the banner (task 072)');
+        });
+
+        it('levels: a level crossed by message XP counts, not just the bonus (task 072)', async () => {
+          const { name, id } = await freshUser();
+          const session = await start(name);
+          await db.UserAccount.update({ xp: 496, level: 1 }, { where: { id } });
+          await sayTimes(name, session.id, 2); // 496 + 4 → level 2, 0 XP
+          assert.deepEqual([(await accountOf(id)).level, (await accountOf(id)).xp], [2, 0]);
+          const body = (await end(name, session.id)).body;
+          assert.equal(body.session.xpEarned, 4, 'no bonus under 5 messages');
+          assert.deepEqual([body.levelBefore, body.levelAfter], [1, 2]);
+        });
+
+        it('levels: unchanged when no level is crossed (task 072)', async () => {
+          const { name, id } = await freshUser();
+          const session = await start(name);
+          await db.UserAccount.update({ xp: 100, level: 3 }, { where: { id } });
+          await sayTimes(name, session.id, 5);
+          const body = (await end(name, session.id)).body;
+          assert.deepEqual([body.levelBefore, body.levelAfter], [3, 3]);
+        });
+
+        it('levels: not returned for an abandoned session (task 072)', async () => {
+          const { name } = await freshUser();
+          const session = await start(name);
+          const body = (await end(name, session.id)).body;
+          assert.equal(body.session.status, 'abandoned');
+          assert.equal(body.levelBefore, undefined);
+          assert.equal(body.levelAfter, undefined);
         });
 
         it('saveHistory=false: no messages remain, counts and recap stay (AC4)', async () => {
