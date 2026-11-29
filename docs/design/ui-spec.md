@@ -50,13 +50,54 @@ Accent and status colors are CSS variables in `src/styles/theme.css`, with light
 - No Tailwind palette classes (`bg-orange-100`, `text-blue-600`) in new code. Use a token. If no token fits, add one here and in `theme.css`.
 - Plain `bg-accent` / `text-accent-foreground` is **not** a family: it is shadcn's grey hover color (menus, ghost buttons).
 - Keep loading skeletons neutral (`bg-muted`).
+- `text-muted-foreground` is under 4.5:1 on the light `accent-blue-soft`, `accent-purple-soft` and `info-soft` backgrounds (4.39, 4.36, 4.39). On any soft tile use `text-foreground` for labels and notes.
+- Orange also means "needs attention soon", not only streaks: the meeting-soon recommendation is orange even though meetings are otherwise blue.
 - To preview every token in both themes, run the dev server and open `/dev/colors` (dev builds only).
+
+**Home Dashboard mapping (task 051).** Components take a `Tone` from `components/ui/tone.ts` (`tone="green"`, `TONE[tone].soft`), never a class built by hand. Header badge: `CardIconBadge`.
+
+| Widget | Tone |
+|---|---|
+| Streak | orange |
+| Learning stats (tiles, level bar) | green |
+| Social stats | blue |
+| Milestones (badge chips, progress bars) | gold |
+| Trends | Activities = green, XP = gold |
+| Up next, My profile | blue |
+| Activity feed | dot per event: social = blue, games = green, badges/quests = gold |
+| Quick links | icon in its section's color (Games green, AI Tutor purple, the rest blue) |
+| For you | neutral header; each card by `reasonKey` (`RECOMMENDATION_TONE`) |
+
+### Moving old pages to tokens (tasks 054 and 055)
+
+Follow this mapping so every v5 page changes the same way.
+
+| Old classes | Use |
+|---|---|
+| `bg-white` | `bg-card` (surfaces) or `bg-background` (page) |
+| `bg-neutral-50` / `-100` | `bg-muted/30` for page and info boxes, `bg-muted` for chips and bubbles |
+| `text-neutral-900` / `-800` / `-700` | `text-foreground` |
+| `text-neutral-600` / `-500` / `-400` | `text-muted-foreground` |
+| `text-neutral-300` (empty star or similar) | `text-muted-foreground/30` |
+| `border-neutral-200` / `-300` | `border-border` |
+| `focus:ring-blue-500` | `focus:ring-accent-blue` (solid; match the family of purple forms) |
+| `bg-blue-600 text-white hover:bg-blue-700` | `bg-accent-blue text-accent-blue-foreground hover:bg-accent-blue/90` |
+| `violet` / `purple` / `indigo` | `accent-purple`, or `accent-blue` for a generic action |
+| `red-*` | `destructive`; tinted error banners `bg-destructive/5` |
+| `yellow` / `amber` | `accent-gold` |
+| `green-*` | `success` |
+| `bg-black/40`, `/50` overlays | `bg-overlay` |
+
+- A hover class must differ from the resting one: on `bg-muted` use `hover:bg-muted-foreground/20`; on `text-muted-foreground` use `hover:text-foreground`.
+- `text-muted-foreground` text goes on `bg-card`, `bg-background` or `bg-muted/30`. On `bg-muted` or `bg-muted/50` it is under 4.5:1, so use `text-foreground`.
 
 ## Internationalization (EN / KO)
 
 - **Every user-visible string** in new UI uses `const { t } = useLanguage()` → `t('English', '한국어')` (`context/LanguageContext.tsx`). No hard-coded single-language strings.
+- **The UI language follows the signed-in user's profile `native_language`** (`Korean` → Korean UI, anything else → English). There is no user-facing language toggle (task 073, D6KELE-95, removed at the professor's request). Before login or before a profile exists, the browser locale decides (`navigator.language` starting with `ko` → Korean, otherwise English). Saving a new native language in Create / Edit Profile switches the UI right away. `lm_lang` in `localStorage` is only a first-paint cache of the derived value and is cleared on logout. Don't add a way for users to pick the UI language separately.
 - Korean copy for new screens: developers write drafts. **Dr. Kim (client) reviews** all Korean UI text before release (team decision 2026-10-11).
 - The *target* language of practice (tutor, voice) is data (`targetLanguage`), separate from the *UI* language (`language` in `LanguageContext`). Never assume target = Korean.
+- **Chat messages between users are shown exactly as sent**, never translated automatically in either direction: chat is language practice, and each translation is a call from the user's daily AI allowance. Users who get stuck use the Translator in the header (team decision 2026-11-29, D6KELE-95 review; removed v5's automatic chat translation).
 
 ## Responsiveness and accessibility
 
@@ -75,5 +116,12 @@ Accent and status colors are CSS variables in `src/styles/theme.css`, with light
 | `/tutor/:sessionId` | Tutor conversation | Chat bubbles (reuse the `Chat.tsx` look). Learner bubble shows inline correction + expandable feedback notes. Mic button (tap to start/stop, auto-send), speaker toggle, End session button. Privacy notice banner on first visit |
 | `/tutor/:sessionId/summary` | Session summary | Summary text, corrections recap, new words, XP earned, "Practice again" |
 | `/tutor/vocabulary` | Vocabulary list | Filter mastered / learning |
+| `/journal` | Writing Journal: today's entry | Editor with `n/1000` counter and autosave, Check button with "{n} checks left today", feedback (correction, items, overall comment; stale state). Privacy notice on first visit. [features/writing-journal.md](../features/writing-journal.md) |
+| `/journal/history` | Journal history | Newest first, local date, 120-char preview, "Checked · {n} corrections" / "Not checked", Load more, empty state |
+| `/journal/:id` | One journal entry | Read-only text + saved feedback, delete with confirmation. Today's entry links to `/journal` |
+| `/terms` | Terms of Service (public, task 074) | Plain-language class-project terms, EN/KO. Opened in a new tab from the `/register` checkbox. Text needs Dr. Kim’s approval before release |
+| `/privacy` | Privacy Policy (public, task 074) | Plain-language summary of what we store, who sees it, third parties and deletion, EN/KO. Must match `docs/security.md` (see there) |
 
 Add "AI Tutor" to the sidebar navigation in `Layout.tsx`.
+
+The Writing Journal gets no bottom-nav item (six items is the limit at 360 px). It is reached from the dashboard (task 066). `TODO(team)`: a nav item later.

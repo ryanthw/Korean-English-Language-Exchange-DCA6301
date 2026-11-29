@@ -5,7 +5,7 @@ import { X, Send, Bot, Mic, Square, Loader2 } from 'lucide-react';
 import { useAIAssistant } from '../context/AIAssistantContext';
 import { useLanguage } from '../context/LanguageContext';
 
-const accent = 'bg-[#7c3aed]';
+const accent = 'bg-accent-purple';
 
 /** Same English prompts as main `AssistantPanel` so backend intent/tools match. */
 const QUICK_PROMPTS = [
@@ -166,7 +166,7 @@ export function AIAssistant() {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
+          className="fixed inset-0 bg-overlay z-50 flex items-center justify-center p-4"
           onClick={() => setIsAssistantOpen(false)}
         >
           <motion.div
@@ -175,18 +175,18 @@ export function AIAssistant() {
             exit={{ opacity: 0, scale: 0.96, y: 12 }}
             transition={{ type: 'spring', damping: 26, stiffness: 320 }}
             onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-2xl w-full max-w-lg max-h-[min(600px,85vh)] flex flex-col shadow-2xl overflow-hidden"
+            className="bg-card rounded-2xl w-full max-w-lg max-h-[min(600px,85vh)] flex flex-col shadow-2xl overflow-hidden"
           >
-            <div className="flex items-center justify-between p-5 border-b border-neutral-200 gap-2">
+            <div className="flex items-center justify-between p-5 border-b border-border gap-2">
               <div className="flex items-center gap-3 min-w-0">
                 <div className={`w-11 h-11 rounded-full ${accent} flex items-center justify-center shrink-0`}>
-                  <Bot className="w-6 h-6 text-white" />
+                  <Bot className="w-6 h-6 text-accent-purple-foreground" />
                 </div>
                 <div className="min-w-0">
-                  <h3 className="font-semibold text-neutral-900">
+                  <h3 className="font-semibold text-foreground">
                     {t('AI Language Assistant', 'AI 언어 도우미')}
                   </h3>
-                  <p className="text-xs text-neutral-500 truncate">
+                  <p className="text-xs text-muted-foreground truncate">
                     {t('Always ready to help', '항상 도와드릴 준비가 되어있습니다')}
                   </p>
                 </div>
@@ -196,7 +196,7 @@ export function AIAssistant() {
                   <button
                     type="button"
                     onClick={() => resetToPrompts()}
-                    className="text-xs font-medium text-violet-700 hover:underline px-2 py-1 rounded-lg hover:bg-violet-50"
+                    className="text-xs font-medium text-accent-purple hover:underline px-2 py-1 rounded-lg hover:bg-accent-purple-soft"
                   >
                     {t('Back to prompts', '프롬프트로')}
                   </button>
@@ -204,24 +204,24 @@ export function AIAssistant() {
                 <button
                   type="button"
                   onClick={() => setIsAssistantOpen(false)}
-                  className="p-2 rounded-lg hover:bg-neutral-100 transition-colors"
+                  className="p-2 rounded-lg hover:bg-muted transition-colors"
                   aria-label={t('Close', '닫기')}
                 >
-                  <X className="w-5 h-5 text-neutral-600" />
+                  <X className="w-5 h-5 text-muted-foreground" />
                 </button>
               </div>
             </div>
 
             <div className="flex-1 overflow-y-auto p-5 space-y-3">
               {showWelcome && (
-                <div className="rounded-2xl border border-neutral-200 bg-neutral-50/80 p-4 space-y-3">
-                  <p className="text-sm text-neutral-800 leading-relaxed">
+                <div className="rounded-2xl border border-border bg-muted/30 p-4 space-y-3">
+                  <p className="text-sm text-foreground leading-relaxed">
                     {t(
                       'Hi! I am your AI assistant. How can I help with your language learning today?',
                       '안녕하세요! 언어 학습을 어떻게 도와드릴까요?'
                     )}
                   </p>
-                  <p className="text-xs text-neutral-500">
+                  <p className="text-xs text-muted-foreground">
                     {t(
                       'Tip: add ?chatId=123 to the page URL when you need a session summary for that chat.',
                       '팁: 특정 채팅 요약이 필요하면 URL에 ?chatId=번호 를 추가하세요.'
@@ -234,7 +234,7 @@ export function AIAssistant() {
                         type="button"
                         disabled={isSending}
                         onClick={() => sendPrompt(action.prompt)}
-                        className="text-left text-xs font-medium px-3 py-2 rounded-full border border-violet-200 bg-white text-violet-900 hover:bg-violet-50 disabled:opacity-50"
+                        className="text-left text-xs font-medium px-3 py-2 rounded-full border border-accent-purple/40 bg-card text-accent-purple hover:bg-accent-purple-soft disabled:opacity-50"
                       >
                         {action.label}
                       </button>
@@ -251,8 +251,8 @@ export function AIAssistant() {
                   <div
                     className={`max-w-[85%] rounded-2xl px-4 py-3 ${
                       message.role === 'user'
-                        ? 'bg-blue-600 text-white rounded-br-md'
-                        : 'bg-neutral-100 text-neutral-900 rounded-bl-md'
+                        ? 'bg-accent-blue text-accent-blue-foreground rounded-br-md'
+                        : 'bg-muted text-foreground rounded-bl-md'
                     }`}
                   >
                     {message.role === 'assistant' ? (
@@ -263,7 +263,7 @@ export function AIAssistant() {
                       </p>
                     )}
                   </div>
-                  <p className="text-[11px] text-neutral-400 mt-1 px-1">
+                  <p className="text-[11px] text-muted-foreground mt-1 px-1">
                     {message.timestamp.toLocaleTimeString([], {
                       hour: 'numeric',
                       minute: '2-digit',
@@ -273,15 +273,15 @@ export function AIAssistant() {
               ))}
 
               {isSending && (
-                <div className="flex items-center gap-2 text-neutral-500 text-sm px-1">
+                <div className="flex items-center gap-2 text-muted-foreground text-sm px-1">
                   <Loader2 className="w-4 h-4 animate-spin shrink-0" />
                   <span>{t('Thinking…', '생각 중…')}</span>
                 </div>
               )}
 
               {!showWelcome && (
-                <div className="pt-2 border-t border-neutral-100">
-                  <p className="text-xs font-medium text-neutral-500 mb-2">
+                <div className="pt-2 border-t border-border">
+                  <p className="text-xs font-medium text-muted-foreground mb-2">
                     {t('Other ways I can help', '다른 도움')}
                   </p>
                   <div className="flex flex-wrap gap-2">
@@ -291,7 +291,7 @@ export function AIAssistant() {
                         type="button"
                         disabled={isSending}
                         onClick={() => sendPrompt(action.prompt)}
-                        className="text-xs font-medium px-2.5 py-1.5 rounded-full border border-neutral-200 bg-white text-neutral-800 hover:bg-neutral-50 disabled:opacity-50"
+                        className="text-xs font-medium px-2.5 py-1.5 rounded-full border border-border bg-card text-foreground hover:bg-muted/50 disabled:opacity-50"
                       >
                         {action.label}
                       </button>
@@ -303,7 +303,7 @@ export function AIAssistant() {
               <div ref={messagesEndRef} />
             </div>
 
-            <div className="border-t border-neutral-200 p-4 bg-white">
+            <div className="border-t border-border p-4 bg-card">
               <div className="relative flex items-center gap-2">
                 <button
                   type="button"
@@ -311,8 +311,8 @@ export function AIAssistant() {
                   disabled={isSending}
                   className={`shrink-0 w-10 h-10 rounded-full flex items-center justify-center border transition-colors ${
                     isRecording
-                      ? 'border-red-300 bg-red-50 text-red-600'
-                      : 'border-neutral-300 text-neutral-600 hover:bg-neutral-50'
+                      ? 'border-destructive/40 bg-destructive/5 text-destructive'
+                      : 'border-border text-muted-foreground hover:bg-muted/50'
                   } disabled:opacity-40`}
                   title={
                     isRecording
@@ -331,13 +331,13 @@ export function AIAssistant() {
                     onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && void handleSend()}
                     placeholder={t('Ask me anything...', '무엇이든 물어보세요...')}
                     disabled={isSending || isRecording}
-                    className="w-full pl-4 pr-14 py-3.5 rounded-full border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent text-sm disabled:bg-neutral-50"
+                    className="w-full pl-4 pr-14 py-3.5 rounded-full border border-border focus:outline-none focus:ring-2 focus:ring-accent-purple focus:border-transparent text-sm disabled:bg-muted/30"
                   />
                   <button
                     type="button"
                     onClick={() => void handleSend()}
                     disabled={!input.trim() || isSending || isRecording}
-                    className={`absolute right-1.5 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full ${accent} text-white flex items-center justify-center hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity shadow-sm`}
+                    className={`absolute right-1.5 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full ${accent} text-accent-purple-foreground flex items-center justify-center hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity shadow-sm`}
                     aria-label={t('Send', '보내기')}
                   >
                     <Send className="w-[18px] h-[18px]" />

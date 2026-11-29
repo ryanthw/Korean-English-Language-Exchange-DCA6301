@@ -29,7 +29,7 @@ import { getChallengesForUser } from '@/api/challengesApi';
 export function AppShell() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { language, setLanguage, t } = useLanguage();
+  const { t } = useLanguage();
   const { setIsTranslatorOpen } = useTranslator();
   const { setIsAssistantOpen } = useAIAssistant();
   const { logout, userId } = useAuth();
@@ -238,14 +238,14 @@ export function AppShell() {
   ];
 
   return (
-    <div className="h-full min-h-0 flex flex-col bg-neutral-50">
-      <header className="shrink-0 border-b border-neutral-200 bg-white">
+    <div className="h-full min-h-0 flex flex-col bg-muted/30">
+      <header className="shrink-0 border-b border-border bg-card">
         <div className="px-4 sm:px-6 py-3 sm:py-4 flex items-center justify-between gap-2">
           <div className="min-w-0">
-            <h1 className="text-lg sm:text-xl font-semibold text-neutral-900 truncate">
-              LangMatch <span className="text-blue-600">언어교환</span>
+            <h1 className="text-lg sm:text-xl font-semibold text-foreground truncate">
+              LangMatch <span className="text-accent-blue">언어교환</span>
             </h1>
-            <p className="text-xs sm:text-sm text-neutral-600 truncate">
+            <p className="text-xs sm:text-sm text-muted-foreground truncate">
               {t('Find your perfect study partner', '완벽한 스터디 파트너 찾기')}
             </p>
           </div>
@@ -253,10 +253,10 @@ export function AppShell() {
             <button
               type="button"
               onClick={() => setIsTranslatorOpen(true)}
-              className="p-2 rounded-lg hover:bg-neutral-100 transition-colors"
+              className="p-2 rounded-lg hover:bg-muted transition-colors"
               title={t('Translator', '번역기')}
             >
-              <Languages className="w-5 h-5 text-neutral-700" />
+              <Languages className="w-5 h-5 text-foreground" />
             </button>
             <button
               type="button"
@@ -267,33 +267,26 @@ export function AppShell() {
                   navigate('/view-profile');
                 }
               }}
-              className="p-2 rounded-lg hover:bg-neutral-100 transition-colors"
+              className="p-2 rounded-lg hover:bg-muted transition-colors"
               title={t('My profile', '내 프로필')}
             >
-              <UserCircle className="w-5 h-5 text-neutral-700" />
+              <UserCircle className="w-5 h-5 text-foreground" />
             </button>
             <button
               type="button"
               onClick={() => setIsAssistantOpen(true)}
-              className="p-2 rounded-lg hover:bg-neutral-100 transition-colors"
+              className="p-2 rounded-lg hover:bg-muted transition-colors"
               title={t('AI Assistant', 'AI 도우미')}
             >
-              <Bot className="w-5 h-5 text-neutral-700" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setLanguage(language === 'en' ? 'ko' : 'en')}
-              className="px-2.5 sm:px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs sm:text-sm font-medium hover:bg-blue-700 transition-colors"
-            >
-              {language === 'en' ? '한국어' : 'English'}
+              <Bot className="w-5 h-5 text-foreground" />
             </button>
             <button
               type="button"
               onClick={() => setShowLogoutModal(true)}
-              className="p-2 rounded-lg hover:bg-neutral-100 transition-colors"
+              className="p-2 rounded-lg hover:bg-muted transition-colors"
               title={t('Log out', '로그아웃')}
             >
-              <LogOut className="w-5 h-5 text-neutral-700" />
+              <LogOut className="w-5 h-5 text-foreground" />
             </button>
           </div>
         </div>
@@ -303,7 +296,7 @@ export function AppShell() {
         <Outlet />
       </main>
 
-      <nav className="shrink-0 border-t border-neutral-200 bg-white pb-[env(safe-area-inset-bottom)]">
+      <nav className="shrink-0 border-t border-border bg-card pb-[env(safe-area-inset-bottom)]">
         <div className="flex items-center justify-around px-1 sm:px-2 py-2 sm:py-3">
           {navItems.map((item) => {
             const isActive =
@@ -322,13 +315,13 @@ export function AppShell() {
                 key={item.path}
                 to={item.path}
                 className={`flex flex-col items-center gap-0.5 px-1.5 sm:px-2 py-1.5 rounded-lg transition-colors min-w-0 ${
-                  isActive ? 'text-blue-600' : 'text-neutral-600 hover:text-neutral-900'
+                  isActive ? 'text-accent-blue' : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
                 <div className="relative">
                   <Icon className="w-5 h-5 shrink-0" />
                   {item.notifCount > 0 ? (
-                    <span className="absolute -top-1.5 -right-2 min-w-[1.1rem] h-[1.1rem] px-1 rounded-full bg-red-500 text-white text-[10px] leading-[1.1rem] text-center font-semibold">
+                    <span className="absolute -top-1.5 -right-2 min-w-[1.1rem] h-[1.1rem] px-1 rounded-full bg-destructive text-destructive-foreground text-[10px] leading-[1.1rem] text-center font-semibold">
                       {item.notifCount > 9 ? '9+' : item.notifCount}
                     </span>
                   ) : null}
@@ -347,20 +340,20 @@ export function AppShell() {
       <IncomingCallNotifier />
       {showLogoutModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-overlay"
           onClick={() => setShowLogoutModal(false)}
         >
           <div
-            className="bg-white rounded-2xl border border-neutral-200 p-6 w-full max-w-sm mx-4 space-y-4"
+            className="bg-card rounded-2xl border border-border p-6 w-full max-w-sm mx-4 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 className="text-base font-semibold text-neutral-900">{t('Log out?', '로그아웃?')}</h3>
-            <p className="text-sm text-neutral-600">{t('Are you sure you want to log out?', '정말 로그아웃하시겠습니까?')}</p>
+            <h3 className="text-base font-semibold text-foreground">{t('Log out?', '로그아웃?')}</h3>
+            <p className="text-sm text-muted-foreground">{t('Are you sure you want to log out?', '정말 로그아웃하시겠습니까?')}</p>
             <div className="flex gap-3">
               <button
                 type="button"
                 onClick={() => setShowLogoutModal(false)}
-                className="flex-1 py-2.5 rounded-lg border border-neutral-300 text-sm font-medium text-neutral-700 hover:bg-neutral-50 transition-colors"
+                className="flex-1 py-2.5 rounded-lg border border-border text-sm font-medium text-foreground hover:bg-muted/70 transition-colors"
               >
                 {t('Cancel', '취소')}
               </button>
@@ -370,7 +363,7 @@ export function AppShell() {
                   await logout();
                   navigate('/login');
                 }}
-                className="flex-1 py-2.5 rounded-lg bg-red-600 text-white text-sm font-medium hover:bg-red-700 transition-colors"
+                className="flex-1 py-2.5 rounded-lg bg-destructive text-destructive-foreground text-sm font-medium hover:bg-destructive/90 transition-colors"
               >
                 {t('Log Out', '로그아웃')}
               </button>

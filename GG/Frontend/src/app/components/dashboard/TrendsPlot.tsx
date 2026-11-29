@@ -26,12 +26,13 @@ interface TrendsPlotProps {
 // Activities and XP as grouped bars on two Y axes (plan D1): activities on the left, XP on the
 // right. Each Y axis line is drawn in its series' color so the axes read without the legend;
 // tick text stays muted because the series colors are under 4.5:1 as small text (D6).
+// Series use the accent tokens (task 051): activities = learning (green), XP = achievements (gold).
 export function TrendsPlot({ bucket, points }: TrendsPlotProps) {
   const { t, language } = useLanguage();
   const { reduced } = useMotionSafe();
   const chartConfig = {
-    activities: { label: t('Activities', '활동'), color: 'var(--chart-1)' },
-    xpEarned: { label: 'XP', color: 'var(--chart-2)' },
+    activities: { label: t('Activities', '활동'), color: 'var(--accent-green)' },
+    xpEarned: { label: 'XP', color: 'var(--accent-gold)' },
   } satisfies ChartConfig;
 
   return (

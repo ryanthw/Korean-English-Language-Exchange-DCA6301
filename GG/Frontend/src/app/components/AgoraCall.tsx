@@ -272,33 +272,33 @@ export function AgoraCall() {
   };
 
   if (!meetingId) {
-    return <div className="p-6 text-sm text-neutral-600">{t('Missing meeting id.', '미팅 ID가 없습니다.')}</div>;
+    return <div className="p-6 text-sm text-muted-foreground">{t('Missing meeting id.', '미팅 ID가 없습니다.')}</div>;
   }
 
   return (
-    <div className="size-full overflow-y-auto bg-neutral-50">
+    <div className="size-full overflow-y-auto bg-muted/30">
       <div className="max-w-4xl mx-auto p-6 space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-2xl font-bold text-neutral-900">{t('Video Call', '영상 통화')}</h2>
-          <button type="button" onClick={goBack} className="text-sm font-medium text-blue-700 hover:text-blue-800">
+          <h2 className="text-2xl font-bold text-foreground">{t('Video Call', '영상 통화')}</h2>
+          <button type="button" onClick={goBack} className="text-sm font-medium text-accent-blue hover:text-accent-blue/80">
             {t('Back to calls', '통화 목록으로')}
           </button>
         </div>
 
         {loading ? (
           <div className="flex items-center justify-center py-20">
-            <Loader2 className="w-7 h-7 animate-spin text-blue-600" />
+            <Loader2 className="w-7 h-7 animate-spin text-accent-blue" />
           </div>
         ) : (
           <>
             <div className="grid md:grid-cols-2 gap-4">
-              <div className="rounded-2xl border border-neutral-200 bg-white p-3">
-                <p className="text-xs text-neutral-600 mb-2">{t('You', '나')}</p>
+              <div className="rounded-2xl border border-border bg-card p-3">
+                <p className="text-xs text-muted-foreground mb-2">{t('You', '나')}</p>
                 {cameraDevices.length > 1 ? (
                   <select
                     value={selectedCameraId}
                     onChange={(e) => void switchCamera(e.target.value)}
-                    className="mb-2 w-full rounded-lg border border-neutral-200 bg-white px-2 py-1 text-xs text-neutral-700"
+                    className="mb-2 w-full rounded-lg border border-border bg-card px-2 py-1 text-xs text-foreground"
                   >
                     {cameraDevices.map((d) => (
                       <option key={d.deviceId} value={d.deviceId}>
@@ -307,18 +307,20 @@ export function AgoraCall() {
                     ))}
                   </select>
                 ) : null}
+                {/* bg-black: camera letterbox behind live video, stays black in both themes */}
                 <div ref={localVideoRef} className="h-56 w-full rounded-xl bg-black overflow-hidden" />
                 {!localPreviewReady ? (
-                  <div className="mt-2 text-xs text-neutral-500">
+                  <div className="mt-2 text-xs text-muted-foreground">
                     {cameraIssue || t('If your camera is black, toggle camera off/on once and allow browser camera permission.', '카메라가 검게 보이면 카메라를 껐다 켜고 브라우저 카메라 권한을 허용하세요.')}
                   </div>
                 ) : null}
               </div>
-              <div className="rounded-2xl border border-neutral-200 bg-white p-3">
-                <p className="text-xs text-neutral-600 mb-2">
+              <div className="rounded-2xl border border-border bg-card p-3">
+                <p className="text-xs text-muted-foreground mb-2">
                   {t('Remote participants', '상대 참여자')} ({remoteUsers.length})
                 </p>
                 <div className="space-y-2">
+                  {/* bg-black below: camera letterbox behind live video, stays black in both themes */}
                   {remoteUsers.map((u) => (
                     <div
                       key={String(u.uid)}
@@ -336,7 +338,7 @@ export function AgoraCall() {
                   ))}
                 </div>
                 {remoteUsers.length === 0 ? (
-                  <div className="h-56 w-full rounded-xl bg-neutral-100 flex items-center justify-center text-sm text-neutral-500">
+                  <div className="h-56 w-full rounded-xl bg-muted flex items-center justify-center text-sm text-foreground">
                     {t('Waiting for others to join…', '상대가 참여하기를 기다리는 중…')}
                   </div>
                 ) : null}
@@ -347,7 +349,7 @@ export function AgoraCall() {
               <button
                 type="button"
                 onClick={() => void toggleMute()}
-                className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium ${muted ? 'bg-red-100 text-red-700' : 'bg-white border border-neutral-200 text-neutral-800'}`}
+                className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium ${muted ? 'bg-destructive/10 text-destructive' : 'bg-card border border-border text-foreground'}`}
               >
                 {muted ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
                 {muted ? t('Unmute', '마이크 켜기') : t('Mute', '음소거')}
@@ -355,7 +357,7 @@ export function AgoraCall() {
               <button
                 type="button"
                 onClick={() => void toggleCamera()}
-                className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium ${cameraOff ? 'bg-red-100 text-red-700' : 'bg-white border border-neutral-200 text-neutral-800'}`}
+                className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium ${cameraOff ? 'bg-destructive/10 text-destructive' : 'bg-card border border-border text-foreground'}`}
               >
                 {cameraOff ? <VideoOff className="w-4 h-4" /> : <Video className="w-4 h-4" />}
                 {cameraOff ? t('Camera on', '카메라 켜기') : t('Camera off', '카메라 끄기')}
@@ -363,7 +365,7 @@ export function AgoraCall() {
               <button
                 type="button"
                 onClick={() => void restartCameraPreview()}
-                className="inline-flex items-center gap-2 rounded-lg bg-white border border-neutral-200 px-4 py-2 text-sm font-medium text-neutral-800 hover:bg-neutral-50"
+                className="inline-flex items-center gap-2 rounded-lg bg-card border border-border px-4 py-2 text-sm font-medium text-foreground hover:bg-muted/50"
               >
                 <RefreshCw className="w-4 h-4" />
                 {t('Restart camera', '카메라 재시작')}
@@ -372,7 +374,7 @@ export function AgoraCall() {
                 type="button"
                 onClick={() => void hangUp()}
                 disabled={!joined}
-                className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+                className="inline-flex items-center gap-2 rounded-lg bg-destructive px-4 py-2 text-sm font-semibold text-destructive-foreground hover:bg-destructive/90 disabled:opacity-50"
               >
                 <PhoneOff className="w-4 h-4" />
                 {t('End call', '통화 종료')}

@@ -62,10 +62,18 @@ Only needed to try the AI Tutor, AI Assistant or translator locally. **Tests nev
 | Backend + DB | `npm run migrate:status` / `npm run migrate` on a bootstrapped DB | New migrations apply, and `down` reverts them. **Always undo by name** (see "Rolling back a migration" below) |
 | Backend lint | `cd GG/Backend && npm run lint` | ESLint (`eslint.config.js`). 0 errors, 0 warnings since the D6KELE-53 cleanup (2026-11-02), and **blocking** in CI. Keep it at zero |
 | Backend smoke | `npm run diagnose` | Node version + Sequelize can connect |
-| Frontend | `cd GG/Frontend && npm run verify` | production `vite build`, then `tsc --noEmit` (currently fails on the v5 baseline; see Known issues. New code must not add errors) |
+| Frontend | `cd GG/Frontend && npm run verify` | production `vite build`, then `npm test` (Vitest unit tests, `src/**/*.test.ts`), then `tsc --noEmit` (currently fails on the v5 baseline; see Known issues. New code must not add errors). Tests run before `tsc` so the baseline doesn't stop them |
+| Frontend tests | `cd GG/Frontend && npm test` | Vitest, `node` environment. **Blocking** in CI |
 | Frontend lint | `cd GG/Frontend && npm run lint` | ESLint with TypeScript + React Hooks rules. 0 errors, 0 warnings, **blocking** in CI. Keep it at zero |
 | CI | `.github/workflows/ci.yml` | Runs all of the above (with a MySQL service) on every push to `main` and every PR |
 | Manual | Run both servers, exercise the feature in the browser (both UI languages, 360 px width) | Behavior / UI |
+
+### Testing in both UI languages
+
+The UI language comes from the signed-in user's native language, and there is no toggle in the app (task 073). To check both languages:
+
+- **Use two local test accounts:** one with native language **English** (English UI) and one with native language **Korean** (Korean UI). This is the real path users take, so use it for acceptance checks.
+- **Dev-only shortcut:** in `npm run dev`, open `/dev/colors` and use the language button to set an override that beats the profile on every page. "Use profile language" clears it. From the console: `localStorage.setItem('lm_lang_dev', 'ko')` then reload (`removeItem('lm_lang_dev')` to clear). Production builds ignore this key.
 
 ### Rolling back a migration: always name it
 
@@ -102,6 +110,7 @@ Convention set 2026-10-22 (Ryan Walker, with task 003).
 
 - **Put the logic in pure functions.** A service that reads the DB and then computes something should be split: a small DB layer that fetches rows, and exported pure helpers that turn rows into the result. Most tests then need no database. (Example: task 003's `localDate.js` and `progressService` shaping helpers.)
 - **Pass time in.** Functions that depend on "now" take it as an argument with a default (`at = new Date()`), so tests can fix the date. Don't read `Date.now()` deep inside logic.
+- **Raw queries that write or compare a `Date` use `bind`, not `replacements`.** Sequelize formats `Date` replacements in the Node process's local zone (EST on the Plesk host) but bind values and model writes in UTC, so a replacement stores a different instant (D6KELE-78). `test/rawDateWrites.db.test.js` runs under `America/New_York` to catch this.
 - **Keep routes and controllers thin.** Validation and rules live in services (routes → controllers → services → models), where they can be called directly.
 - **Read config through one helper** (e.g. `gameConfig.js`) so tests and code agree on the values.
 - **Return values, don't just log.** A function whose only effect is a `console.log` can't be checked.
@@ -117,7 +126,12 @@ Convention set 2026-10-22 (Ryan Walker, with task 003).
 
 **Run:** `npm test` (all), `node --test test/<file>.test.js` (one file). With `DB_*` set to your Docker DB, the DB tests run locally too.
 
-**Frontend:** there's no test runner yet (`npm run verify` is build + typecheck). Until there is one, put frontend logic (data mapping, formatting, date math) in plain TypeScript functions outside components, so it can be tested once a runner is added. Adding a runner (Vitest) is a separate follow-up task.
+**Frontend** (Vitest, added in task 075 / D6KELE-81):
+
+- Put frontend logic (data mapping, formatting, date math, state rules) in plain TypeScript functions outside components, and test those. Component, DOM and end-to-end tests are out of scope for now: there's no jsdom and no browser runner.
+- Tests sit next to the module as `<module>.test.ts` (for example `src/lib/voice/voiceUtils.test.ts`). Import `describe` / `it` / `expect` from `vitest` explicitly (no globals). The `@` alias works, because `vitest.config.ts` reuses `vite.config.ts`.
+- Same rules as the backend: pass time in, never call the network, Gemini or Agora, and ship the tests in the same commit as the logic.
+- **Run:** `npm test` (all), `npx vitest run src/lib/voice` (one folder or file), `npx vitest` (watch mode).
 
 ## Known issues (verified 2026-10-08 in Node 22 + MySQL 8 containers)
 

@@ -8,7 +8,7 @@ A re-runnable checklist for screen clipping, sideways scroll and unreachable con
 
 1. Start both servers (`docs/development.md` → "Running locally") and sign in as a local test user **with a completed profile and some data**: a partner, a chat with a long unbroken word and a URL, a postcard, a meeting, a few game results, a live and a completed tutor session. An empty account hides most of the data-driven layouts, and the chat and call bugs below only showed up with data.
 2. On any page of the app, paste the harness below into the DevTools console. It loads each route in a same-origin iframe at an exact size, so the browser window size doesn't matter.
-3. `await audit(['/home', '/discover'], 'en')`, then the same call with `'ko'`. Anything it reports is a candidate. Confirm it by eye at that size (DevTools device toolbar).
+3. `await audit(['/home', '/discover'], 'en')`, then the same call with `'ko'`. The harness switches language with the dev-only `lm_lang_dev` override (task 073), so run it against `npm run dev`, not a production build. Anything it reports is a candidate. Confirm it by eye at that size (DevTools device toolbar).
 4. Modals, dialogs and the on-screen keyboard can't be reached by the harness. Check those rows by hand (see "Manual rows").
 
 What counts as a failure:
@@ -22,7 +22,7 @@ What counts as a failure:
 
 ```js
 window.audit = async (routes, lang, sizes = [[360,800],[390,844],[768,1024],[1024,768],[1280,800],[1440,900],[1280,650],[740,360],[844,390]]) => {
-  localStorage.setItem('lm_lang', lang);
+  localStorage.setItem('lm_lang_dev', lang); // dev-only override over the profile language (task 073)
   const out = {};
   for (const route of routes) for (const [w, h] of sizes) {
     const f = Object.assign(document.createElement('iframe'), { src: route });
@@ -45,7 +45,7 @@ window.audit = async (routes, lang, sizes = [[360,800],[390,844],[768,1024],[102
     if (issues.length) out[`${route} ${lang} ${w}x${h}`] = [...new Set(issues)];
     f.remove();
   }
-  localStorage.setItem('lm_lang', 'en');
+  localStorage.removeItem('lm_lang_dev');
   return out;
 };
 ```
