@@ -4,7 +4,6 @@ export type FriendRow = {
   id: number;
   firstName?: string;
   lastName?: string;
-  email?: string;
   profileImage?: string | null;
   nativeLanguage?: string | null;
 };
@@ -17,7 +16,6 @@ export type FriendRequestIncomingRow = {
   createdAt?: string;
   requesterFirstName?: string;
   requesterLastName?: string;
-  requesterEmail?: string;
   requesterProfileImage?: string | null;
 };
 
@@ -29,7 +27,6 @@ export type FriendRequestOutgoingRow = {
   createdAt?: string;
   recipientFirstName?: string;
   recipientLastName?: string;
-  recipientEmail?: string;
   recipientProfileImage?: string | null;
 };
 

@@ -205,8 +205,8 @@ export function MyPartners() {
   if (!userId) {
     return (
       <div className="size-full flex items-center justify-center p-6">
-        <p className="text-neutral-600 text-center">
-          <Link to="/login" className="text-violet-600 font-medium hover:underline">
+        <p className="text-muted-foreground text-center">
+          <Link to="/login" className="text-accent-purple font-medium hover:underline">
             {t('Sign in', '로그인')}
           </Link>{' '}
           {t('to manage partners.', '하고 파트너를 관리하세요.')}
@@ -218,7 +218,7 @@ export function MyPartners() {
   if (loading) {
     return (
       <div className="size-full flex items-center justify-center p-6">
-        <Loader2 className="w-8 h-8 animate-spin text-violet-600" />
+        <Loader2 className="w-8 h-8 animate-spin text-accent-purple" />
       </div>
     );
   }
@@ -228,15 +228,15 @@ export function MyPartners() {
       <div className="size-full flex items-center justify-center p-6">
         <div className="text-center max-w-sm">
           <div className="text-6xl mb-4">👥</div>
-          <h3 className="text-xl font-semibold text-neutral-900 mb-2">
+          <h3 className="text-xl font-semibold text-foreground mb-2">
             {t('No partners yet', '아직 파트너가 없습니다')}
           </h3>
-          <p className="text-neutral-600 mb-6">
+          <p className="text-muted-foreground mb-6">
             {t('Start swiping to find your study buddy!', '스와이프해서 파트너를 찾아보세요!')}
           </p>
           <Link
             to="/discover"
-            className="inline-block bg-blue-600 text-white px-6 py-3 rounded-lg font-medium hover:bg-blue-700"
+            className="inline-block bg-accent-blue text-accent-blue-foreground px-6 py-3 rounded-lg font-medium hover:bg-accent-blue/90"
           >
             {t('Find Partners', '파트너 찾기')}
           </Link>
@@ -249,10 +249,10 @@ export function MyPartners() {
     <div className="size-full overflow-y-auto">
       <div className="max-w-2xl mx-auto p-6 space-y-4">
         <div className="mb-6">
-          <h2 ref={headingRef} tabIndex={-1} className="text-2xl font-bold text-neutral-900 mb-1 focus:outline-none">
+          <h2 ref={headingRef} tabIndex={-1} className="text-2xl font-bold text-foreground mb-1 focus:outline-none">
             {t('My Study Partners', '내 파트너')}
           </h2>
-          <p className="text-neutral-600">
+          <p className="text-muted-foreground">
             {friends.length === 1
               ? t('1 active friend', '활성 친구 1명')
               : `${friends.length} ${t('active friends', '활성 친구')}`}
@@ -260,25 +260,24 @@ export function MyPartners() {
         </div>
 
         {incoming.length > 0 && (
-          <div className="bg-white rounded-2xl border border-violet-200 p-5">
-            <h3 className="font-semibold text-neutral-900 mb-3">
+          <div className="bg-card rounded-2xl border border-accent-purple/30 p-5">
+            <h3 className="font-semibold text-foreground mb-3">
               {t('Incoming Requests', '받은 요청')}
             </h3>
             <div className="space-y-3">
               {incoming.map((req) => (
-                <div key={req.id} className="flex items-center justify-between gap-3 rounded-xl border border-neutral-200 p-3">
+                <div key={req.id} className="flex items-center justify-between gap-3 rounded-xl border border-border p-3">
                   <div className="min-w-0">
-                    <p className="font-medium text-neutral-900 truncate">
+                    <p className="font-medium text-foreground truncate">
                       {displayName(req.requesterFirstName, req.requesterLastName)}
                     </p>
-                    <p className="text-xs text-neutral-500 truncate">{req.requesterEmail || ''}</p>
                   </div>
                   <div className="flex gap-2 shrink-0">
                     <button
                       type="button"
                       onClick={() => void handleReject(req.id)}
                       disabled={actingRequestId === req.id}
-                      className="px-3 py-1.5 rounded-lg text-sm bg-neutral-200 text-neutral-800 hover:bg-neutral-300 disabled:opacity-50"
+                      className="px-3 py-1.5 rounded-lg text-sm bg-muted text-foreground hover:bg-muted/70 disabled:opacity-50"
                     >
                       {t('Decline', '거절')}
                     </button>
@@ -286,7 +285,7 @@ export function MyPartners() {
                       type="button"
                       onClick={() => void handleAccept(req.id)}
                       disabled={actingRequestId === req.id}
-                      className="px-3 py-1.5 rounded-lg text-sm bg-violet-600 text-white hover:bg-violet-700 disabled:opacity-50 inline-flex items-center gap-1"
+                      className="px-3 py-1.5 rounded-lg text-sm bg-accent-purple text-accent-purple-foreground hover:bg-accent-purple/90 disabled:opacity-50 inline-flex items-center gap-1"
                     >
                       {actingRequestId === req.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
                       {t('Accept', '수락')}
@@ -304,17 +303,17 @@ export function MyPartners() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: index * 0.1 }}
-            className="relative bg-white rounded-2xl border border-neutral-200 p-6 shadow-sm hover:shadow-md transition-shadow"
+            className="relative bg-card rounded-2xl border border-border p-6 shadow-sm hover:shadow-md transition-shadow"
           >
             {/* Postcard circle button — top-right corner */}
             <Link
               to={`/postcards?to=${friend.id}`}
               title={t('Send a postcard', '엽서 보내기')}
-              className="absolute top-3 right-3 w-9 h-9 rounded-full bg-amber-500 text-white flex items-center justify-center hover:bg-amber-600 transition-colors shadow-sm"
+              className="absolute top-3 right-3 w-9 h-9 rounded-full bg-accent-gold text-accent-gold-foreground flex items-center justify-center hover:bg-accent-gold/90 transition-colors shadow-sm"
             >
               <Stamp className="w-4 h-4" />
               {unreadPostcardPartnerIds.has(String(friend.id)) && (
-                <span className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-red-500 border-2 border-white" />
+                <span className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-destructive border-2 border-card" />
               )}
             </Link>
 
@@ -329,11 +328,11 @@ export function MyPartners() {
               <div className="flex-1">
                 <Link
                   to={`/games/profile/${friend.id}`}
-                  className="text-lg font-semibold text-neutral-900 mb-1 hover:underline inline-block"
+                  className="text-lg font-semibold text-foreground mb-1 hover:underline inline-block"
                 >
                   {displayName(friend.firstName, friend.lastName)}
                 </Link>
-                <div className="flex items-center gap-2 text-xs text-neutral-500">
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   <Calendar className="w-3 h-3" />
                   <span>
                     {t('Connected', '연결됨')}
@@ -346,12 +345,12 @@ export function MyPartners() {
               <Link
                 to={`/chat/${friend.id}`}
                 onClick={() => markPartnerChatSeen(String(friend.id))}
-                className="bg-blue-600 text-white py-3 rounded-xl font-medium hover:bg-blue-700 flex items-center justify-center gap-2 transition-colors relative"
+                className="bg-accent-blue text-accent-blue-foreground py-3 rounded-xl font-medium hover:bg-accent-blue/90 flex items-center justify-center gap-2 transition-colors relative"
               >
                 <MessageSquare className="w-4 h-4" />
                 <span>{t('Chat', '채팅')}</span>
                 {unreadPartnerIds.has(String(friend.id)) ? (
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-red-500 px-2 py-0.5 text-[10px] font-semibold text-white">
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-destructive px-2 py-0.5 text-[10px] font-semibold text-destructive-foreground">
                     {t('New', '새로')}
                   </span>
                 ) : null}
@@ -359,14 +358,14 @@ export function MyPartners() {
               <button
                 type="button"
                 onClick={() => handleChallenge(String(friend.id))}
-                className="bg-violet-600 text-white py-3 rounded-xl font-medium hover:bg-violet-700 flex items-center justify-center gap-2 transition-colors"
+                className="bg-accent-purple text-accent-purple-foreground py-3 rounded-xl font-medium hover:bg-accent-purple/90 flex items-center justify-center gap-2 transition-colors"
               >
                 <Swords className="w-4 h-4" />
                 <span>{t('Challenge', '도전')}</span>
               </button>
               <Link
                 to={`/games/profile/${friend.id}`}
-                className="bg-green-600 text-white py-3 rounded-xl font-medium hover:bg-green-700 flex items-center justify-center gap-2 transition-colors"
+                className="bg-success text-success-foreground py-3 rounded-xl font-medium hover:bg-success/90 flex items-center justify-center gap-2 transition-colors"
               >
                 <Trophy className="w-4 h-4" />
                 <span>{t('Games Profile', '게임 프로필')}</span>

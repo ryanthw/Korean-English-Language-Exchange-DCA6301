@@ -23,6 +23,7 @@ Items marked **`TODO(team)`** are open decisions. Do not resolve them in code; a
 | [features/voice.md](features/voice.md) | Voice conversation with the tutor (Web Speech API) |
 | [features/home-dashboard.md](features/home-dashboard.md) | Personalized Home Dashboard |
 | [features/matching.md](features/matching.md) | Improvements to the existing partner matching |
+| [features/writing-journal.md](features/writing-journal.md) | Writing Journal: a daily entry with AI grammar feedback (client request, not in the DDD) |
 | [design/ui-spec.md](design/ui-spec.md) | Design system, i18n, and UI rules |
 | [design/user-flows.md](design/user-flows.md) | Key user flows for the new features |
 | [development.md](development.md) | How to run, test, and verify changes; repository hygiene |
@@ -37,6 +38,7 @@ Items marked **`TODO(team)`** are open decisions. Do not resolve them in code; a
 | Conversational voice practice | R-02, Iteration Plan Feature 1 | features/voice.md |
 | Motivating home dashboard | Iteration Plan Feature 3 | features/home-dashboard.md |
 | Better partner matching | R-01 | features/matching.md |
+| Daily writing practice | Client request after the tech demo (not in the DDD) | features/writing-journal.md |
 | Bilingual, extensible UI | R-03, R-04 | design/ui-spec.md |
 | Free to operate and secure | Client constraints | architecture.md, security.md |
 
@@ -62,3 +64,4 @@ Items marked **`TODO(team)`** are open decisions. Do not resolve them in code; a
 | 5 | Global Setup: no authentication item | Task 001 adds server-side sessions first | DDD security design. The tutor/dashboard need a trusted user identity. **Team: add an "Authentication / sessions" row to the IP's Global Setup** |
 | 6 | Global AC: "database can be created using the migration/setup process" | Works via the bundled SQL import + `npm run migrate`. Migrations alone fail on an empty DB | Inherited v5 migration-order bug (development.md → Known issues) |
 | 7 | Global Setup: create a project board | No project board | Team decision (2026-10-11): not used this semester. Work is tracked through the task files in [tasks/](tasks/) and pull requests |
+| 8 | No Writing Journal | Writing Journal feature (Sprint 3) | Requested by the client (Dr. Kim) after the tech demo; specified in features/writing-journal.md (task 059) |

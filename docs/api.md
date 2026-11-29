@@ -19,7 +19,7 @@ Source: DDD "Data Exchange" (Table 8, API conventions, the Tutor and Dashboard e
 
 | Prefix | Defined in | Contents |
 |---|---|---|
-| `/api/login`, `/api/logout`, `/api/getUser/:userId` + legacy non-`/api` routes (`/Register`, `/Chat`, …) | `src/route/web.js` | Auth and legacy routes |
+| `/api/login`, `/api/logout`, `/api/getUser/:userId` + legacy non-`/api` routes (`/Register`, `/Chat`, …) | `src/route/web.js` | Auth and legacy routes. `getUser`: the owner's account row, or another user's public fields only (security.md, task 077) |
 | `/api/v1/*` | `src/route/api.js` | Most features: users, profile, friends, discover, meetings, chats/messages, postcards, AI assistant, translate, agora token |
 | `/api/games`, `/api/teams`, `/api/quests`, `/api/badges`, `/api/challenges`, `/api/upload` | `src/route/*Routes.js` | Feature routers |
 | `/api/health`, `/api/db-health` | `server.js` | Ops checks (public) |
@@ -30,7 +30,7 @@ Note for Plesk: only paths under `/api` and `/uploads` reliably reach Node in pr
 
 - **Identity comes from the session, never from the request.** New endpoints must not accept `userId` in the path, query or body for "who am I". Use `req.user.id` (set by the auth middleware; see `tasks/001-session-auth.md`). A `:userId` path param is only for reading **another** user's public data.
 - **Status codes:** 200 OK / 201 Created / 400 invalid input / 401 not logged in / 403 not yours / 404 not found / 429 rate limit / 500 server error.
-- **Error body:** `{ "message": "<human readable>", "code": "<MACHINE_CODE>" }`. Codes in use: `UNAUTHENTICATED`, `FORBIDDEN`, `VALIDATION_ERROR`, `NOT_FOUND`, `RATE_LIMITED`, `AI_UNAVAILABLE`, `SESSION_NOT_ACTIVE` (409, AI Tutor). v5 endpoints return `{ errorCode, message }` with mixed statuses. Don't change them unless a task says to.
+- **Error body:** `{ "message": "<human readable>", "code": "<MACHINE_CODE>" }`. Codes in use: `UNAUTHENTICATED`, `FORBIDDEN`, `VALIDATION_ERROR`, `NOT_FOUND`, `RATE_LIMITED`, `AI_UNAVAILABLE`, `SESSION_NOT_ACTIVE` (409, AI Tutor), `PROFILE_INCOMPLETE` (409, Writing Journal: no target language). v5 endpoints return `{ errorCode, message }` with mixed statuses. Don't change them unless a task says to.
 - **Validation:** validate bodies with `zod` (already a backend dependency). Return 400 with the field errors in `details`.
 - **JSON naming:** camelCase in new endpoints. v5 profile fields stay snake_case (`target_language`, …) because the frontend already depends on them.
 - **Times:** ISO-8601 with offset. The server converts to the user's `default_time_zone` where the DDD says so (dashboard meetings, daily activity).
@@ -73,6 +73,47 @@ DDD gives the message contract (example in DDD p.29). The other routes were prop
 - `session`: `{ id, scenario: { id, slug, titleEn, titleKo } | null, targetLanguage, proficiencyLevel, status: "active"|"completed"|"abandoned", messageCount, xpEarned, saveHistory, voiceEnabled, summary: object | null, startedAt, endedAt }`. `messageCount` counts learner messages. `summary` is the recap JSON from `/end` (research/tutor-scenarios.md section 5).
 - message: `{ id, role: "user"|"assistant", inputMode: "text"|"voice"|null, content, correctedText: string | null, feedback: [{ type, original, suggestion, note }], createdAt }`. `inputMode`, `correctedText` and `feedback` are set on learner messages only.
 - 429 from the learner's own daily limit: `{ code: "RATE_LIMITED", message, retryAfterSeconds, scope: "user" }`, plus a `Retry-After` header. The same body with `scope: "service"` comes from the LLM Gateway (see "AI rate limiting").
+
+## New endpoints — Writing Journal
+
+Contract for [features/writing-journal.md](features/writing-journal.md) (task 059, D6KELE-98; built in task 062). Not in the DDD. Mounted at `/api/journal`, behind `requireAuth` and the origin check. Identity is `req.user.id` only; any `userId` in a request is ignored. camelCase JSON.
+
+| Method & path | Body | 200 response | Errors |
+|---|---|---|---|
+| `GET /api/journal/today` | — | `{ date: 'YYYY-MM-DD', entry: JournalEntry \| null, checksRemaining: number }` | 401 |
+| `PUT /api/journal/today` | `{ content: string }` (1–1000 chars after trimming) | `{ entry }`. Saves a draft; no AI call | 400 `VALIDATION_ERROR`, 401 |
+| `POST /api/journal/today/check` | `{ content?: string }` (if given: save it, then check) | `{ entry, checksRemaining, xpAwarded: number }` (`xpAwarded` = XP from this check, 0 after the day's first) | 400, 401, 404 `NOT_FOUND` (no entry today), 409 `PROFILE_INCOMPLETE` (no target language), 429 `RATE_LIMITED` (`scope: "user"` or `"service"`), 503 `AI_UNAVAILABLE` |
+| `GET /api/journal/entries?before=YYYY-MM-DD&limit=20` | — | `{ entries: JournalEntrySummary[], nextBefore: string \| null }`: newest first, today's included. `limit` ≤ 50; `before` is exclusive | 400, 401 |
+| `GET /api/journal/entries/:id` | — | `{ entry }` | 401, 403 `FORBIDDEN`, 404 |
+| `DELETE /api/journal/entries/:id` | — | 204. Any of the owner's entries, today's included. The streak and XP stay (J1) | 401, 403, 404 |
+
+**Objects.** None of them ever contains `userId`, `checkedContent`, `tokenCount` or `model`.
+
+```ts
+type JournalFeedbackItem = { type: 'grammar' | 'vocabulary' | 'spelling'; original: string; suggestion: string; note: string };
+
+type JournalEntry = {
+  id: number;
+  entryDate: string;                     // the user's local date, YYYY-MM-DD
+  targetLanguage: 'English' | 'Korean';
+  content: string;
+  correctedText: string | null;          // null = no changes needed, or never checked
+  feedback: JournalFeedbackItem[];       // ≤ 5
+  overallComment: string | null;         // in the native language
+  checkedAt: string | null;              // ISO-8601
+  checkCount: number;
+  feedbackStale: boolean;                // content edited since the last check
+  editable: boolean;                     // entryDate is today
+};
+
+type JournalEntrySummary = {
+  id: number;
+  entryDate: string;
+  preview: string;                       // ≤ 120 chars
+  checked: boolean;
+  correctionCount: number;
+};
+```
 
 ## New endpoint — Home Dashboard
 
@@ -149,6 +190,7 @@ The v5 `GET /api/v1/dashboard/:userId` was removed in task 009 (D6KELE-19): noth
 - Applies to every endpoint that calls the LLM Gateway (tutor messages, session start/end, AI assistant, translate).
 - Covered today: `POST /api/tutor/sessions/:id/messages` (tutor bucket), `POST /api/tutor/sessions` and session end (other bucket), and, since task 040, `POST /api/v1/ai-assistant/chat` (text and voice) and `POST /api/v1/translate` (other bucket, shared with the tutor's start/end). One assistant message counts as **one** call, however many Gemini calls it makes internally. `POST /api/v1/ai-assistant/parse/:chatId` does not call an AI yet, so it isn't limited; whoever adds the AI call there must apply the limit (`requireAiAllowance('other')` + `recordAiOtherCall`).
 - Per user per **local day** (user's time zone): **50 tutor messages** and **20 other AI calls** (team decision 2026-10-11). Set by `AI_DAILY_TUTOR_MESSAGES` (default 50) and `AI_DAILY_OTHER_CALLS` (default 20).
+- **Journal bucket (planned, task 062):** `POST /api/journal/today/check`, **3 per local day** (team decision 2026-11-19), `AI_DAILY_JOURNAL_CHECKS` (default 3), counter `UserDailyActivity.journalChecks`. Separate from the tutor and other buckets. Same check-before / count-after rule, so a failed check isn't counted.
 - Counters survive restarts and work across processes (stored in MySQL: tutor messages via `UserDailyActivity.tutorMessages`, other calls via `UserDailyActivity.aiOtherCalls`, task 026). The check happens before the AI call and the counter goes up when the result is saved, so a failed AI call isn't counted. Two requests from the same user at the same moment can go one over the limit (task 026, D9). `TutorMessage.tokenCount` is recorded for measuring real quota use.
 - Over limit → 429 `{ code: "RATE_LIMITED", message, retryAfterSeconds, scope }`. `scope` tells the UI which limit was hit (llm-options.md D1, approved 2026-11-03 in task 025):
   - `"user"`: the learner's own daily limit. `retryAfterSeconds` = seconds until the learner's local midnight.

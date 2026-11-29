@@ -143,21 +143,21 @@ export function IncomingCallNotifier() {
       <motion.div
         initial={{ y: 20, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
-        className="w-full max-w-sm rounded-2xl bg-white shadow-2xl ring-1 ring-neutral-200 p-4"
+        className="w-full max-w-sm rounded-2xl bg-card shadow-2xl ring-1 ring-border p-4"
       >
         <div className="flex items-center gap-3">
           {avatarUrl ? (
             <img src={avatarUrl} alt="" className="h-12 w-12 rounded-full object-cover" />
           ) : (
-            <div className="h-12 w-12 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600">
+            <div className="h-12 w-12 rounded-full bg-accent-blue-soft flex items-center justify-center text-accent-blue">
               <Phone className="h-5 w-5" />
             </div>
           )}
           <div className="flex-1 min-w-0">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-indigo-600">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-accent-blue">
               {t('Incoming video call', '영상 통화 요청')}
             </p>
-            <p className="text-sm font-semibold text-neutral-900 truncate">
+            <p className="text-sm font-semibold text-foreground truncate">
               {callerName} {t('wants to video call', '님이 영상 통화를 요청합니다')}
             </p>
           </div>
@@ -166,7 +166,7 @@ export function IncomingCallNotifier() {
           <button
             type="button"
             onClick={() => void decline()}
-            className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-neutral-200 text-neutral-800 py-2 text-sm font-semibold hover:bg-neutral-300"
+            className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-muted text-foreground py-2 text-sm font-semibold hover:bg-muted-foreground/30"
           >
             <PhoneOff className="h-4 w-4" />
             {t('Decline', '거절')}
@@ -174,7 +174,7 @@ export function IncomingCallNotifier() {
           <button
             type="button"
             onClick={() => void accept()}
-            className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-600 text-white py-2 text-sm font-semibold hover:bg-emerald-700"
+            className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-accent-green text-accent-green-foreground py-2 text-sm font-semibold hover:bg-accent-green/90"
           >
             <Video className="h-4 w-4" />
             {t('Accept', '수락')}
