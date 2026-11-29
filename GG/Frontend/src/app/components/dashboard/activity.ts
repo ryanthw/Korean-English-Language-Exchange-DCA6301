@@ -1,3 +1,4 @@
+import type { Tone } from '../ui/tone';
 import type { ActivityEventType, ActivityItem } from './types';
 
 // Pure helpers for ActivityFeed (task 023, D6KELE-50). No React, and "now" is always passed in,
@@ -18,6 +19,18 @@ export function isKnownType(type: string): type is ActivityEventType {
 export function isSystemEvent(type: ActivityEventType): boolean {
   return type === 'badge_earned' || type === 'quest_completed';
 }
+
+/** Accent for the event's dot (task 051): social = blue, games = green, achievements = gold. Exhaustive on purpose. */
+export const ACTIVITY_TONE: Record<ActivityEventType, Tone> = {
+  message: 'blue',
+  postcard: 'blue',
+  friend_request: 'blue',
+  meeting: 'blue',
+  challenge: 'green',
+  team_invite: 'green',
+  badge_earned: 'gold',
+  quest_completed: 'gold',
+};
 
 /** Where a click goes (ticket). A message without an actor (deleted account) has no chat, so → partners (D6). */
 export function activityRoute(item: ActivityItem): string {

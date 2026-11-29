@@ -9,6 +9,7 @@ import { Skeleton } from '../ui/skeleton';
 import { FadeIn } from '../motion/FadeIn';
 import { PRESS_CLASS } from '../motion/motionPresets';
 import { CountUp } from '../motion/CountUp';
+import { CardIconBadge } from './CardIconBadge';
 import { DashboardEmptyState } from './DashboardEmptyState';
 import { useEmptyStateCopy } from './emptyStates';
 import { formatNumber } from './learningStats';
@@ -56,13 +57,13 @@ export function SocialStatsCard({ data, loading }: SocialStatsCardProps) {
     body = (
       <div className="space-y-4">
         <dl className="grid grid-cols-3 gap-2">
-          <StatTile icon={Users} label={t('Friends', '친구')} className={TILE_HEIGHT}>
+          <StatTile icon={Users} tone="blue" label={t('Friends', '친구')} className={TILE_HEIGHT}>
             <CountUp value={data.friends} format={fmt} />
           </StatTile>
-          <StatTile icon={MessageCircle} label={t('Messages this week', '이번 주 메시지')} className={TILE_HEIGHT}>
+          <StatTile icon={MessageCircle} tone="blue" label={t('Messages this week', '이번 주 메시지')} className={TILE_HEIGHT}>
             <CountUp value={data.messagesThisWeek} format={fmt} />
           </StatTile>
-          <StatTile icon={Video} label={t('Calls & meetings this week', '이번 주 통화 및 미팅')} className={TILE_HEIGHT}>
+          <StatTile icon={Video} tone="blue" label={t('Calls & meetings this week', '이번 주 통화 및 미팅')} className={TILE_HEIGHT}>
             <CountUp value={data.callsAndMeetingsThisWeek} format={fmt} />
           </StatTile>
         </dl>
@@ -103,7 +104,10 @@ export function SocialStatsCard({ data, loading }: SocialStatsCardProps) {
   return (
     <Card className="gap-4">
       <CardHeader className="pt-5">
-        <CardTitle className="font-semibold">{t('Social stats', '소셜 통계')}</CardTitle>
+        <div className="flex min-w-0 items-center gap-2">
+          <CardIconBadge icon={Users} tone="blue" />
+          <CardTitle className="font-semibold">{t('Social stats', '소셜 통계')}</CardTitle>
+        </div>
       </CardHeader>
       <CardContent className="pb-5">{loading ? body : <FadeIn>{body}</FadeIn>}</CardContent>
     </Card>

@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Skeleton } from '../ui/skeleton';
 import { FadeIn } from '../motion/FadeIn';
 import { CountUp } from '../motion/CountUp';
+import { CardIconBadge } from './CardIconBadge';
 import { DashboardEmptyState } from './DashboardEmptyState';
 import { useEmptyStateCopy } from './emptyStates';
 import { LevelProgressBar } from './LevelProgressBar';
@@ -58,14 +59,15 @@ export function LearningStatsCard({ data, loading }: LearningStatsCardProps) {
       <div className="space-y-4">
         <LevelProgressBar level={data.level} xpIntoLevel={data.xpIntoLevel} xpPerLevel={data.xpPerLevel} />
         <dl className="grid grid-cols-3 gap-2">
-          <StatTile icon={BookOpen} label={t('Words learned', '배운 단어')}>
+          <StatTile icon={BookOpen} tone="green" label={t('Words learned', '배운 단어')}>
             <CountUp value={data.wordsLearned} format={fmt} />
           </StatTile>
-          <StatTile icon={Gamepad2} label={t('Games played', '플레이한 게임')}>
+          <StatTile icon={Gamepad2} tone="green" label={t('Games played', '플레이한 게임')}>
             <CountUp value={data.gamesPlayed} format={fmt} />
           </StatTile>
           <StatTile
             icon={Mic}
+            tone="green"
             label={t('Avg. pronunciation', '평균 발음 점수')}
             note={hasScore ? undefined : t('No drills yet', '아직 기록 없음')}
           >
@@ -86,7 +88,10 @@ export function LearningStatsCard({ data, loading }: LearningStatsCardProps) {
   return (
     <Card className="gap-4">
       <CardHeader className="pt-5">
-        <CardTitle className="font-semibold">{t('Learning stats', '학습 통계')}</CardTitle>
+        <div className="flex min-w-0 items-center gap-2">
+          <CardIconBadge icon={BarChart3} tone="green" />
+          <CardTitle className="font-semibold">{t('Learning stats', '학습 통계')}</CardTitle>
+        </div>
       </CardHeader>
       <CardContent className="pb-5">{loading ? body : <FadeIn>{body}</FadeIn>}</CardContent>
     </Card>

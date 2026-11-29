@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Skeleton } from '../ui/skeleton';
 import { FadeIn } from '../motion/FadeIn';
 import { useMotionSafe } from '../motion/useMotionSafe';
+import { CardIconBadge } from './CardIconBadge';
 import { DashboardEmptyState } from './DashboardEmptyState';
 import { useEmptyStateCopy } from './emptyStates';
 import { normalizeStreakDays, streakDaysLabel } from './streak';
@@ -45,7 +46,7 @@ export function StreakCard({ data, loading }: StreakCardProps) {
     body = (
       <div className={`flex ${BODY_HEIGHT} flex-col items-center justify-center gap-3 text-center`}>
         <motion.span
-          className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-muted text-primary"
+          className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-accent-orange-soft text-accent-orange"
           animate={data.practicedToday && !reduced ? PRACTICED_PULSE : undefined}
           transition={{ duration: PULSE_DURATION, ease: 'easeInOut' }}
         >
@@ -68,7 +69,10 @@ export function StreakCard({ data, loading }: StreakCardProps) {
   return (
     <Card className="gap-4">
       <CardHeader className="pt-5">
-        <CardTitle className="font-semibold">{t('Streak', '연속 학습')}</CardTitle>
+        <div className="flex min-w-0 items-center gap-2">
+          <CardIconBadge icon={Flame} tone="orange" />
+          <CardTitle className="font-semibold">{t('Streak', '연속 학습')}</CardTitle>
+        </div>
       </CardHeader>
       <CardContent className="pb-5">{loading ? body : <FadeIn>{body}</FadeIn>}</CardContent>
     </Card>

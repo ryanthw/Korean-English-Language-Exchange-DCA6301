@@ -10,10 +10,13 @@ import { FadeIn } from '../motion/FadeIn';
 import { PRESS_CLASS } from '../motion/motionPresets';
 import { cn } from '../ui/utils';
 import { UserAvatar } from '../UserAvatar';
+import { TONE } from '../ui/tone';
+import { CardIconBadge } from './CardIconBadge';
 import { DashboardEmptyState } from './DashboardEmptyState';
 import { useEmptyStateCopy } from './emptyStates';
 import type { ActivityItem } from './types';
 import {
+  ACTIVITY_TONE,
   activityRoute,
   activitySentence,
   formatRelativeTime,
@@ -89,6 +92,7 @@ export function ActivityFeed({ data, loading, onMarkRead }: ActivityFeedProps) {
         {rows.map(({ item, sentence }) => {
           const read = isItemRead(item, readIds);
           const SystemIcon = item.type === 'badge_earned' ? Award : Trophy;
+          const tone = TONE[ACTIVITY_TONE[item.type]];
           const time = formatRelativeTime(item.createdAt, now, language);
           return (
             <li key={item.id}>
@@ -99,19 +103,22 @@ export function ActivityFeed({ data, loading, onMarkRead }: ActivityFeedProps) {
                 }}
                 className={cn('flex items-start gap-3 rounded-lg p-2 hover:bg-muted', PRESS_CLASS, read && 'opacity-60')}
               >
-                {isSystemEvent(item.type) ? (
-                  <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
-                    <SystemIcon className="h-4 w-4" aria-hidden />
-                  </span>
-                ) : (
-                  <UserAvatar
-                    seed={item.actor?.id ?? `activity-${item.id}`}
-                    name={item.actor?.firstName}
-                    profileImage={item.actor?.photo}
-                    size="sm"
-                    className="shrink-0"
-                  />
-                )}
+                {/* The corner dot is decoration: the sentence already says what happened. */}
+                <span className="relative shrink-0">
+                  {isSystemEvent(item.type) ? (
+                    <span className={cn('inline-flex h-8 w-8 items-center justify-center rounded-full', tone.soft, tone.text)}>
+                      <SystemIcon className="h-4 w-4" aria-hidden />
+                    </span>
+                  ) : (
+                    <UserAvatar
+                      seed={item.actor?.id ?? `activity-${item.id}`}
+                      name={item.actor?.firstName}
+                      profileImage={item.actor?.photo}
+                      size="sm"
+                    />
+                  )}
+                  <span className={cn('absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-card', tone.solid)} aria-hidden />
+                </span>
                 <div className="min-w-0 flex-1">
                   <p className="break-keep break-words text-sm">
                     {sentence.name ? <span className="font-medium">{sentence.name}</span> : null}
@@ -140,7 +147,10 @@ export function ActivityFeed({ data, loading, onMarkRead }: ActivityFeedProps) {
   return (
     <Card className="gap-4">
       <CardHeader className="items-center pt-5">
-        <CardTitle className="font-semibold">{t('Activity', '활동')}</CardTitle>
+        <div className="flex min-w-0 items-center gap-2">
+          <CardIconBadge icon={Bell} tone="blue" />
+          <CardTitle className="font-semibold">{t('Activity', '활동')}</CardTitle>
+        </div>
         {!loading && unread.length > 0 ? (
           <CardAction className="row-span-1 self-center">
             <Button variant="ghost" size="sm" className={`-my-1 ${PRESS_CLASS}`} onClick={() => markRead(unread)}>

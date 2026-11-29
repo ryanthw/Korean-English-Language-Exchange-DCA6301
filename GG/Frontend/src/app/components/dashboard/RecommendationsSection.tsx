@@ -11,9 +11,11 @@ import { Skeleton } from '../ui/skeleton';
 import { FadeIn } from '../motion/FadeIn';
 import { DURATION_BASE, EASE_OUT, PRESS_CLASS } from '../motion/motionPresets';
 import { useMotionSafe } from '../motion/useMotionSafe';
+import { CardIconBadge } from './CardIconBadge';
 import { DashboardEmptyState } from './DashboardEmptyState';
 import { useEmptyStateCopy } from './emptyStates';
-import { buildCardCopy, visibleRecommendations } from './recommendations';
+import { TONE } from '../ui/tone';
+import { buildCardCopy, RECOMMENDATION_TONE, visibleRecommendations } from './recommendations';
 import type { Recommendation, RecommendationReason } from './types';
 
 interface RecommendationsSectionProps {
@@ -94,6 +96,7 @@ export function RecommendationsSection({ data, loading, onDismiss }: Recommendat
         <AnimatePresence initial={false} mode="popLayout">
           {cards.map(({ rec, copy }) => {
             const Icon = ICONS[rec.reasonKey];
+            const tone = TONE[RECOMMENDATION_TONE[rec.reasonKey]];
             return (
               <motion.li
                 key={rec.key}
@@ -105,7 +108,7 @@ export function RecommendationsSection({ data, loading, onDismiss }: Recommendat
                 className="flex min-w-0 flex-col justify-between gap-3 rounded-lg border bg-background p-3"
               >
                 <div className="flex min-w-0 items-start gap-3">
-                  <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-primary">
+                  <span className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${tone.soft} ${tone.text}`}>
                     <Icon className="h-4 w-4" aria-hidden />
                   </span>
                   <p className="min-w-0 flex-1 break-words text-sm font-medium text-foreground break-keep">{copy.text}</p>
@@ -133,7 +136,10 @@ export function RecommendationsSection({ data, loading, onDismiss }: Recommendat
   return (
     <Card className="gap-4">
       <CardHeader className="pt-5">
-        <CardTitle className="font-semibold">{t('For you', '추천')}</CardTitle>
+        <div className="flex min-w-0 items-center gap-2">
+          <CardIconBadge icon={Sparkles} />
+          <CardTitle className="font-semibold">{t('For you', '추천')}</CardTitle>
+        </div>
       </CardHeader>
       <CardContent className="pb-5">{loading ? body : <FadeIn>{body}</FadeIn>}</CardContent>
     </Card>

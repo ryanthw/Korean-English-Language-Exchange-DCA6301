@@ -9,6 +9,7 @@ import { Skeleton } from '../ui/skeleton';
 import { FadeIn } from '../motion/FadeIn';
 import { PRESS_CLASS } from '../motion/motionPresets';
 import { AnimatedProgress } from '../motion/AnimatedProgress';
+import { CardIconBadge } from './CardIconBadge';
 import { DashboardEmptyState } from './DashboardEmptyState';
 import { useEmptyStateCopy } from './emptyStates';
 import { formatNumber } from './learningStats';
@@ -98,6 +99,7 @@ export function MilestonesCard({ data, loading }: MilestonesCardProps) {
                         </span>
                       </div>
                       <AnimatedProgress
+                        tone="gold"
                         value={badgeProgressPercent(b.progress, b.goal)}
                         aria-label={t(`${b.name}: ${progress} of ${goal}`, `${b.name}: ${goal}개 중 ${progress}개`)}
                       />
@@ -115,7 +117,10 @@ export function MilestonesCard({ data, loading }: MilestonesCardProps) {
   return (
     <Card className="gap-4">
       <CardHeader className="pt-5">
-        <CardTitle className="font-semibold">{t('Milestones', '마일스톤')}</CardTitle>
+        <div className="flex min-w-0 items-center gap-2">
+          <CardIconBadge icon={Trophy} tone="gold" />
+          <CardTitle className="font-semibold">{t('Milestones', '마일스톤')}</CardTitle>
+        </div>
         <CardAction className="flex">
           <Button asChild variant="link" size="sm" className={`h-auto p-0 leading-none ${PRESS_CLASS}`}>
             <Link to="/games/profile">{t('View all badges', '모든 배지 보기')}</Link>
@@ -131,7 +136,7 @@ export function MilestonesCard({ data, loading }: MilestonesCardProps) {
 function BadgeIcon({ icon }: { icon: string | null }) {
   return (
     <span
-      className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted text-xl text-muted-foreground"
+      className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-gold-soft text-xl text-accent-gold"
       aria-hidden
     >
       {icon ? icon : <Award className="h-5 w-5" />}
