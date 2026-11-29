@@ -585,6 +585,13 @@ let addTrueFriend = async (req, res) => {
             blockedUntil: existing.blockedUntil,
           });
         }
+        if (existing.status === 'rejected' && existing.blockedUntil && new Date(existing.blockedUntil) > new Date()) {
+          return res.status(429).json({
+            error: `You can send another request to this user ${READD_COOLDOWN_HOURS} hours after the last one was declined`,
+            code: 'DECLINE_COOLDOWN',
+            blockedUntil: existing.blockedUntil,
+          });
+        }
       }
 
       await pool.execute(
@@ -701,13 +708,13 @@ let getTrueFriendsList = async (req, res) => {
 
     const [rows] = await pool.query(
       `
-      SELECT u.id, u.firstName, u.lastName, u.email, u.profileImage, p.native_language AS nativeLanguage
+      SELECT u.id, u.firstName, u.lastName, u.profileImage, p.native_language AS nativeLanguage
       FROM FriendsModel f
       JOIN useraccount u ON u.id = f.user2_ID
       LEFT JOIN UserProfile p ON p.id = u.id
       WHERE f.user1_ID = ? AND f.status = 'accepted'
       UNION
-      SELECT u.id, u.firstName, u.lastName, u.email, u.profileImage, p.native_language AS nativeLanguage
+      SELECT u.id, u.firstName, u.lastName, u.profileImage, p.native_language AS nativeLanguage
       FROM FriendsModel f
       JOIN useraccount u ON u.id = f.user1_ID
       LEFT JOIN UserProfile p ON p.id = u.id
@@ -777,7 +784,7 @@ let getFriendRequests = async (req, res) => {
     const [incoming] = await pool.query(
       `
       SELECT fr.id, fr.requesterId, fr.recipientId, fr.status, fr.createdAt, fr.updatedAt,
-             ua.id as requesterUserId, ua.firstName as requesterFirstName, ua.lastName as requesterLastName, ua.email as requesterEmail, ua.profileImage as requesterProfileImage
+             ua.id as requesterUserId, ua.firstName as requesterFirstName, ua.lastName as requesterLastName, ua.profileImage as requesterProfileImage
       FROM FriendRequest fr
       JOIN useraccount ua ON ua.id = fr.requesterId
       WHERE fr.recipientId = ? AND fr.status = 'pending'
@@ -789,7 +796,7 @@ let getFriendRequests = async (req, res) => {
     const [outgoing] = await pool.query(
       `
       SELECT fr.id, fr.requesterId, fr.recipientId, fr.status, fr.createdAt, fr.updatedAt,
-             ua.id as recipientUserId, ua.firstName as recipientFirstName, ua.lastName as recipientLastName, ua.email as recipientEmail, ua.profileImage as recipientProfileImage
+             ua.id as recipientUserId, ua.firstName as recipientFirstName, ua.lastName as recipientLastName, ua.profileImage as recipientProfileImage
       FROM FriendRequest fr
       JOIN useraccount ua ON ua.id = fr.recipientId
       WHERE fr.requesterId = ? AND fr.status = 'pending'
@@ -840,11 +847,15 @@ let acceptFriendRequest = async (req, res) => {
         { transaction }
       );
     });
-    // After the commit, so the accepted row counts. Friends badges only, both users at once.
-    // Silent: badge_earned events, no response change (task 037, D3 and review).
-    await awardFriendsBadges([request.requesterId, request.recipientId]);
+    // After the commit, so the accepted row counts. Friends badges only, both users at once
+    // (task 037, D3 and review). Only the accepting user's (the recipient's) new badges are
+    // returned, for the pop-up; the requester sees theirs in the activity feed (task 071, D1/D3).
+    const awarded = await awardFriendsBadges([request.requesterId, request.recipientId]);
 
-    return res.status(200).json({ message: 'Friend request accepted' });
+    return res.status(200).json({
+      message: 'Friend request accepted',
+      newBadges: awarded.get(Number(request.recipientId)) ?? [],
+    });
   } catch (err) {
     console.error('Error accepting friend request:', err);
     return res.status(500).json({ error: 'Internal server error' });
@@ -868,11 +879,21 @@ let rejectFriendRequest = async (req, res) => {
       return res.status(403).json({ error: 'Only the recipient can reject this request' });
     }
 
-    await request.update({
-      status: 'rejected',
-      respondedAt: new Date(),
-      lastActionBy: userId,
-    });
+    // A declined pair gets the same cooldown as a removed friendship: neither side sees the other
+    // on Discover or can send a request until blockedUntil (D6KELE-37). Written with the DB clock,
+    // like the removal path, because matchingService compares it with NOW().
+    await pool.execute(
+      isPostgres
+        ? `UPDATE FriendRequest
+              SET status = 'rejected', respondedAt = NOW(), lastActionBy = ?,
+                  blockedUntil = NOW() + INTERVAL '${READD_COOLDOWN_HOURS} hours', updatedAt = NOW()
+            WHERE id = ? AND status = 'pending'`
+        : `UPDATE FriendRequest
+              SET status = 'rejected', respondedAt = NOW(), lastActionBy = ?,
+                  blockedUntil = DATE_ADD(NOW(), INTERVAL ${READD_COOLDOWN_HOURS} HOUR), updatedAt = NOW()
+            WHERE id = ? AND status = 'pending'`,
+      [userId, requestId]
+    );
 
     return res.status(200).json({ message: 'Friend request rejected' });
   } catch (err) {

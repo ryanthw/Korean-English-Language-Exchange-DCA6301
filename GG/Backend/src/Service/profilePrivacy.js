@@ -17,6 +17,14 @@ export const PUBLIC_PROFILE_FIELDS = Object.freeze([
   'zodiac',
 ]);
 
+/**
+ * What another user may see of a useraccount row (docs/security.md → "Public profile fields",
+ * task 077 / D6KELE-77). An allow-list like PUBLIC_PROFILE_FIELDS: `email` is never public, and a
+ * new column is private until it is added here. `lastName` is public (ticket-owner decision A1):
+ * teams, challenges and call invites already show it, and GamesProfile shows the full name.
+ */
+export const PUBLIC_ACCOUNT_FIELDS = Object.freeze(['id', 'firstName', 'lastName', 'profileImage']);
+
 const isRow = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 const toPlain = (profile) => (typeof profile.toJSON === 'function' ? profile.toJSON() : profile);
@@ -27,6 +35,17 @@ export function publicProfile(profile) {
   const plain = toPlain(profile);
   const out = {};
   for (const field of PUBLIC_PROFILE_FIELDS) {
+    if (field in plain) out[field] = plain[field];
+  }
+  return out;
+}
+
+/** A plain object with only the public fields of a useraccount row. Non-rows are returned unchanged. */
+export function publicAccount(account) {
+  if (!isRow(account)) return account;
+  const plain = toPlain(account);
+  const out = {};
+  for (const field of PUBLIC_ACCOUNT_FIELDS) {
     if (field in plain) out[field] = plain[field];
   }
   return out;

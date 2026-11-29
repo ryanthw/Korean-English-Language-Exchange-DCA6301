@@ -4,7 +4,7 @@
 
 ## Goal
 
-The endpoints in the task 059 contract: save today's entry, check it with the AI within a daily limit, and list, read and delete past entries.
+The endpoints in the task 059 contract: save today's entry, check it with the AI within a daily limit, and list, read and delete entries (today's included; deleting keeps the streak and XP: task 059, J1/J2).
 
 ## Files
 

@@ -25,7 +25,7 @@ Use the next number in sequence; check open PRs first. Its `down` drops the tabl
 | `overallComment` | TEXT NULL | |
 | `checkCount` | TINYINT UNSIGNED NOT NULL DEFAULT 0 | |
 | `checkedAt` | DATETIME NULL | |
-| `xpAwarded` | BOOLEAN NOT NULL DEFAULT false | the once-per-day XP guard (task 063) |
+| `xpAwarded` | BOOLEAN NOT NULL DEFAULT false | this entry's check earned the day's XP (display). The once-per-day guard is `UserDailyActivity.journalEntries` (task 059, J2) |
 | `tokenCount` | INT NULL | the last check, for quota measurement (as in `TutorMessage`) |
 | `model` | VARCHAR(64) NULL | |
 | `createdAt`, `updatedAt` | DATETIME NOT NULL | |
