@@ -1555,7 +1555,7 @@ export function Games() {
                     </div>
                     <div className="text-center p-3 bg-destructive/5 rounded-lg">
                       <div className="text-2xl font-bold text-destructive">{memberLabels.length}</div>
-                      <div className="text-xs text-muted-foreground">{t('Roster', '로스터')}</div>
+                      <div className="text-xs text-foreground">{t('Roster', '로스터')}</div>
                     </div>
                   </div>
 
@@ -2069,7 +2069,7 @@ export function Games() {
           </div>
         </div>
         <div className="mb-3 text-center">
-          <span className="inline-block rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">
+          <span className="inline-block rounded-full bg-muted px-3 py-1 text-xs font-medium text-foreground">
             {t('Learning:', '배우는 언어:')} {quizTarget}
           </span>
         </div>

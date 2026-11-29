@@ -338,7 +338,7 @@ export function AgoraCall() {
                   ))}
                 </div>
                 {remoteUsers.length === 0 ? (
-                  <div className="h-56 w-full rounded-xl bg-muted flex items-center justify-center text-sm text-muted-foreground">
+                  <div className="h-56 w-full rounded-xl bg-muted flex items-center justify-center text-sm text-foreground">
                     {t('Waiting for others to join…', '상대가 참여하기를 기다리는 중…')}
                   </div>
                 ) : null}

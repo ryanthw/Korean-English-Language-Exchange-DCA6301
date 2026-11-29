@@ -628,11 +628,15 @@ export function Schedule() {
     return map;
   }, [meetings]);
 
+  // `day` stays the English key used for slot lookups; this is only what the user reads or hears.
+  const localizedDayName = (day: string) =>
+    language === 'ko' ? daysOfWeekKo[GRID_DAYS.indexOf(day as (typeof GRID_DAYS)[number])] || day : day;
+
   const meetingHoverLabel = (day: string, time: string) => {
     const entries = meetingBySlot.get(`${day}-${time}`) || [];
-    if (!entries.length) return `${day} ${time}: ${cellLabel(cellStateOf(day, time))}`;
+    if (!entries.length) return `${localizedDayName(day)} ${time}: ${cellLabel(cellStateOf(day, time))}`;
     const names = [...new Set(entries.map((m) => m.partnerName).filter(Boolean))];
-    return `${day} ${time} • ${names
+    return `${localizedDayName(day)} ${time} • ${names
       .map((name) => t('Scheduled with', '예약 상대') + ` ${name}`)
       .join(', ')}`;
   };
@@ -1158,7 +1162,7 @@ export function Schedule() {
                                     if (isDraggingModalSlot) pickModalSlot(day.dayName, time, false);
                                   }}
                                   onMouseUp={() => setIsDraggingModalSlot(false)}
-                                  aria-label={`${day.dayName} ${time}: ${cellLabel(modalCellStateOf(day.dayName, time))}`}
+                                  aria-label={`${localizedDayName(day.dayName)} ${time}: ${cellLabel(modalCellStateOf(day.dayName, time))}`}
                                   className={`w-full h-5 sm:h-6 rounded transition-colors cursor-pointer ${SCHEDULE_CELL_CLASS[modalCellStateOf(day.dayName, time)]}`}
                                 >
                                   {renderCellIcon(modalCellStateOf(day.dayName, time))}

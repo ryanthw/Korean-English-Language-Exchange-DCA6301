@@ -204,7 +204,7 @@ function PostcardCanvas({
                 top: '50%',
                 left: '50%',
                 transform: 'translate(-50%, -50%)',
-                background: 'white',
+                background: 'var(--card)',
                 padding: '8px',
                 boxShadow: '0 2px 8px rgba(0,0,0,0.18)',
                 outline: '1.5px solid var(--border)',
@@ -673,7 +673,7 @@ export function PostcardHub() {
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
                 imagePlacement === 'background'
                   ? 'bg-card text-foreground shadow-sm'
-                  : 'text-muted-foreground hover:text-foreground'
+                  : 'text-foreground hover:bg-muted-foreground/20'
               }`}
             >
               <Layers className="w-3.5 h-3.5" />
@@ -685,7 +685,7 @@ export function PostcardHub() {
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
                 imagePlacement === 'attachment'
                   ? 'bg-card text-foreground shadow-sm'
-                  : 'text-muted-foreground hover:text-foreground'
+                  : 'text-foreground hover:bg-muted-foreground/20'
               }`}
             >
               <Paperclip className="w-3.5 h-3.5" />
@@ -984,7 +984,7 @@ export function PostcardHub() {
                       setTranslating(false);
                     }
                   }}
-                  className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-accent-purple/40 bg-accent-purple-soft text-accent-purple text-sm font-medium hover:bg-accent-purple-soft disabled:opacity-60 transition-colors"
+                  className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-accent-purple/40 bg-accent-purple-soft text-accent-purple text-sm font-medium hover:bg-accent-purple/15 disabled:opacity-60 transition-colors"
                 >
                   {translating ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
@@ -1046,7 +1046,7 @@ export function PostcardHub() {
           {/* Tab bar */}
           <div className="flex rounded-xl bg-muted p-1 gap-1">
             <button type="button" onClick={switchToOpen}
-              className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-medium transition-colors ${activeTab === 'open' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>
+              className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-medium transition-colors ${activeTab === 'open' ? 'bg-card text-foreground shadow-sm' : 'text-foreground hover:bg-muted-foreground/20'}`}>
               <Mail className="w-4 h-4" />
               {t('Open', '받은 엽서')}
               {unreadCount > 0 && activeTab !== 'open' && (
@@ -1056,7 +1056,7 @@ export function PostcardHub() {
               )}
             </button>
             <button type="button" onClick={() => switchToCompose()}
-              className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-medium transition-colors ${activeTab === 'compose' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>
+              className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-medium transition-colors ${activeTab === 'compose' ? 'bg-card text-foreground shadow-sm' : 'text-foreground hover:bg-muted-foreground/20'}`}>
               <PenLine className="w-4 h-4" />
               {t('Compose', '작성')}
             </button>

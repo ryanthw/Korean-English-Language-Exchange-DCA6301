@@ -1,6 +1,6 @@
 # Plan: Task 055, move v5 pages to theme tokens, part 2 (D6KELE-91)
 
-**Status:** draft, waiting for team review. Task file: [`055-theme-tokens-v5-part2.md`](055-theme-tokens-v5-part2.md). Branch: `task/055-theme-tokens-v5-part2` (from `main`). One PR, one commit per file group (decided by the ticket owner; the task file allows splitting but does not require it).
+**Status:** approved and implemented (see [Results](#results-2026-11-27)). The browser, `class="dark"`, grayscale, EN/KO 360 px and game smoke checks are still outstanding. Task file: [`055-theme-tokens-v5-part2.md`](055-theme-tokens-v5-part2.md). Branch: `task/055-theme-tokens-v5-part2` (from `main`). One PR, one commit per file group (decided by the ticket owner; the task file allows splitting but does not require it).
 
 ## Findings
 
