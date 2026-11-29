@@ -37,13 +37,13 @@ Generated on every dashboard load (no AI call, no caching), so they reflect what
 | 5 | No accepted friends → "Find a language partner" + top match from the Matchmaking Service | Discover |
 | 6 | A badge ≥ 60 % complete → "{n} more {activity} to earn {badge}" | Games |
 | 7 | Weak area: average pronunciation score < 70 over the last 5 drills → "Try a Pronunciation Drill" | Games |
-| 8 | Active quest not completed → quest card | Games |
+| 8 | Active quest not completed → quest card | Games → Quests view (`/games?view=quests&quest=<id>`, task 076) |
 | 9 | No game played today → "Play a game today" | Games |
 
 - Show the top **3–5** by priority (time-sensitive first, AC3). Drop dismissed keys.
 - **One card per rule** (rule 1: the soonest meeting; rule 3: the most recently active friend; rule 6: the badge closest to done; rule 8: the quest closest to done). If a rule's first candidate is dismissed, its next one is used.
 - **Fewer than 3 cards → fill** with the closest badge from `milestones.next` at any ratio, then `find-partner` even when the user has friends. Never re-add `play-today` (finishing a game must remove it, AC5). Fewer than 3 is still possible (task 005, owner decision 2026-10-25).
-- **Rule 7** fires only once the user has a full window (`weakPronunciationWindow`) of completed drills. Until drills store a real pronunciation score, `score` is v5's `completed / total × 100` (client-reported), so card text shouldn't claim accuracy (task 005 review, 2026-10-26). **Rule 8** counts any active individual quest not completed, applying v5's daily/weekly reset read-only (task 005).
+- **Rule 7** fires only once the user has a full window (`weakPronunciationWindow`) of completed drills. Until drills store a real pronunciation score, `score` is v5's `completed / total × 100` (client-reported), so card text shouldn't claim accuracy (task 005 review, 2026-10-26). **Rule 8** counts any active individual quest not completed, applying the daily/weekly reset read-only (`questService.questNeedsReset`, the same rule game submits use; task 005, task 076). Quests advance when a solo game is submitted (`POST /api/games/submit`, task 076).
 - **Online** = the friend has a session (task 001) active in the last 5 minutes. (v5's `useraccount.loggedIn` is never cleared, so it can't be used.) Rule 3 depends on task 001.
 - **Dismiss (AC4):** `POST /api/dashboard/recommendations/:key/dismiss` stores `(userId, key, dismissedUntil = now + 24 h)` in `RecommendationDismissal`. That card doesn't return before then.
 - Thresholds (60 %, 70, 24 h) live in `game-runtime.json` under `dashboard`, not in code.

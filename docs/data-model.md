@@ -26,7 +26,7 @@ Full columns: DDD Figures 2–5 and `DATABASE_OVERVIEW.md`.
 |---|---|---|
 | Accounts & profiles | `useraccount`, `UserProfile` (PK = FK to `useraccount.id`, 1 : 0..1), `Interest`, `UserInterest` (junction), `UserAvailability`, `MeetingModel`, `UserRatings`, `PronunciationRatings`, `UserTranslations` | `useraccount.password` is a bcrypt hash. `UserProfile.rating` is a cached average. `UserProfile.visibility` = `Show`/`Hide`. |
 | Social | `FriendRequest` (**source of truth** for friendship lifecycle), `FriendsModel` (legacy list), `ChatModel` (`aiAccessAllowed`), `MessageModel`, `PostcardModel`, `PostcardRecentMediaModel`, `VideoCallInvite`, `Transcripts` + `TranscriptUsers` | `ChatModel.senderId/receiverId` are stored as text. |
-| Games | `GameSession`, `Challenge`, `Badge`, `UserBadge` (UK userId+badgeId), `Quest`, `UserQuestProgress` | XP/level live on `useraccount` (`xp`, `level`, `gameStats` JSON cache). |
+| Games | `GameSession`, `Challenge`, `Badge`, `UserBadge` (UK userId+badgeId), `Quest`, `UserQuestProgress` | XP/level live on `useraccount` (`xp`, `level`, `gameStats` JSON cache). `UserQuestProgress` has a unique (userId, questId) key, `unique_user_quest`, added by migration 18. `database/schema.mysql.sql` is missing it. `questService` serializes each user's quest writes with a row lock on their `useraccount` row and claims completion with `UPDATE … WHERE completed = 0` (task 076). |
 | Teams | `Team` (`ownerID`), `TeamMember`, `TeamInvite`, `TeamMatch`, `TeamQuestProgress` | |
 | AI Assistant | `AIChats` (`userId`, `conversation` JSON text blob) | Stays as is. The tutor does **not** reuse it. |
 
