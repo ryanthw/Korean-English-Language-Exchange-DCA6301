@@ -708,13 +708,13 @@ let getTrueFriendsList = async (req, res) => {
 
     const [rows] = await pool.query(
       `
-      SELECT u.id, u.firstName, u.lastName, u.email, u.profileImage, p.native_language AS nativeLanguage
+      SELECT u.id, u.firstName, u.lastName, u.profileImage, p.native_language AS nativeLanguage
       FROM FriendsModel f
       JOIN useraccount u ON u.id = f.user2_ID
       LEFT JOIN UserProfile p ON p.id = u.id
       WHERE f.user1_ID = ? AND f.status = 'accepted'
       UNION
-      SELECT u.id, u.firstName, u.lastName, u.email, u.profileImage, p.native_language AS nativeLanguage
+      SELECT u.id, u.firstName, u.lastName, u.profileImage, p.native_language AS nativeLanguage
       FROM FriendsModel f
       JOIN useraccount u ON u.id = f.user1_ID
       LEFT JOIN UserProfile p ON p.id = u.id
@@ -784,7 +784,7 @@ let getFriendRequests = async (req, res) => {
     const [incoming] = await pool.query(
       `
       SELECT fr.id, fr.requesterId, fr.recipientId, fr.status, fr.createdAt, fr.updatedAt,
-             ua.id as requesterUserId, ua.firstName as requesterFirstName, ua.lastName as requesterLastName, ua.email as requesterEmail, ua.profileImage as requesterProfileImage
+             ua.id as requesterUserId, ua.firstName as requesterFirstName, ua.lastName as requesterLastName, ua.profileImage as requesterProfileImage
       FROM FriendRequest fr
       JOIN useraccount ua ON ua.id = fr.requesterId
       WHERE fr.recipientId = ? AND fr.status = 'pending'
@@ -796,7 +796,7 @@ let getFriendRequests = async (req, res) => {
     const [outgoing] = await pool.query(
       `
       SELECT fr.id, fr.requesterId, fr.recipientId, fr.status, fr.createdAt, fr.updatedAt,
-             ua.id as recipientUserId, ua.firstName as recipientFirstName, ua.lastName as recipientLastName, ua.email as recipientEmail, ua.profileImage as recipientProfileImage
+             ua.id as recipientUserId, ua.firstName as recipientFirstName, ua.lastName as recipientLastName, ua.profileImage as recipientProfileImage
       FROM FriendRequest fr
       JOIN useraccount ua ON ua.id = fr.recipientId
       WHERE fr.requesterId = ? AND fr.status = 'pending'

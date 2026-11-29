@@ -264,7 +264,6 @@ export function MyPartners() {
                     <p className="font-medium text-foreground truncate">
                       {displayName(req.requesterFirstName, req.requesterLastName)}
                     </p>
-                    <p className="text-xs text-muted-foreground truncate">{req.requesterEmail || ''}</p>
                   </div>
                   <div className="flex gap-2 shrink-0">
                     <button
