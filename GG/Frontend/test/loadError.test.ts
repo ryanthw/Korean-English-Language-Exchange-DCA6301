@@ -3,8 +3,8 @@ import { describe, it } from "node:test";
 
 import { friendlyLoadError } from "../src/lib/loadError.ts";
 
-const en = (a: string, _b: string) => a;
-const ko = (_a: string, b: string) => b;
+const en = (a: string) => a;
+const ko = (...args: [string, string]) => args[1];
 const http = (status: number, data: unknown) => ({ response: { status, data }, message: "Request failed with status code " + status });
 
 describe("friendlyLoadError", () => {

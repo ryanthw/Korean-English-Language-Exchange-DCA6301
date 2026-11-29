@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router';
 import { motion, AnimatePresence } from 'motion/react';
-import { Heart, X, Sparkles, Loader2, RotateCcw } from 'lucide-react';
+import { Heart, X, Sparkles, RotateCcw, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { User } from '../types';
 import { useLanguage } from '../context/LanguageContext';
@@ -10,6 +10,10 @@ import { fetchDiscoverUsers } from '@/api/discoverApi';
 import { fetchUserInterestNames } from '@/api/matchmakingProfileApi';
 import { sendFriendRequest } from '@/api/friendsApi';
 import { UserAvatar } from './UserAvatar';
+import { Skeleton } from './ui/skeleton';
+import { EmptyState } from './ui/empty-state';
+import { ErrorBanner } from './ui/error-banner';
+import { friendlyLoadError } from '@/lib/loadError';
 
 export function Discover() {
   const { t, language } = useLanguage();
@@ -46,9 +50,8 @@ export function Discover() {
       const err = e as Error & { code?: string };
       if (err.code === 'PROFILE_INCOMPLETE') {
         setProfileGate(true);
-        setLoadError(err.message);
       } else {
-        setLoadError(err.message || t('Could not load partners', '파트너를 불러오지 못했습니다'));
+        setLoadError(friendlyLoadError(e, t, t("We couldn't load your partners.", '파트너를 불러오지 못했어요.')));
       }
       setPartners([]);
     } finally {
@@ -72,13 +75,7 @@ export function Discover() {
           await sendFriendRequest(userId, currentPartner.id);
           toast.success(t('Friend request sent', '친구 요청을 보냈습니다'));
         } catch (e: unknown) {
-          const err = e as { response?: { data?: { error?: string; message?: string } }; message?: string };
-          toast.error(
-            err.response?.data?.error ||
-              err.response?.data?.message ||
-              err.message ||
-              t('Could not send request', '요청을 보내지 못했습니다')
-          );
+          toast.error(friendlyLoadError(e, t, t('Could not send request', '요청을 보내지 못했습니다')));
         } finally {
           setSendingRequest(false);
         }
@@ -109,17 +106,31 @@ export function Discover() {
 
   if (loading) {
     return (
-      <div className="size-full flex flex-col items-center justify-center p-6 gap-3 text-muted-foreground">
-        <Loader2 className="w-8 h-8 animate-spin text-accent-purple" />
-        <p className="text-sm">{t('Loading partners…', '파트너 불러오는 중…')}</p>
+      <div
+        className="size-full flex flex-col items-center justify-center p-6 bg-card"
+        role="status"
+        aria-busy="true"
+        aria-label={t('Loading partners…', '파트너 불러오는 중…')}
+      >
+        <div className="w-full max-w-md space-y-4">
+          <Skeleton className="h-4 w-32 mx-auto" />
+          <Skeleton className="h-72 w-full rounded-2xl" />
+          <div className="flex gap-2">
+            <Skeleton className="h-6 w-16 rounded-full" />
+            <Skeleton className="h-6 w-20 rounded-full" />
+            <Skeleton className="h-6 w-14 rounded-full" />
+          </div>
+          <div className="flex justify-center gap-6">
+            <Skeleton className="size-14 rounded-full" />
+            <Skeleton className="size-14 rounded-full" />
+          </div>
+        </div>
       </div>
     );
   }
 
   if (profileGate) {
-    const gateTitle =
-      loadError ||
-      t('Complete your profile to discover partners.', '파트너를 찾으려면 프로필을 완성하세요.');
+    const gateTitle = t('Complete your profile to discover partners.', '파트너를 찾으려면 프로필을 완성하세요.');
     return (
       <div className="size-full flex items-center justify-center p-6">
         <div className="max-w-md w-full text-center space-y-4">
@@ -148,15 +159,10 @@ export function Discover() {
 
   if (loadError && !partners.length) {
     return (
-      <div className="size-full flex flex-col items-center justify-center p-6 gap-3">
-        <p className="text-muted-foreground text-center text-sm">{loadError}</p>
-        <button
-          type="button"
-          onClick={() => load()}
-          className="text-accent-purple text-sm font-medium hover:underline"
-        >
-          {t('Retry', '다시 시도')}
-        </button>
+      <div className="size-full flex items-center justify-center p-6">
+        <div className="w-full max-w-md">
+          <ErrorBanner message={loadError} onRetry={() => void load()} />
+        </div>
       </div>
     );
   }
@@ -164,18 +170,19 @@ export function Discover() {
   if (!currentPartner) {
     return (
       <div className="size-full flex items-center justify-center p-6">
-        <div className="text-center max-w-sm">
-          <p className="text-muted-foreground mb-4">
-            {t('No more partners to show right now.', '지금 보여줄 파트너가 없어요.')}
-          </p>
-          <button
-            type="button"
-            onClick={() => load()}
-            className="text-accent-purple text-sm font-medium hover:underline"
-          >
-            {t('Refresh', '새로고침')}
-          </button>
-        </div>
+        <EmptyState
+          icon={Users}
+          title={t('No more partners to show right now.', '지금 보여줄 파트너가 없어요.')}
+          action={
+            <button
+              type="button"
+              onClick={() => load()}
+              className="text-accent-purple text-sm font-medium hover:underline"
+            >
+              {t('Refresh', '새로고침')}
+            </button>
+          }
+        />
       </div>
     );
   }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { motion } from 'motion/react';
-import { MessageSquare, Swords, Calendar, Loader2, Trophy, Stamp } from 'lucide-react';
+import { MessageSquare, Swords, Calendar, Loader2, Trophy, Stamp, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
@@ -17,11 +17,17 @@ import {
 import { getChatsForUser, getMessages } from '@/api/chatApi';
 import { getReceivedPostcards } from '@/api/postcardApi';
 import { UserAvatar } from './UserAvatar';
+import { Skeleton } from './ui/skeleton';
+import { Button } from './ui/button';
+import { EmptyState } from './ui/empty-state';
+import { ErrorBanner } from './ui/error-banner';
+import { friendlyLoadError } from '@/lib/loadError';
 
 export function MyPartners() {
   const { t } = useLanguage();
   const { userId } = useAuth();
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [friends, setFriends] = useState<FriendRow[]>([]);
   const [incoming, setIncoming] = useState<FriendRequestIncomingRow[]>([]);
   const [outgoing, setOutgoing] = useState<FriendRequestOutgoingRow[]>([]);
@@ -45,13 +51,14 @@ export function MyPartners() {
       return;
     }
     setLoading(true);
+    setLoadError(null);
     try {
       const [friendRows, reqs] = await Promise.all([getFriendsList(userId), getFriendRequests(userId)]);
       setFriends(friendRows);
       setIncoming(reqs.incoming);
       setOutgoing(reqs.outgoing);
-    } catch {
-      toast.error(t('Could not load partners', '파트너를 불러오지 못했습니다'));
+    } catch (e) {
+      setLoadError(friendlyLoadError(e, t, t("We couldn't load your partners.", '파트너를 불러오지 못했어요.')));
     } finally {
       setLoading(false);
     }
@@ -210,8 +217,36 @@ export function MyPartners() {
 
   if (loading) {
     return (
+      <div
+        className="size-full overflow-y-auto"
+        role="status"
+        aria-busy="true"
+        aria-label={t('Loading partners…', '파트너 불러오는 중…')}
+      >
+        <div className="max-w-2xl mx-auto p-6 space-y-4">
+          <Skeleton className="h-7 w-48" />
+          <Skeleton className="h-4 w-28" />
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4">
+              <Skeleton className="size-12 shrink-0 rounded-full" />
+              <div className="min-w-0 flex-1 space-y-2">
+                <Skeleton className="h-4 w-40 max-w-full" />
+                <Skeleton className="h-3 w-24" />
+              </div>
+              <Skeleton className="h-8 w-20 shrink-0" />
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
       <div className="size-full flex items-center justify-center p-6">
-        <Loader2 className="w-8 h-8 animate-spin text-accent-purple" />
+        <div className="w-full max-w-md">
+          <ErrorBanner message={loadError} onRetry={() => void load()} />
+        </div>
       </div>
     );
   }
@@ -219,21 +254,16 @@ export function MyPartners() {
   if (friends.length === 0 && incoming.length === 0 && outgoing.length === 0) {
     return (
       <div className="size-full flex items-center justify-center p-6">
-        <div className="text-center max-w-sm">
-          <div className="text-6xl mb-4">👥</div>
-          <h3 className="text-xl font-semibold text-foreground mb-2">
-            {t('No partners yet', '아직 파트너가 없습니다')}
-          </h3>
-          <p className="text-muted-foreground mb-6">
-            {t('Start swiping to find your study buddy!', '스와이프해서 파트너를 찾아보세요!')}
-          </p>
-          <Link
-            to="/discover"
-            className="inline-block bg-accent-blue text-accent-blue-foreground px-6 py-3 rounded-lg font-medium hover:bg-accent-blue/90"
-          >
-            {t('Find Partners', '파트너 찾기')}
-          </Link>
-        </div>
+        <EmptyState
+          icon={Users}
+          title={t('No partners yet', '아직 파트너가 없습니다')}
+          body={t('Start swiping to find your study buddy!', '스와이프해서 파트너를 찾아보세요!')}
+          action={
+            <Button asChild>
+              <Link to="/discover">{t('Find Partners', '파트너 찾기')}</Link>
+            </Button>
+          }
+        />
       </div>
     );
   }
