@@ -80,3 +80,18 @@ test('addXpToLevel applies the same level-up rule as the game routes', async () 
   assert.deepEqual(addXpToLevel(0, 1, 1600), { xp: 100, level: 3, leveledUp: true }); // 500 + 1000, then 100 into level 3
   assert.deepEqual(addXpToLevel(5, 0, -3), { xp: 5, level: 1, leveledUp: false });
 });
+
+test('levelBeforeXp undoes addXpToLevel (task 072)', async () => {
+  const { addXpToLevel, levelBeforeXp } = await import('../src/Service/gameConfig.js');
+  assert.equal(levelBeforeXp(12, 2, 2), 2, 'no level crossed');
+  assert.equal(levelBeforeXp(10, 2, 10), 2, 'exactly back to the start of the level');
+  assert.equal(levelBeforeXp(5, 2, 10), 1, 'one level');
+  assert.equal(levelBeforeXp(100, 3, 1600), 1, 'two levels');
+  assert.equal(levelBeforeXp(0, 1, 50), 1, 'never below level 1');
+  assert.equal(levelBeforeXp(5, 2, 0), 2, 'no XP');
+  assert.equal(levelBeforeXp(5, 2, -3), 2, 'negative amount is ignored');
+  for (const [xp, level, amount] of [[498, 1, 2], [0, 1, 1600], [250, 4, 3000], [10, 2, 7]]) {
+    const after = addXpToLevel(xp, level, amount);
+    assert.equal(levelBeforeXp(after.xp, after.level, amount), level, `round trip ${xp}/${level}/+${amount}`);
+  }
+});

@@ -44,8 +44,8 @@ export function safeSummary(raw: TutorSummary | string | null | undefined): Safe
     learnerMessages: num(o.stats?.learnerMessages),
     durationMinutes: num(o.stats?.durationMinutes),
     xpEarned: num(o.stats?.xpEarned),
-    // Not in the /end contract (D6KELE-32 didn't add it); read loosely so the split shows if it's added.
-    bonusXp: num((o.stats as { bonusXp?: unknown } | undefined)?.bonusXp),
+    // Missing in recaps written before task 072, which then show the total only.
+    bonusXp: num(o.stats?.bonusXp),
     corrections,
     newVocabulary: list<{ term?: unknown; translation?: unknown }>(o.newVocabulary)
       .map((w) => ({ term: str(w?.term), translation: str(w?.translation) }))
@@ -87,6 +87,13 @@ export function formatLastSeen(iso: string | null | undefined, language: 'en' | 
   const d = iso ? new Date(iso) : null;
   if (!d || Number.isNaN(d.getTime())) return '';
   return d.toLocaleDateString(language === 'ko' ? 'ko-KR' : 'en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+}
+
+/** Router state for the summary's level-up banner, or undefined when /end reported no level crossed (task 072). */
+export function levelUpState(levelBefore: unknown, levelAfter: unknown): { levelUp: { from: number; to: number } } | undefined {
+  const from = num(levelBefore);
+  const to = num(levelAfter);
+  return from !== undefined && to !== undefined && to > from ? { levelUp: { from, to } } : undefined;
 }
 
 /** "+34 XP", or null when the value is missing. */

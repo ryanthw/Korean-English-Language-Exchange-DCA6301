@@ -34,6 +34,7 @@ import { TutorMessageBubble } from './TutorMessageBubble';
 import { TypingIndicator } from './TypingIndicator';
 import { classifyTutorError, type TutorErrorInfo } from './tutorErrors';
 import { sessionTitle } from './tutorHistory';
+import { levelUpState } from './summaryDisplay';
 import { useTutorVoiceSlots, type TutorSendPayload } from './voiceSlots';
 
 // /tutor/:sessionId (task 041). One turn at a time: a ref guard (not just state) blocks a second
@@ -173,8 +174,9 @@ export function TutorChat() {
     setEnding(true);
     setError(null);
     try {
-      await endSession(id);
-      navigate(`/tutor/${id}/summary`);
+      const res = await endSession(id);
+      // The summary shows the level-up banner only from this state, so never on a reopen (task 072).
+      navigate(`/tutor/${id}/summary`, { state: levelUpState(res.levelBefore, res.levelAfter) });
     } catch (err) {
       const info = classifyTutorError(err);
       if (info.kind === 'not-active') {
