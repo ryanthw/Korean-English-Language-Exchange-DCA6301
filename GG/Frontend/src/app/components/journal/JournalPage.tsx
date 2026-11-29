@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { AlertCircle, UserRoundCog } from 'lucide-react';
+import { AlertCircle, History, UserRoundCog } from 'lucide-react';
 import { toast } from 'sonner';
 import { checkJournalToday, getJournalToday, saveJournalToday, type JournalEntry } from '../../../api/journalApi';
 import { fetchUserProfilePayload } from '../../../api/profileApi';
@@ -13,11 +13,12 @@ import { Button } from '../ui/button';
 import { Skeleton } from '../ui/skeleton';
 import { JournalEditor, type SaveStatus } from './JournalEditor';
 import { JournalFeedback } from './JournalFeedback';
+import { formatEntryDate } from './journalDates';
 import { classifyJournalError, journalErrorCopy, type JournalErrorInfo } from './journalErrors';
 import { acknowledgeJournalNotice, hasAcknowledgedJournalNotice, JOURNAL_NOTICE } from './journalPrivacy';
 
 // /journal: write today's entry, autosave it, check it with the AI, read the feedback (task 064).
-// History and entry points are tasks 065 / 066.
+// Past entries are at /journal/history (task 065); entry points are task 066.
 
 const AUTOSAVE_DELAY_MS = 800;
 
@@ -25,19 +26,6 @@ const LANGUAGE_LABEL: Record<string, [string, string]> = {
   English: ['English', '영어'],
   Korean: ['Korean', '한국어'],
 };
-
-/** "Tuesday, November 24, 2026" / "2026년 11월 24일 화요일" from the server's YYYY-MM-DD (the user's local date). */
-function formatEntryDate(ymd: string, language: 'en' | 'ko'): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd);
-  if (!m) return ymd;
-  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-  return d.toLocaleDateString(language === 'ko' ? 'ko-KR' : 'en-US', {
-    weekday: 'long',
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  });
-}
 
 export function JournalPage() {
   const { t, language } = useLanguage();
@@ -214,7 +202,15 @@ export function JournalPage() {
   return (
     <div className="mx-auto w-full max-w-3xl space-y-4 p-4 pb-8">
       <header>
-        <h1 className="text-xl font-semibold text-foreground">{t("Today's journal", '오늘의 일기')}</h1>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="text-xl font-semibold text-foreground">{t("Today's journal", '오늘의 일기')}</h1>
+          <Button asChild variant="outline" size="sm">
+            <Link to="/journal/history">
+              <History className="h-4 w-4" aria-hidden />
+              {t('Past entries', '지난 일기')}
+            </Link>
+          </Button>
+        </div>
         {loading ? (
           <Skeleton className="mt-2 h-4 w-56" />
         ) : date ? (

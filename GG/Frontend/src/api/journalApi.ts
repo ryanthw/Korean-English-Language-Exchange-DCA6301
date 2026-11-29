@@ -65,3 +65,21 @@ export const checkJournalToday = (content?: string) =>
     checksRemaining: number;
     xpAwarded: number;
   }>;
+
+/** History page size (the contract's default; the server caps `limit` at 50). */
+export const JOURNAL_PAGE_SIZE = 20;
+
+/**
+ * Past entries, newest first (keyset by entryDate). Pass the previous page's `nextBefore` as
+ * `before` for the next page; `nextBefore` is null on the last page. 400 for a bad `before`.
+ */
+export const listJournalEntries = (params: { before?: string; limit?: number } = {}) =>
+  http.get('/api/journal/entries', { params }) as Promise<{ entries: JournalEntrySummary[]; nextBefore: string | null }>;
+
+/** One entry with its saved feedback. 403 FORBIDDEN (someone else's) · 404 NOT_FOUND. */
+export const getJournalEntry = (id: number) =>
+  http.get(`/api/journal/entries/${id}`) as Promise<{ entry: JournalEntry }>;
+
+/** 204 on success. 403 · 404. */
+export const deleteJournalEntry = (id: number) =>
+  http.delete(`/api/journal/entries/${id}`).then(() => undefined) as Promise<void>;
