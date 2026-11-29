@@ -98,5 +98,10 @@ Follow this mapping so every v5 page changes the same way.
 | `/tutor/:sessionId` | Tutor conversation | Chat bubbles (reuse the `Chat.tsx` look). Learner bubble shows inline correction + expandable feedback notes. Mic button (tap to start/stop, auto-send), speaker toggle, End session button. Privacy notice banner on first visit |
 | `/tutor/:sessionId/summary` | Session summary | Summary text, corrections recap, new words, XP earned, "Practice again" |
 | `/tutor/vocabulary` | Vocabulary list | Filter mastered / learning |
+| `/journal` | Writing Journal: today's entry | Editor with `n/1000` counter and autosave, Check button with "{n} checks left today", feedback (correction, items, overall comment; stale state). Privacy notice on first visit. [features/writing-journal.md](../features/writing-journal.md) |
+| `/journal/history` | Journal history | Newest first, local date, 120-char preview, "Checked · {n} corrections" / "Not checked", Load more, empty state |
+| `/journal/:id` | One journal entry | Read-only text + saved feedback, delete with confirmation. Today's entry links to `/journal` |
 
 Add "AI Tutor" to the sidebar navigation in `Layout.tsx`.
+
+The Writing Journal gets no bottom-nav item (six items is the limit at 360 px). It is reached from the dashboard (task 066). `TODO(team)`: a nav item later.

@@ -30,6 +30,7 @@ Source: DDD "Security and Privacy Considerations" (System Architecture) and "Sec
 | Own account/profile, interests, availability | Write: owner only. Read: owner, or anyone if `visibility = Show` (public fields only) |
 | Chat + messages | Participants only (`privacyService.assertParticipant`) |
 | Tutor sessions, messages, vocabulary | Owner only (`TutorSession.userId`) → otherwise **403** |
+| Journal entries (planned, task 062) | Owner only (`JournalEntry.userId`) → otherwise **403** |
 | Transcripts | Users linked in `TranscriptUsers` |
 | Postcards | Sender or recipient |
 | Activity feed | `recipientId` only. Never reveals activity between two other users |
@@ -47,6 +48,7 @@ Source: DDD "Security and Privacy Considerations" (System Architecture) and "Sec
 
 - **Only the LLM Gateway** (`src/Service/llmGateway.js`) holds the Gemini key and calls Gemini.
 - **Data minimization (tutor):** send only conversation text, scenario prompt, target language and proficiency. **Never names, emails, or other profile fields.**
+- **Data minimization (Writing Journal):** send only the entry text, the target and native languages and the proficiency level. The entry text goes in the user turn, never in the system instruction ([features/writing-journal.md](features/writing-journal.md)).
 - **Prompts are assembled server-side.** The client sends only `content`. `systemPrompt` never leaves the server. User text is placed in the user turn, never concatenated into system instructions (prompt-injection mitigation).
 - **Consent flags:** `ChatModel.aiAccessAllowed` and `Transcripts.aiAccess` must be true before chat/transcript content is sent to Gemini (`privacyService.assertAIAllowed`). Target: `aiAccessAllowed` becomes true only after **both** participants opt in.
 - **Notices (UI)** (English wording approved by the team 2026-10-11; Korean approved by Dr. Kim 2026-11-13, D6KELE-64. He also decided not to add a "may be reviewed by people at Google" sentence: llm-options.md D3):
@@ -54,6 +56,7 @@ Source: DDD "Security and Privacy Considerations" (System Architecture) and "Sec
   | Where | English | Korean |
   |---|---|---|
   | AI Tutor screen (first visit) and AI Assistant voice recorder | Your conversations with the AI Tutor are processed by Google's Gemini AI. Please don't share personal information such as your full name, phone number, or address. | AI 튜터와의 대화는 Google의 Gemini AI가 처리합니다. 실명, 전화번호, 주소 등 개인정보는 공유하지 마세요. |
+  | Writing Journal (first visit, and before the first check until accepted) | Your journal entries are checked by Google's Gemini AI. Please don't share personal information such as your full name, phone number, or address. | 일기는 Google의 Gemini AI가 검사합니다. 실명, 전화번호, 주소 등 개인정보는 공유하지 마세요. **(Korean pending Dr. Kim's review)** |
   | Before first microphone use | Your browser converts your speech to text. In some browsers (such as Chrome), this happens on the browser company's servers. LangMatch never receives or stores your audio. | 음성은 브라우저가 텍스트로 변환합니다. 일부 브라우저(예: Chrome)에서는 이 변환이 브라우저 회사의 서버에서 이루어집니다. LangMatch는 사용자의 음성을 받거나 저장하지 않습니다. |
 
   The AI Assistant recorder sends audio to Gemini (unlike the tutor), so its notice says "AI Assistant" instead of "AI Tutor", and it does **not** use the "never receives your audio" sentence.
