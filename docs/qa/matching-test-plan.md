@@ -78,7 +78,7 @@ Mark each step **P** (pass), **F** (fail, with a note) or **–** (not run).
 
 | ID | Steps | Expected |
 |---|---|---|
-| E1 | DevTools → Network → `discover-users` response | No `email`, `age`, `password` or `preferred_partner_gender` of other users |
+| E1 | DevTools → Network → `discover-users` response | No `email`, `password` or `preferred_partner_gender` of other users. `age`, `gender`, `profession`, `mbti` and `zodiac` are returned on purpose (`docs/security.md` → public profile fields, a v5 product decision) |
 | E2 | As V, open P1's games profile from the Discover card (`/games/profile/<P1>`) | P1's preferred partner gender, email and age aren't shown |
 | E3 | `GET /api/v1/discover-users?requesterId=<P1>` while logged in as V | 403 (can't search as someone else) |
 
@@ -102,9 +102,10 @@ Mark each step **P** (pass), **F** (fail, with a note) or **–** (not run).
 | M3 | `Discover.tsx` | Section labels "LEVEL", "INTERESTS", "BIO" are English-only; "LEVEL" sits right under a "Level: <game level>" line, so the card shows two different levels | small | **Fixed:** "Game level" / "Language level" (with 초급/중급/고급), "Interests", "Bio" in `t()` |
 | M4 | `Discover.tsx` | The ✕ and ♥ buttons have no accessible name | small | **Fixed:** "Skip" / "Send friend request" labels and tooltips |
 | M5 | `Discover.tsx` | "N matches today" counts ♥ clicks in this visit (not matches), resets on reload, and ↺ then ♥ counts twice and sends a second request | small | **Fixed:** "Requests sent: N", counting only requests that succeeded |
-| M6 | `APIController` (decline) | Declining sets status `rejected` with no `blockedUntil`, so the declined person can see you on Discover and ask again immediately; the ticket expects a cooldown after a decline | behavior change | **Fixed** (decided by Daniel 2026-11-15, team to confirm in the PR): declining sets `blockedUntil` 24 h ahead (same as removing a friend); the pair is hidden both ways on Discover and a re-send gets 429 `DECLINE_COOLDOWN` |
-| M7 | Discover (D6KELE-66 dropped) | matching.md acceptance 3 ("each recommended partner shows at least one human-readable reason") can't pass in the UI; the API has the reasons | feature | **Open, flagged to the team:** revive D6KELE-66, show one reason line on the card, or reword the acceptance |
+| M6 | `APIController` (decline) | Declining sets status `rejected` with no `blockedUntil`, so the declined person can see you on Discover and ask again immediately; the ticket expects a cooldown after a decline | behavior change | **Fixed** (proposed by Daniel 2026-11-15, confirmed by Ryan Walker 2026-11-29 in the PR #57 review): declining sets `blockedUntil` 24 h ahead (same as removing a friend); the pair is hidden both ways on Discover and a re-send gets 429 `DECLINE_COOLDOWN` |
+| M7 | Discover (D6KELE-66 dropped) | matching.md acceptance 3 ("each recommended partner shows at least one human-readable reason") can't pass in the UI; the API has the reasons | feature | **Open, not filed** (Ryan Walker, 2026-11-29): stays a team note. Options: revive D6KELE-66, show one reason line on the card, or reword the acceptance |
 | M8 | Discover | No filters, sort, search or paging in the UI although the API supports them | feature | **Open:** out of scope; noted for the team |
+| M9 | `APIController.getFriendRequests`, `MyPartners.tsx` (found in run 2) | Incoming and outgoing friend requests show the other user's **email** (`ua.email AS requesterEmail` / `recipientEmail`), although `docs/security.md` says email is never public | privacy | **Open:** reported on PR #57 (2026-11-29); not in this PR's code |
 
 ## H. Results
 
@@ -112,4 +113,41 @@ One row per run. Build = short commit hash tested.
 
 | Date | Tester | Build | Browser · width | UI language | Steps failed | Notes |
 |---|---|---|---|---|---|---|
-| | | | | | | |
+| 2026-11-29 | Claude Code for Ryan Walker | `bb12b87` (`main`, baseline) | Chrome · 360 px iframe | EN, KO | A1, C4, C5, C7, C8, F1, F3, F4 | API rows scripted against the six accounts; UI rows in a 360 px iframe. C2, C3, B4, F2 not re-run in the UI on `main` (unchanged files) |
+| 2026-11-29 | Claude Code for Ryan Walker | `3e11485` (`task/048-matching-qa`, main merged in) | Chrome · 360 px iframe | EN, KO | none (D10 is "not met by design", M7) | Every row run except E2. New finding M9 (email on My Partners) |
+
+**Run detail** (P pass, F fail, – not run). D5 compares Discover with the assistant's `partnerMatching` tool called directly (same code path, no Gemini call) and with the dashboard find-partner card's name. C8 was simulated by making the page's requests fail. A2, B5, C4–C6, D2–D9, E1, E3 were checked against the API.
+
+| ID | Baseline (`main`) | After (this branch) |
+|---|---|---|
+| A1 | F: in Korean the title is the server's English "Complete your profile before searching for friends." | P: EN and KO |
+| A2 | P: 403 `PROFILE_INCOMPLETE` | P |
+| A3 | P | P |
+| B1 | P: P1, P3, P2 shown; P4 and V absent from the whole list | P |
+| B2 | P | P |
+| B3 | P | P |
+| B4 | – | P: EN and KO |
+| B5 | P: 11 rows, all with a score and a reason | P |
+| C1 | P | P |
+| C2 | P (API) | P |
+| C3 | P (API) | P |
+| C4 | F: declined, but `blockedUntil` stays NULL | P: `blockedUntil` 24.00 h ahead; "요청을 거절했습니다" |
+| C5 | F: both still see each other; a re-send gets 201 | P: hidden both ways; re-send 429 `DECLINE_COOLDOWN`; Discover shows the 24 h message |
+| C6 | P: 429 `READD_COOLDOWN` | P |
+| C7 | F: English "Friend request already pending"; the counter goes to 2 | P: bilingual 409 message; counter stays at 1 |
+| C8 | F: raw "Network Error"; the counter goes up | P: "Can't reach the server…"; counter unchanged |
+| D1 | P: P1 (80) > P3 (61) > P2 (30) | P |
+| D2 | P: P1 has every expected reason, `sharedInterests` 2, `availabilityOverlap` 4 h | P |
+| D3 | P: same three names; `genderPreference` on P1 and P3 | P |
+| D4 | P: P1 loses only `availabilityOverlap` and stays first | P |
+| D5 | P: assistant scores equal Discover's (P1 80, P2 30); the dashboard card names P1 | P |
+| D6–D9 | P | P |
+| D10 | F (by design, M7) | F (by design, M7) |
+| D11 | – | P: 31/31 |
+| E1 | P: no email, password or preferred gender | P |
+| E2 | – | – |
+| E3 | P: 403 | P |
+| F1 | F: "레벨" twice; level "Intermediate" untranslated | P: 게임 레벨, 언어 레벨 (초급/중급/고급), 관심사, 자기소개 |
+| F2 | – | P: Discover and My Partners at 360 px, EN and KO, no horizontal scroll |
+| F3 | F: ✕ and ♥ have no accessible name | P: "Skip", "Send friend request" (건너뛰기, 친구 요청 보내기) |
+| F4 | F: "N 오늘의 매치" counts every ♥ click | P: "Requests sent: N" / "보낸 요청: N개", successes only |
