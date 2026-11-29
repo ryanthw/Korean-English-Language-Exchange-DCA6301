@@ -1,6 +1,6 @@
 # Plan: Task 056, consistent loading, empty and error states (D6KELE-92)
 
-**Status:** proposed, waiting for team review. Task file: [`056-loading-empty-error-states.md`](056-loading-empty-error-states.md). Branch: `task/056-loading-empty-error-states` (from `main` after PR #76 merged). Frontend only: no migration, endpoint or backend change.
+**Status:** implemented as recommended (Q1 a, Q2 `node:test` instead of Vitest, Q3 with Retry, Q4 as proposed); not yet browser-tested. See [Results](#results-2026-11-28). Task file: [`056-loading-empty-error-states.md`](056-loading-empty-error-states.md). Branch: `task/056-loading-empty-error-states` (from `main` after PR #76 merged). Frontend only: no migration, endpoint or backend change.
 
 ## Findings: current behavior per page
 
@@ -77,3 +77,65 @@ Vitest is on `origin/task/075-frontend-vitest` (PR #70, open), not on `main`. Se
 - **Q2: Tests.** PR #70 (Vitest) is open. Options: (a) merge #70 first and use Vitest for `loadError` (recommended); (b) write the tests with `node:test` against a plain `.mjs`/TS-stripped copy; (c) ship without unit tests and rely on the manual matrix. `AGENTS.md` requires tests with the code, so (c) needs your explicit OK.
 - **Q3: AIAssistant error bubble.** Today's bubble shows raw server text. Proposal: friendly bilingual bubble via `friendlyLoadError` plus a Retry button that re-sends the last message. Alternative: friendly text only, no Retry. Recommended: with Retry (ticket says AI errors get Retry).
 - **Q4: Page-level error placement.** Inline `ErrorBanner` at the top of the content area (like the dashboard) versus replacing the content. This plan uses replace-content for Profile/GamesProfile/ViewProfile/Chat (a partial or empty form is unsafe) and banner-above for list pages that may have stale data. Say if you'd rather have one rule.
+
+## Results (2026-11-28)
+
+**Decisions taken:** Q1 (a) page-level loads only; Q2 tests with `node:test` (Node 26 runs `.ts` directly, `npm test` in `GG/Frontend`, files in `GG/Frontend/test/`) because Vitest (PR #70) is not on `main`: move them to Vitest when #70 lands; Q3 friendly bilingual bubble plus "Try again" for typed messages (not for voice notes); Q4 as proposed.
+
+**One commit per group:** shared pieces, Discover+MyPartners, Chat, Schedule, PostcardHub, GamesProfile+Profile+ViewProfile, AIAssistant+Translator, Games.
+
+**Added:** `ui/empty-state.tsx`, `ui/error-banner.tsx`, `lib/loadError.ts` (`friendlyLoadError` for loads, `actionErrorMessage` for toasts), `test/loadError.test.ts`, `npm test`.
+
+**Deviation from the plan:** the plan said toasts would never show raw text. Several action toasts (create team, invite, schedule, save profile, send request) show the server's own 4xx message, which tells the user what to fix ("already in a team"). `actionErrorMessage` keeps a short, plain 4xx message and replaces 5xx, network errors, Axios text ("Request failed with status code 500") and stack-trace-like text with the fallback. Ticket owner: say if you would rather drop server messages entirely.
+
+**Behavior changes worth knowing:**
+- A failed load now shows an error with Retry instead of an empty state (MyPartners, PostcardHub inbox, Chat, ViewProfile, GamesProfile, Games team/challenges/partners/stats).
+- Profile shows no form when the load fails, so a blank form can't be saved over real data. If the reload after a save fails, the same error screen shows (Retry reloads).
+- Games: a failed background poll keeps the team already on screen; the error shows only when there is no team to show.
+- Schedule meetings: a failed 10 s refresh keeps the list; the error shows only if the first load fails.
+- Challenges now has an empty state (it had none).
+
+**Not changed (reported, outside "page-level loads"):** Games sub-section spinners for team invites, team vs. board and the invite friend pool; `syncFromServer` failure in the AI assistant (non-blocking); the Schedule partner modal's own inline Retry (already friendly); `Loader2` on buttons for actions.
+
+### Verification run
+
+| Check | Result |
+|---|---|
+| `npm test` (`GG/Frontend`) | 10 pass, 0 fail |
+| `npm run lint` | passes, no new warnings |
+| `npm run build` | passes |
+| `npx tsc --noEmit` | 75 lines of output both before and after my changes (pre-existing errors in `src/api/*` and a few components; none in files I added). So `npm run verify` as a whole still fails on `main`'s existing type errors, not on this branch |
+| Browser checks (DevTools offline/slow 3G/empty account, EN and KO, 360 px, light/dark) | **Not run.** Needs a person with both servers up. Checklist below |
+
+**Manual checklist (acceptance criterion 3):** for each of Discover, MyPartners, Chat, Schedule (availability, meetings, schedule modal), PostcardHub (inbox, compose partner picker), Games (stats panel, Challenge view, New Challenge modal, Teams), GamesProfile, Profile, ViewProfile, AIAssistant, Translator: (1) Slow 3G → skeleton, no layout jump; (2) Offline → friendly message + Try again, no raw text, and Try again works after going back online; (3) fresh account → empty state with its next step; (4) repeat in Korean at 360 px with no horizontal scroll.
+
+### Korean copy for Dr. Kim's review (new strings)
+
+| English | 한국어 |
+|---|---|
+| Try again | 다시 시도 |
+| Something went wrong. Please try again. | 문제가 생겼어요. 다시 시도해 주세요. |
+| The AI is busy right now. Please try again in a little while. | AI가 지금 많이 바빠요. 잠시 후에 다시 시도해 주세요. |
+| This isn't available right now. Please try again in a moment. | 지금은 사용할 수 없어요. 잠시 후에 다시 시도해 주세요. |
+| We couldn't load your partners. | 파트너를 불러오지 못했어요. |
+| We couldn't load this chat. / your messages. | 채팅을 불러오지 못했어요. / 메시지를 불러오지 못했어요. |
+| We couldn't load your availability. / meetings. | 내 일정을 불러오지 못했어요. / 미팅을 불러오지 못했어요. |
+| We couldn't load your postcards. | 엽서를 불러오지 못했어요. |
+| We couldn't load your profile. | 프로필을 불러오지 못했어요. |
+| We couldn't load this game profile. | 게임 프로필을 불러오지 못했어요. |
+| We couldn't load your stats. / team. / challenges. | 통계를 불러오지 못했어요. / 팀을 불러오지 못했어요. / 대결을 불러오지 못했어요. |
+| We couldn't translate that. Please try again. | 번역하지 못했어요. 다시 시도해 주세요. |
+| Sorry, something went wrong. Please try again. | 죄송해요, 문제가 생겼어요. 다시 시도해 주세요. |
+| I couldn't generate a reply. Please try again. | 답변을 만들지 못했어요. 다시 시도해 주세요. |
+| I couldn't process that audio. Try again or type your question. | 음성을 처리하지 못했어요. 다시 시도하거나 질문을 입력해 주세요. |
+| Schedule a call with a partner to get started. | 파트너와 통화를 예약해 보세요. |
+| No challenges yet | 아직 대결이 없습니다 |
+| Challenge a partner to start your first match. | 파트너에게 도전해 첫 대결을 시작해 보세요. |
+| Write a postcard | 엽서 쓰기 |
+| No partners yet — start swiping! | 아직 파트너가 없습니다. 스와이프해서 찾아보세요! (extended) |
+| Max N stickers | 스티커는 최대 N개까지 가능합니다 |
+| Maximum N images | 이미지는 최대 N개까지 가능합니다 |
+| Background placement supports 1 image | 배경에는 이미지를 1개만 넣을 수 있습니다 |
+| Trimmed to 1 image for background placement | 배경에는 이미지 1개만 사용할 수 있어 줄였습니다 |
+| Could not upload image | 이미지를 업로드하지 못했습니다 |
+| Loading … (skeleton screen-reader labels: partners, chat, messages, availability, meetings, postcards, profile, game profile, stats, team, challenges) | … 불러오는 중… |
