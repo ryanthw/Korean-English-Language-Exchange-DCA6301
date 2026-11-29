@@ -585,6 +585,13 @@ let addTrueFriend = async (req, res) => {
             blockedUntil: existing.blockedUntil,
           });
         }
+        if (existing.status === 'rejected' && existing.blockedUntil && new Date(existing.blockedUntil) > new Date()) {
+          return res.status(429).json({
+            error: `You can send another request to this user ${READD_COOLDOWN_HOURS} hours after the last one was declined`,
+            code: 'DECLINE_COOLDOWN',
+            blockedUntil: existing.blockedUntil,
+          });
+        }
       }
 
       await pool.execute(
@@ -868,11 +875,21 @@ let rejectFriendRequest = async (req, res) => {
       return res.status(403).json({ error: 'Only the recipient can reject this request' });
     }
 
-    await request.update({
-      status: 'rejected',
-      respondedAt: new Date(),
-      lastActionBy: userId,
-    });
+    // A declined pair gets the same cooldown as a removed friendship: neither side sees the other
+    // on Discover or can send a request until blockedUntil (D6KELE-37). Written with the DB clock,
+    // like the removal path, because matchingService compares it with NOW().
+    await pool.execute(
+      isPostgres
+        ? `UPDATE FriendRequest
+              SET status = 'rejected', respondedAt = NOW(), lastActionBy = ?,
+                  blockedUntil = NOW() + INTERVAL '${READD_COOLDOWN_HOURS} hours', updatedAt = NOW()
+            WHERE id = ? AND status = 'pending'`
+        : `UPDATE FriendRequest
+              SET status = 'rejected', respondedAt = NOW(), lastActionBy = ?,
+                  blockedUntil = DATE_ADD(NOW(), INTERVAL ${READD_COOLDOWN_HOURS} HOUR), updatedAt = NOW()
+            WHERE id = ? AND status = 'pending'`,
+      [userId, requestId]
+    );
 
     return res.status(200).json({ message: 'Friend request rejected' });
   } catch (err) {
