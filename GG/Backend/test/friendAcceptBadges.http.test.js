@@ -1,6 +1,7 @@
 // HTTP test for task 037 (D6KELE-55, D3): accepting a friend request awards met badges
-// ("Social Butterfly") to both users, silently: the response body is unchanged and each user gets
-// a badge_earned activity event. Rejecting awards nothing. Runs only when DB_HOST is set.
+// ("Social Butterfly") to both users, and each user gets a badge_earned activity event. Since task
+// 071 (D6KELE-76) the body also lists the accepting user's new badges (`newBadges`), never the
+// requester's. Rejecting awards nothing. Runs only when DB_HOST is set.
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -84,7 +85,7 @@ describe('accepting a friend request awards badges', { skip: !hasDb && 'DB_HOST 
     await syncBadgeDefinitions();
     butterfly = await db.Badge.findOne({ where: { name: 'Social Butterfly' } });
 
-    for (const label of ['asker', 'accepter', 'hopeful', 'decliner', 'veteran', 'newcomer', 'unlucky', 'unluckier']) {
+    for (const label of ['asker', 'accepter', 'hopeful', 'decliner', 'veteran', 'newcomer', 'unlucky', 'unluckier', 'seeker', 'holder']) {
       await createUser(label);
     }
     // Level 5 meets "Level 2" and "Level 5", which accept must not award (review: friends badges only).
@@ -111,11 +112,15 @@ describe('accepting a friend request awards badges', { skip: !hasDb && 'DB_HOST 
     await Promise.resolve(pool?.end?.()).catch(() => {});
   });
 
-  test('accept: both users get Social Butterfly and a badge_earned event; the body is unchanged', async () => {
+  /** The badge as the game endpoints and accept return it (task 071, D1). */
+  const shaped = (b) => ({ id: b.id, name: b.name, description: b.description, icon: b.icon, tier: b.tier, category: b.category });
+
+  test("accept: both users get Social Butterfly and a badge_earned event; the body lists only the accepter's", async () => {
     const request = await pendingRequest(users.asker, users.accepter);
     const res = await respond(request, 'accept', users.accepter);
     assert.equal(res.status, 200);
-    assert.deepEqual(await res.json(), { message: 'Friend request accepted' });
+    // The requester earned it too, but only the accepter's badges are in the body (task 071).
+    assert.deepEqual(await res.json(), { message: 'Friend request accepted', newBadges: [shaped(butterfly)] });
 
     for (const user of [users.asker, users.accepter]) {
       assert.deepEqual(await badgeNames(user), ['Social Butterfly'], user.firstName);
@@ -145,13 +150,25 @@ describe('accepting a friend request awards badges', { skip: !hasDb && 'DB_HOST 
   test('a badge the user already holds is not awarded again; a repeated accept is a 400 and awards nothing (review)', async () => {
     await db.UserBadge.create({ userId: users.veteran.id, badgeId: butterfly.id, earnedAt: new Date() });
     const request = await pendingRequest(users.veteran, users.newcomer);
-    assert.equal((await respond(request, 'accept', users.newcomer)).status, 200);
+    const res = await respond(request, 'accept', users.newcomer);
+    assert.equal(res.status, 200);
+    assert.deepEqual((await res.json()).newBadges, [shaped(butterfly)]);
     assert.equal((await respond(request, 'accept', users.newcomer)).status, 400);
 
     assert.deepEqual(await badgeNames(users.veteran), ['Social Butterfly']);
     assert.equal((await badgeEvents(users.veteran)).length, 0);
     assert.deepEqual(await badgeNames(users.newcomer), ['Social Butterfly']);
     assert.equal((await badgeEvents(users.newcomer)).length, 1);
+  });
+
+  test('an accepter who already holds the badge gets newBadges: [] (task 071)', async () => {
+    await db.UserBadge.create({ userId: users.holder.id, badgeId: butterfly.id, earnedAt: new Date() });
+    const request = await pendingRequest(users.seeker, users.holder);
+    const res = await respond(request, 'accept', users.holder);
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), { message: 'Friend request accepted', newBadges: [] });
+    // The requester still earns it, silently (activity feed only).
+    assert.deepEqual(await badgeNames(users.seeker), ['Social Butterfly']);
   });
 
   test('a badge failure does not fail the accept (review)', async (t) => {
@@ -162,7 +179,7 @@ describe('accepting a friend request awards badges', { skip: !hasDb && 'DB_HOST 
     const res = await respond(request, 'accept', users.unluckier);
     t.mock.restoreAll();
     assert.equal(res.status, 200);
-    assert.deepEqual(await res.json(), { message: 'Friend request accepted' });
+    assert.deepEqual(await res.json(), { message: 'Friend request accepted', newBadges: [] });
     assert.equal((await db.FriendRequest.findByPk(request.id)).status, 'accepted');
     assert.deepEqual(await badgeNames(users.unlucky), []);
   });

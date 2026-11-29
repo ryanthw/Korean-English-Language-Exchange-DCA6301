@@ -847,11 +847,15 @@ let acceptFriendRequest = async (req, res) => {
         { transaction }
       );
     });
-    // After the commit, so the accepted row counts. Friends badges only, both users at once.
-    // Silent: badge_earned events, no response change (task 037, D3 and review).
-    await awardFriendsBadges([request.requesterId, request.recipientId]);
+    // After the commit, so the accepted row counts. Friends badges only, both users at once
+    // (task 037, D3 and review). Only the accepting user's (the recipient's) new badges are
+    // returned, for the pop-up; the requester sees theirs in the activity feed (task 071, D1/D3).
+    const awarded = await awardFriendsBadges([request.requesterId, request.recipientId]);
 
-    return res.status(200).json({ message: 'Friend request accepted' });
+    return res.status(200).json({
+      message: 'Friend request accepted',
+      newBadges: awarded.get(Number(request.recipientId)) ?? [],
+    });
   } catch (err) {
     console.error('Error accepting friend request:', err);
     return res.status(500).json({ error: 'Internal server error' });

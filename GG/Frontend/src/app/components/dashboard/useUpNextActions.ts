@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { useLanguage } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
-import { acceptFriendRequest, rejectFriendRequest } from '@/api/friendsApi';
+import { acceptFriendRequest, rejectFriendRequest, type EarnedBadge } from '@/api/friendsApi';
 import { acceptChallengeApi, declineChallengeApi } from '@/api/challengesApi';
 import { acceptTeamInvite, declineTeamInvite } from '@/api/teamsApi';
 import type { PendingItem } from './types';
@@ -11,21 +11,26 @@ import { pendingItemKey } from './upNext';
 
 export type PendingAction = 'accept' | 'decline';
 
-// The six API functions fail in three different ways (throw / false / null). Normalize to a boolean.
-async function run(item: PendingItem, action: PendingAction, userId: string): Promise<boolean> {
+type RunResult = { ok: boolean; newBadges: EarnedBadge[] };
+const result = (ok: boolean, newBadges: EarnedBadge[] = []): RunResult => ({ ok, newBadges });
+
+// The six API functions fail in three different ways (throw / false / null). Normalize to `ok`.
+// Accepting a friend request can also earn badges (task 071); other actions return none.
+async function run(item: PendingItem, action: PendingAction, userId: string): Promise<RunResult> {
   const accept = action === 'accept';
   try {
     switch (item.type) {
       case 'friendRequest':
-        await (accept ? acceptFriendRequest : rejectFriendRequest)(item.id, userId);
-        return true;
+        if (accept) return result(true, (await acceptFriendRequest(item.id, userId))?.newBadges ?? []);
+        await rejectFriendRequest(item.id, userId);
+        return result(true);
       case 'challenge':
-        return await (accept ? acceptChallengeApi : declineChallengeApi)(String(item.id), userId);
+        return result(await (accept ? acceptChallengeApi : declineChallengeApi)(String(item.id), userId));
       case 'teamInvite':
-        return accept ? (await acceptTeamInvite(item.id, userId)) !== null : await declineTeamInvite(item.id, userId);
+        return result(accept ? (await acceptTeamInvite(item.id, userId)) !== null : await declineTeamInvite(item.id, userId));
     }
   } catch {
-    return false;
+    return result(false);
   }
 }
 
@@ -40,6 +45,8 @@ export function useUpNextActions(onChanged?: () => void) {
   // Rows whose request succeeded. The card hides them at once (AC1), so they can't be sent again
   // while the parent refetches; the refetched data no longer has them either.
   const [handled, setHandled] = useState<ReadonlySet<string>>(new Set());
+  // Badges the last friend accept earned, for the pop-up (task 071).
+  const [newBadges, setNewBadges] = useState<EarnedBadge[]>([]);
 
   const act = useCallback(
     async (item: PendingItem, action: PendingAction) => {
@@ -49,7 +56,7 @@ export function useUpNextActions(onChanged?: () => void) {
       setBusy(new Set(inFlight.current));
       const accept = action === 'accept';
       try {
-        const ok = await run(item, action, userId);
+        const { ok, newBadges: earned } = await run(item, action, userId);
         if (!ok) {
           toast.error(
             accept
@@ -63,6 +70,7 @@ export function useUpNextActions(onChanged?: () => void) {
         switch (item.type) {
           case 'friendRequest':
             toast.success(accept ? t('Request accepted', '요청을 수락했습니다') : t('Request declined', '요청을 거절했습니다'), { id: key });
+            if (earned.length) setNewBadges(earned);
             break;
           case 'challenge':
             if (accept) {
@@ -94,5 +102,7 @@ export function useUpNextActions(onChanged?: () => void) {
   const isBusy = useCallback((item: PendingItem) => busy.has(pendingItemKey(item)), [busy]);
   const isHandled = useCallback((item: PendingItem) => handled.has(pendingItemKey(item)), [handled]);
 
-  return { act, isBusy, isHandled };
+  const clearNewBadges = useCallback(() => setNewBadges([]), []);
+
+  return { act, isBusy, isHandled, newBadges, clearNewBadges };
 }

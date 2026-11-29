@@ -168,6 +168,23 @@ The v5 `GET /api/v1/dashboard/:userId` was removed in task 009 (D6KELE-19): noth
 - **204** always on success, including a repeat the same local day (nothing changes) and a recording failure (logged, never breaks the call). **400** `VALIDATION_ERROR` bad id, **401** not logged in, **403** `FORBIDDEN` unless the caller is the meeting's `user1_id` or `user2_id`, **404** `NOT_FOUND` unknown meeting.
 - Effect: `UserDailyActivity.callsCompleted` +1 for the caller only, on their local date (`default_time_zone`), once per user per meeting per day (`MeetingCallActivity`).
 
+## Changed v5 endpoint — Accept friend request (task 071)
+
+`PUT /api/v1/friendRequests/:requestId/accept`, body `{ "userId": <the session user> }` (v5 shape, checked by `self('body.userId')`). Only the request's recipient can accept.
+
+- Status codes and error bodies are unchanged: **400** missing ids or the request isn't `pending`, **403** not the recipient, **404** unknown request.
+- After the accept commits, both users are checked for **friends badges only** (task 037). Each newly earned badge also records a `badge_earned` activity event for its owner.
+- **200** body (additive since task 071, D6KELE-76):
+  ```json
+  {
+    "message": "Friend request accepted",
+    "newBadges": [
+      { "id": 12, "name": "Social Butterfly", "description": "Add your first friend", "icon": "🦋", "tier": "bronze", "category": "social" }
+    ]
+  }
+  ```
+  `newBadges` is always present: the **accepting user's** new badges (same shape as the game endpoints' `newBadges`), `[]` when none were earned or the badge check failed (the failure is logged and never fails the accept). The requester's badges are never returned; they see them in the activity feed.
+
 ## AI rate limiting
 
 - Applies to every endpoint that calls the LLM Gateway (tutor messages, session start/end, AI assistant, translate).
