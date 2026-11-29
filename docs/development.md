@@ -103,6 +103,7 @@ Convention set 2026-10-22 (Ryan Walker, with task 003).
 
 - **Put the logic in pure functions.** A service that reads the DB and then computes something should be split: a small DB layer that fetches rows, and exported pure helpers that turn rows into the result. Most tests then need no database. (Example: task 003's `localDate.js` and `progressService` shaping helpers.)
 - **Pass time in.** Functions that depend on "now" take it as an argument with a default (`at = new Date()`), so tests can fix the date. Don't read `Date.now()` deep inside logic.
+- **Raw queries that write or compare a `Date` use `bind`, not `replacements`.** Sequelize formats `Date` replacements in the Node process's local zone (EST on the Plesk host) but bind values and model writes in UTC, so a replacement stores a different instant (D6KELE-78). `test/rawDateWrites.db.test.js` runs under `America/New_York` to catch this.
 - **Keep routes and controllers thin.** Validation and rules live in services (routes → controllers → services → models), where they can be called directly.
 - **Read config through one helper** (e.g. `gameConfig.js`) so tests and code agree on the values.
 - **Return values, don't just log.** A function whose only effect is a `console.log` can't be checked.

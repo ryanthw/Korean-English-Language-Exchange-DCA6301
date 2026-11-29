@@ -30,15 +30,18 @@ export function cleanDeltas(deltas) {
 /**
  * The single atomic upsert-and-increment, safe across Passenger processes.
  * Increments use placeholders, not VALUES(col) (deprecated since MySQL 8.0.20).
+ * Bind parameters, not replacements: Sequelize formats Date replacements in the server's local
+ * time zone but bind values in UTC (D6KELE-78). Column names come from DAILY_ACTIVITY_COUNTERS only.
  */
 export function buildUpsert(userId, activityDate, clean, now) {
   const columns = Object.keys(clean);
-  const amounts = columns.map((c) => clean[c]);
+  const bind = { userId, activityDate, now };
+  columns.forEach((c) => { bind[c] = clean[c]; });
   const sql =
     `INSERT INTO UserDailyActivity (userId, activityDate, ${columns.join(', ')}, createdAt, updatedAt) ` +
-    `VALUES (?, ?, ${columns.map(() => '?').join(', ')}, ?, ?) ` +
-    `ON DUPLICATE KEY UPDATE ${columns.map((c) => `${c} = ${c} + ?`).join(', ')}, updatedAt = ?`;
-  return { sql, replacements: [userId, activityDate, ...amounts, now, now, ...amounts, now] };
+    `VALUES ($userId, $activityDate, ${columns.map((c) => `$${c}`).join(', ')}, $now, $now) ` +
+    `ON DUPLICATE KEY UPDATE ${columns.map((c) => `${c} = ${c} + $${c}`).join(', ')}, updatedAt = $now`;
+  return { sql, bind };
 }
 
 /**
@@ -57,8 +60,8 @@ export async function recordActivity(userId, deltas, { transaction, at = new Dat
       transaction,
     });
     const activityDate = localDateFor(at, profile?.default_time_zone);
-    const { sql, replacements } = buildUpsert(userId, activityDate, clean, new Date());
-    await db.sequelize.query(sql, { replacements, transaction });
+    const { sql, bind } = buildUpsert(userId, activityDate, clean, new Date());
+    await db.sequelize.query(sql, { bind, transaction });
     return true;
   } catch (err) {
     if (transaction) throw err;

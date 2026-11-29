@@ -229,13 +229,16 @@ export function cleanUsedTerms(terms) {
 /**
  * One atomic upsert. A term already stored only gets timesSeen and lastSeenAt: its first sessionId and
  * translation stay, and seeing it again doesn't touch mastered.
+ * Bind parameters, not replacements: Sequelize formats Date replacements in the server's local time
+ * zone (EST in production) but bind values in UTC like model writes, and /end compares lastSeenAt
+ * with TutorSession.startedAt (D6KELE-78).
  */
 export function buildVocabularyUpsert({ userId, sessionId, language, term, translation, at }) {
   const sql =
     'INSERT INTO TutorVocabulary (userId, sessionId, term, translation, language, timesSeen, mastered, lastSeenAt, createdAt, updatedAt) ' +
-    'VALUES (?, ?, ?, ?, ?, 1, 0, ?, ?, ?) ' +
-    'ON DUPLICATE KEY UPDATE timesSeen = timesSeen + 1, lastSeenAt = ?, updatedAt = ?';
-  return { sql, replacements: [userId, sessionId, term, translation, language, at, at, at, at, at] };
+    'VALUES ($userId, $sessionId, $term, $translation, $language, 1, 0, $at, $at, $at) ' +
+    'ON DUPLICATE KEY UPDATE timesSeen = timesSeen + 1, lastSeenAt = $at, updatedAt = $at';
+  return { sql, bind: { userId, sessionId, term, translation, language, at } };
 }
 
 export function shapeVocabulary(row) {
@@ -387,8 +390,8 @@ async function saveTurnVocabulary({ userId, sessionId, language, newWords, usedT
   }
   const sorted = [...newWords].sort((a, b) => (termKey(a.term) < termKey(b.term) ? -1 : 1));
   for (const { term, translation } of sorted) {
-    const { sql, replacements } = buildVocabularyUpsert({ userId, sessionId, language, term, translation, at });
-    await db.sequelize.query(sql, { replacements, transaction });
+    const { sql, bind } = buildVocabularyUpsert({ userId, sessionId, language, term, translation, at });
+    await db.sequelize.query(sql, { bind, transaction });
   }
 }
 
