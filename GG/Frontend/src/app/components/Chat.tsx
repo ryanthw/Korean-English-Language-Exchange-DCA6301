@@ -11,6 +11,9 @@ import { createCallInvite } from '@/api/callInviteApi';
 import { translateText } from '@/api/translateApi';
 import { UserAvatar } from './UserAvatar';
 import { ConversationPrompts } from './ConversationPrompts';
+import { Skeleton } from './ui/skeleton';
+import { ErrorBanner } from './ui/error-banner';
+import { friendlyLoadError } from '@/lib/loadError';
 
 type ChatPartner = {
   id: string;
@@ -31,10 +34,17 @@ export function Chat() {
   const [loadingPartner, setLoadingPartner] = useState(true);
   const [startingCall, setStartingCall] = useState(false);
   const [loadingMessages, setLoadingMessages] = useState(true);
+  // Friendly text when the partner / message load failed, plus a counter the Retry buttons bump to re-run the load.
+  const [partnerError, setPartnerError] = useState<string | null>(null);
+  const [messagesError, setMessagesError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [sendingMessage, setSendingMessage] = useState(false);
   const [chatId, setChatId] = useState<number | null>(null);
   const [promptsOpen, setPromptsOpen] = useState(false);
   const [translations, setTranslations] = useState<Record<string, string>>({});
+  // Latest `t` for the load effects below, so switching language doesn't refetch the chat.
+  const tRef = useRef(t);
+  tRef.current = t;
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const directCallId = useMemo(() => {
@@ -73,6 +83,7 @@ export function Chat() {
         return;
       }
       setLoadingPartner(true);
+      setPartnerError(null);
 
       if (!userId) {
         if (!cancelled) {
@@ -92,8 +103,11 @@ export function Chat() {
           return;
         }
         setPartner(friendRowToPartner(row));
-      } catch {
-        if (!cancelled) setPartner(null);
+      } catch (e) {
+        if (!cancelled) {
+          setPartner(null);
+          setPartnerError(friendlyLoadError(e, tRef.current, tRef.current("We couldn't load this chat.", '채팅을 불러오지 못했어요.')));
+        }
       } finally {
         if (!cancelled) setLoadingPartner(false);
       }
@@ -103,7 +117,7 @@ export function Chat() {
     return () => {
       cancelled = true;
     };
-  }, [partnerId, userId]);
+  }, [partnerId, userId, reloadKey]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -123,6 +137,7 @@ export function Chat() {
       }
 
       setLoadingMessages(true);
+      setMessagesError(null);
       try {
         const chats = await getChatsForUser(userId);
         let existingChat = chats.find((c) => {
@@ -163,10 +178,11 @@ export function Chat() {
           .sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
         setMessages(mappedRows);
         markChatSeen(activeChatId, mappedRows[mappedRows.length - 1]?.timestamp ?? new Date());
-      } catch {
+      } catch (e) {
         if (!cancelled) {
           setChatId(null);
           setMessages([]);
+          setMessagesError(friendlyLoadError(e, tRef.current, tRef.current("We couldn't load your messages.", '메시지를 불러오지 못했어요.')));
         }
       } finally {
         if (!cancelled) setLoadingMessages(false);
@@ -177,7 +193,7 @@ export function Chat() {
     return () => {
       cancelled = true;
     };
-  }, [userId, partnerId, markChatSeen]);
+  }, [userId, partnerId, markChatSeen, reloadKey]);
 
   useEffect(() => {
     if (!chatId) return;
@@ -300,8 +316,35 @@ export function Chat() {
 
   if (loadingPartner) {
     return (
-      <div className="size-full flex items-center justify-center">
-        <Loader2 className="w-8 h-8 animate-spin text-accent-purple" />
+      <div
+        className="size-full flex flex-col bg-card"
+        role="status"
+        aria-busy="true"
+        aria-label={t('Loading chat…', '채팅 불러오는 중…')}
+      >
+        <div className="border-b border-border px-4 py-3 flex items-center gap-3">
+          <Skeleton className="size-6" />
+          <Skeleton className="size-10 rounded-full" />
+          <Skeleton className="h-4 w-32" />
+        </div>
+        <div className="flex-1 p-4 space-y-4">
+          <Skeleton className="h-10 w-2/3 rounded-2xl" />
+          <Skeleton className="h-10 w-1/2 rounded-2xl ml-auto" />
+          <Skeleton className="h-10 w-3/5 rounded-2xl" />
+        </div>
+      </div>
+    );
+  }
+
+  if (partnerError) {
+    return (
+      <div className="size-full flex items-center justify-center p-6">
+        <div className="w-full max-w-md">
+          <ErrorBanner message={partnerError} onRetry={() => setReloadKey((k) => k + 1)} />
+          <button type="button" onClick={goBack} className="text-accent-blue hover:underline text-sm">
+            {t('Go back', '뒤로 가기')}
+          </button>
+        </div>
       </div>
     );
   }
@@ -369,9 +412,14 @@ export function Chat() {
       ) : (
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
           {loadingMessages ? (
-            <div className="flex items-center justify-center py-12">
-              <Loader2 className="w-6 h-6 animate-spin text-accent-purple" />
+            <div className="space-y-4" role="status" aria-busy="true" aria-label={t('Loading messages…', '메시지 불러오는 중…')}>
+              <Skeleton className="h-10 w-2/3 rounded-2xl" />
+              <Skeleton className="h-10 w-1/2 rounded-2xl ml-auto" />
+              <Skeleton className="h-10 w-3/5 rounded-2xl" />
             </div>
+          ) : null}
+          {messagesError ? (
+            <ErrorBanner message={messagesError} onRetry={() => setReloadKey((k) => k + 1)} />
           ) : null}
           {messages.map((message, index) => {
             const isOwn = message.senderId === (userId || 'user-1');
