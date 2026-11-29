@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PUBLIC_PROFILE_FIELDS, publicProfile, forViewer, isHidden } from '../src/Service/profilePrivacy.js';
+import { PUBLIC_PROFILE_FIELDS, PUBLIC_ACCOUNT_FIELDS, publicProfile, publicAccount, forViewer, isHidden } from '../src/Service/profilePrivacy.js';
 
 const row = () => ({
   id: 7,
@@ -78,4 +78,43 @@ test('isHidden: only Show, NULL or blank visibility is readable by others', () =
   assert.equal(isHidden({ visibility: '' }), false);
   assert.equal(isHidden({}), false);
   assert.equal(isHidden(instance({ visibility: 'Hide' })), true);
+});
+
+// useraccount rows (task 077, D6KELE-77)
+const accountRow = () => ({
+  id: 7,
+  email: 'someone@example.test',
+  password: '$2a$10$hash',
+  firstName: 'Min',
+  lastName: 'Kim',
+  loggedIn: true,
+  xp: 120,
+  level: 3,
+  gameStats: '{"wins":2}',
+  profileImage: '/uploads/7.png',
+  createdAt: '2026-11-01T00:00:00.000Z',
+  some_future_column: 'secret',
+});
+
+test('the public account fields are id, names and the profile image (never email)', () => {
+  assert.deepEqual([...PUBLIC_ACCOUNT_FIELDS].sort(), ['firstName', 'id', 'lastName', 'profileImage']);
+  assert.equal(PUBLIC_ACCOUNT_FIELDS.includes('email'), false);
+});
+
+test('publicAccount keeps only allow-listed fields, without mutating the input', () => {
+  const input = accountRow();
+  const out = publicAccount(input);
+  assert.deepEqual(out, { id: 7, firstName: 'Min', lastName: 'Kim', profileImage: '/uploads/7.png' });
+  assert.equal(input.email, 'someone@example.test');
+});
+
+test('publicAccount works on Sequelize instances and leaves out absent fields', () => {
+  const values = { id: 7, email: 'someone@example.test', firstName: 'Min' };
+  assert.deepEqual(publicAccount(instance(values)), { id: 7, firstName: 'Min' });
+});
+
+test('publicAccount passes non-rows through', () => {
+  assert.equal(publicAccount(null), null);
+  assert.equal(publicAccount(undefined), undefined);
+  assert.deepEqual(publicAccount([]), []);
 });

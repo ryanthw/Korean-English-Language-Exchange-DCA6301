@@ -55,7 +55,7 @@ export function Translator() {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
+          className="fixed inset-0 bg-overlay z-50 flex items-center justify-center p-4"
           onClick={() => setIsTranslatorOpen(false)}
         >
           <motion.div
@@ -64,19 +64,19 @@ export function Translator() {
             exit={{ opacity: 0, scale: 0.96, y: 12 }}
             transition={{ type: 'spring', damping: 26, stiffness: 320 }}
             onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-2xl w-full max-w-2xl max-h-[calc(100dvh-2rem)] flex flex-col shadow-2xl overflow-hidden"
+            className="bg-card rounded-2xl w-full max-w-2xl max-h-[calc(100dvh-2rem)] flex flex-col shadow-2xl overflow-hidden"
           >
-            <div className="flex shrink-0 items-center justify-between p-6 border-b border-neutral-200">
-              <h3 className="text-lg font-semibold text-neutral-900">
+            <div className="flex shrink-0 items-center justify-between p-6 border-b border-border">
+              <h3 className="text-lg font-semibold text-foreground">
                 {t('Translator', '번역기')}
               </h3>
               <button
                 type="button"
                 onClick={() => setIsTranslatorOpen(false)}
-                className="p-2 rounded-lg hover:bg-neutral-100 transition-colors"
+                className="p-2 rounded-lg hover:bg-muted transition-colors"
                 aria-label={t('Close', '닫기')}
               >
-                <X className="w-5 h-5 text-neutral-600" />
+                <X className="w-5 h-5 text-muted-foreground" />
               </button>
             </div>
 
@@ -85,7 +85,7 @@ export function Translator() {
                 <select
                   value={fromLang}
                   onChange={(e) => setFromLang(e.target.value)}
-                  className="flex-1 min-w-0 px-3 sm:px-4 py-3 rounded-xl border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+                  className="flex-1 min-w-0 px-3 sm:px-4 py-3 rounded-xl border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue text-sm"
                 >
                   <option value="en">English</option>
                   <option value="ko">한국어 Korean</option>
@@ -94,16 +94,16 @@ export function Translator() {
                 <button
                   type="button"
                   onClick={swapLanguages}
-                  className="p-3 rounded-xl border border-neutral-200 hover:bg-neutral-50 transition-colors shrink-0"
+                  className="p-3 rounded-xl border border-border hover:bg-muted/50 transition-colors shrink-0"
                   aria-label={t('Swap languages', '언어 바꾸기')}
                 >
-                  <ArrowRightLeft className="w-5 h-5 text-neutral-600" />
+                  <ArrowRightLeft className="w-5 h-5 text-muted-foreground" />
                 </button>
 
                 <select
                   value={toLang}
                   onChange={(e) => setToLang(e.target.value)}
-                  className="flex-1 min-w-0 px-3 sm:px-4 py-3 rounded-xl border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+                  className="flex-1 min-w-0 px-3 sm:px-4 py-3 rounded-xl border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue text-sm"
                 >
                   <option value="ko">한국어 Korean</option>
                   <option value="en">English</option>
@@ -113,42 +113,42 @@ export function Translator() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-sm font-medium text-neutral-700">
+                    <span className="text-sm font-medium text-foreground">
                       {fromLang === 'en' ? 'English' : '한국어'}
                     </span>
-                    <button type="button" className="p-1 hover:bg-neutral-100 rounded transition-colors">
-                      <Volume2 className="w-4 h-4 text-neutral-600" />
+                    <button type="button" className="p-1 hover:bg-muted rounded transition-colors">
+                      <Volume2 className="w-4 h-4 text-muted-foreground" />
                     </button>
                   </div>
                   <textarea
                     value={inputText}
                     onChange={(e) => setInputText(e.target.value)}
                     placeholder={t('Enter text to translate...', '번역할 텍스트 입력...')}
-                    className="w-full h-36 sm:h-40 px-4 py-3 rounded-xl border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none text-sm"
+                    className="w-full h-36 sm:h-40 px-4 py-3 rounded-xl border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue resize-none text-sm"
                   />
                 </div>
 
                 <div>
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-sm font-medium text-neutral-700">
+                    <span className="text-sm font-medium text-foreground">
                       {toLang === 'ko' ? '한국어' : 'English'}
                     </span>
-                    <button type="button" className="p-1 hover:bg-neutral-100 rounded transition-colors">
-                      <Volume2 className="w-4 h-4 text-neutral-600" />
+                    <button type="button" className="p-1 hover:bg-muted rounded transition-colors">
+                      <Volume2 className="w-4 h-4 text-muted-foreground" />
                     </button>
                   </div>
-                  <div className="w-full h-36 sm:h-40 px-4 py-3 rounded-xl border border-neutral-200 bg-neutral-50 overflow-y-auto text-sm">
+                  <div className="w-full h-36 sm:h-40 px-4 py-3 rounded-xl border border-border bg-muted/30 overflow-y-auto text-sm">
                     {translating ? (
-                      <span className="inline-flex items-center gap-2 text-neutral-500">
+                      <span className="inline-flex items-center gap-2 text-muted-foreground">
                         <Loader2 className="w-4 h-4 animate-spin" />
                         {t('Translating…', '번역 중…')}
                       </span>
                     ) : errorMsg ? (
-                      <span className="text-red-600">{errorMsg}</span>
+                      <span className="text-destructive">{errorMsg}</span>
                     ) : outputText ? (
                       outputText
                     ) : (
-                      <span className="text-neutral-400">
+                      <span className="text-muted-foreground">
                         {t('Translation will appear here', '번역이 여기에 표시됩니다')}
                       </span>
                     )}
@@ -160,7 +160,7 @@ export function Translator() {
                 type="button"
                 onClick={() => void handleTranslate()}
                 disabled={!inputText.trim() || translating}
-                className="w-full bg-neutral-400 text-white py-3.5 rounded-xl font-medium hover:bg-neutral-500 disabled:bg-neutral-300 disabled:text-white/80 disabled:cursor-not-allowed transition-colors inline-flex items-center justify-center gap-2"
+                className="w-full bg-muted-foreground text-background py-3.5 rounded-xl font-medium hover:bg-muted-foreground/90 disabled:bg-muted-foreground/50 disabled:text-background/80 disabled:cursor-not-allowed transition-colors inline-flex items-center justify-center gap-2"
               >
                 {translating && <Loader2 className="w-4 h-4 animate-spin" />}
                 {translating ? t('Translating…', '번역 중…') : t('Translate', '번역하기')}

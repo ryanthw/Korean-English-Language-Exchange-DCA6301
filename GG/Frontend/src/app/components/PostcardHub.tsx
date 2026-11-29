@@ -81,9 +81,12 @@ function PostcardCanvas({
   useEffect(() => { setCurrentIndex(0); }, [imageUrls]);
 
   const bg = getBackground(backgroundRef);
-  const textClass = bg.darkText ? 'text-neutral-800' : 'text-white';
-  const dividerColor = bg.darkText ? 'border-neutral-400/40' : 'border-white/30';
-  const lineColor = bg.darkText ? 'border-neutral-300/60' : 'border-white/20';
+  // Postcard artwork: text and dividers sit on the card's own background, so artwork keeps fixed colors
+  // in both themes (not UI chrome; check on dark backgrounds in task 058).
+  // The fixed neutral-900, black and white classes below are the justified exceptions.
+  const textClass = bg.darkText ? 'text-neutral-900' : 'text-white';
+  const dividerColor = bg.darkText ? 'border-black/20' : 'border-white/30';
+  const lineColor = bg.darkText ? 'border-black/10' : 'border-white/20';
 
   const showAttachments = imagePlacement === 'attachment' && imageUrls.length > 0;
   const showBackFace = showAttachments;
@@ -99,7 +102,7 @@ function PostcardCanvas({
       >
         {/* ── FRONT FACE ────────────────────────────────────────────────── */}
         <div
-          className={`absolute inset-0 rounded-xl border-2 border-neutral-200 overflow-hidden shadow-md${!editable && showAttachments && onFlip ? ' cursor-pointer' : ''}`}
+          className={`absolute inset-0 rounded-xl border-2 border-border overflow-hidden shadow-md${!editable && showAttachments && onFlip ? ' cursor-pointer' : ''}`}
           style={{ backfaceVisibility: 'hidden', ...bg.style }}
           onClick={!editable && showAttachments && onFlip ? onFlip : undefined}
         >
@@ -152,7 +155,7 @@ function PostcardCanvas({
               <p className={`relative flex-1 text-sm leading-relaxed break-words ${textClass}`}>
                 {/* Stamp floated right — lives here so text reflows naturally around it */}
                 <span
-                  className={`float-right ml-1 mb-0.5 w-8 h-8 rounded border-2 ${bg.darkText ? 'border-neutral-400/40' : 'border-white/30'} flex items-center justify-center text-sm shrink-0`}
+                  className={`float-right ml-1 mb-0.5 w-8 h-8 rounded border-2 ${bg.darkText ? 'border-black/20' : 'border-white/30'} flex items-center justify-center text-sm shrink-0`}
                 >
                   📮
                 </span>
@@ -170,7 +173,7 @@ function PostcardCanvas({
 
           {/* Stamp placeholder — only in editable mode; in display mode it lives inside the <p> as a float */}
           {editable && (
-            <div className={`absolute top-2 right-2 w-8 h-8 rounded border-2 ${bg.darkText ? 'border-neutral-400/40' : 'border-white/30'} flex items-center justify-center text-sm`}>
+            <div className={`absolute top-2 right-2 w-8 h-8 rounded border-2 ${bg.darkText ? 'border-black/20' : 'border-white/30'} flex items-center justify-center text-sm`}>
               📮
             </div>
           )}
@@ -187,7 +190,7 @@ function PostcardCanvas({
         {/* ── BACK FACE (image viewer) ───────────────────────────────────── */}
         {showBackFace && (
           <div
-            className="absolute inset-0 rounded-xl border-2 border-neutral-200 overflow-hidden shadow-md bg-neutral-50 cursor-pointer"
+            className="absolute inset-0 rounded-xl border-2 border-border overflow-hidden shadow-md bg-muted/30 cursor-pointer"
             style={{
               backfaceVisibility: 'hidden',
               transform: 'rotateY(180deg)',
@@ -201,10 +204,10 @@ function PostcardCanvas({
                 top: '50%',
                 left: '50%',
                 transform: 'translate(-50%, -50%)',
-                background: 'white',
+                background: 'var(--card)',
                 padding: '8px',
                 boxShadow: '0 2px 8px rgba(0,0,0,0.18)',
-                outline: '1.5px solid #d1d5db',
+                outline: '1.5px solid var(--border)',
                 outlineOffset: '3px',
                 maxWidth: 'calc(100% - 40px)',
                 maxHeight: 'calc(100% - 40px)',
@@ -225,7 +228,7 @@ function PostcardCanvas({
               <button
                 type="button"
                 onClick={(e) => { e.stopPropagation(); setCurrentIndex((i) => i - 1); }}
-                className="absolute left-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-white/90 shadow-sm flex items-center justify-center text-neutral-600 hover:bg-white transition-colors"
+                className="absolute left-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-card/90 shadow-sm flex items-center justify-center text-foreground hover:bg-card transition-colors"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
@@ -236,7 +239,7 @@ function PostcardCanvas({
               <button
                 type="button"
                 onClick={(e) => { e.stopPropagation(); setCurrentIndex((i) => i + 1); }}
-                className="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-white/90 shadow-sm flex items-center justify-center text-neutral-600 hover:bg-white transition-colors"
+                className="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-card/90 shadow-sm flex items-center justify-center text-foreground hover:bg-card transition-colors"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
@@ -245,7 +248,7 @@ function PostcardCanvas({
             {/* Counter */}
             {imageUrls.length > 1 && (
               <div className="absolute bottom-2 left-0 right-0 flex justify-center pointer-events-none">
-                <span className="text-[10px] text-neutral-500 bg-white/80 px-2 py-0.5 rounded-full">
+                <span className="text-[10px] text-foreground bg-card/80 px-2 py-0.5 rounded-full">
                   {currentIndex + 1} / {imageUrls.length}
                 </span>
               </div>
@@ -297,7 +300,7 @@ function LimitBadge({ status }: { status: LimitStatus | null }) {
       ? Math.ceil((new Date(resetsAt).getTime() - Date.now()) / 3600000)
       : null;
     return (
-      <div className="flex items-center gap-1.5 text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-1.5">
+      <div className="flex items-center gap-1.5 text-xs text-destructive bg-destructive/5 border border-destructive/40 rounded-lg px-3 py-1.5">
         <Clock className="w-3.5 h-3.5 shrink-0" />
         <span>
           {sentToday}/{limit} sent
@@ -308,7 +311,7 @@ function LimitBadge({ status }: { status: LimitStatus | null }) {
   }
 
   return (
-    <div className="flex items-center gap-1.5 text-xs text-neutral-500 bg-neutral-50 border border-neutral-200 rounded-lg px-3 py-1.5">
+    <div className="flex items-center gap-1.5 text-xs text-muted-foreground bg-muted/30 border border-border rounded-lg px-3 py-1.5">
       <Send className="w-3.5 h-3.5 shrink-0" />
       <span>{sentToday}/{limit} sent</span>
     </div>
@@ -549,18 +552,18 @@ export function PostcardHub() {
     <div className="space-y-5">
       {/* Partner selector */}
       <div className="space-y-1.5">
-        <label className="text-sm font-medium text-neutral-700">{t('Send to', '받는 사람')}</label>
+        <label className="text-sm font-medium text-foreground">{t('Send to', '받는 사람')}</label>
         {loadingFriends ? (
-          <div className="flex items-center gap-2 text-sm text-neutral-500">
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <Loader2 className="w-4 h-4 animate-spin" /> Loading partners…
           </div>
         ) : friends.length === 0 ? (
-          <p className="text-sm text-neutral-500">{t('No partners yet — start swiping!', '아직 파트너가 없습니다')}</p>
+          <p className="text-sm text-muted-foreground">{t('No partners yet — start swiping!', '아직 파트너가 없습니다')}</p>
         ) : (
           <select
             value={selectedPartnerId}
             onChange={(e) => setSelectedPartnerId(e.target.value)}
-            className="w-full rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-sm text-neutral-900 focus:outline-none focus:ring-2 focus:ring-violet-500"
+            className="w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent-purple"
           >
             <option value="">{t('— Choose a partner —', '— 파트너 선택 —')}</option>
             {friends.map((f) => (
@@ -576,7 +579,7 @@ export function PostcardHub() {
 
       {/* Postcard canvas */}
       <div>
-        <p className="text-sm font-medium text-neutral-700 mb-2">{t('Design your postcard', '엽서 디자인')}</p>
+        <p className="text-sm font-medium text-foreground mb-2">{t('Design your postcard', '엽서 디자인')}</p>
         <PostcardCanvas
           backgroundRef={selectedBackground}
           stickerRefs={selectedStickers}
@@ -594,7 +597,7 @@ export function PostcardHub() {
 
       {/* Background picker */}
       <div>
-        <p className="text-sm font-medium text-neutral-700 mb-2">{t('Background', '배경')}</p>
+        <p className="text-sm font-medium text-foreground mb-2">{t('Background', '배경')}</p>
         <div className="flex flex-wrap gap-2">
           {BACKGROUNDS.map((bg) => {
             const isSelected = selectedBackground === bg.ref;
@@ -616,13 +619,13 @@ export function PostcardHub() {
 
       {/* Sticker picker */}
       <div>
-        <p className="text-sm font-medium text-neutral-700 mb-1">
+        <p className="text-sm font-medium text-foreground mb-1">
           {t('Stickers', '스티커')}{' '}
-          <span className="text-neutral-400 font-normal text-xs">({selectedStickers.length}/{MAX_STICKERS})</span>
+          <span className="text-muted-foreground font-normal text-xs">({selectedStickers.length}/{MAX_STICKERS})</span>
         </p>
         {recentStickers.length > 0 && (
           <>
-            <p className="text-[11px] text-neutral-400 mb-1">{t('Recently used', '최근 사용')}</p>
+            <p className="text-[11px] text-muted-foreground mb-1">{t('Recently used', '최근 사용')}</p>
             <div className="flex flex-wrap gap-1.5 mb-2">
               {recentStickers.slice(0, 5).map((ref) => {
                 const s = getSticker(ref);
@@ -630,13 +633,13 @@ export function PostcardHub() {
                 const active = selectedStickers.includes(ref);
                 return (
                   <button key={ref} type="button" title={s.label} onClick={() => toggleSticker(ref)}
-                    className={`w-9 h-9 rounded-lg border text-xl flex items-center justify-center transition-all ${active ? 'border-violet-600 bg-violet-50 scale-110' : 'border-neutral-200 hover:border-neutral-300 bg-white'}`}>
+                    className={`w-9 h-9 rounded-lg border text-xl flex items-center justify-center transition-all ${active ? 'border-accent-purple bg-accent-purple-soft scale-110' : 'border-border hover:border-muted-foreground bg-card'}`}>
                     {s.emoji}
                   </button>
                 );
               })}
             </div>
-            <p className="text-[11px] text-neutral-400 mb-1">{t('All stickers', '전체 스티커')}</p>
+            <p className="text-[11px] text-muted-foreground mb-1">{t('All stickers', '전체 스티커')}</p>
           </>
         )}
         <div className="flex flex-wrap gap-1.5">
@@ -644,7 +647,7 @@ export function PostcardHub() {
             const active = selectedStickers.includes(s.ref);
             return (
               <button key={s.ref} type="button" title={s.label} onClick={() => toggleSticker(s.ref)}
-                className={`w-9 h-9 rounded-lg border text-xl flex items-center justify-center transition-all ${active ? 'border-violet-600 bg-violet-50 scale-110' : 'border-neutral-200 hover:border-neutral-300 bg-white'}`}>
+                className={`w-9 h-9 rounded-lg border text-xl flex items-center justify-center transition-all ${active ? 'border-accent-purple bg-accent-purple-soft scale-110' : 'border-border hover:border-muted-foreground bg-card'}`}>
                 {s.emoji}
               </button>
             );
@@ -654,23 +657,23 @@ export function PostcardHub() {
 
       {/* Image upload */}
       <div>
-        <p className="text-sm font-medium text-neutral-700 mb-2">
+        <p className="text-sm font-medium text-foreground mb-2">
           {t('Photos', '사진')}{' '}
-          <span className="text-neutral-400 font-normal text-xs">
+          <span className="text-muted-foreground font-normal text-xs">
             ({imageUrls.length}/{imagePlacement === 'background' ? MAX_IMAGES_BACKGROUND : MAX_IMAGES_ATTACHMENT})
           </span>
         </p>
 
         {/* Placement toggle — only show when at least 1 image is uploaded */}
         {imageUrls.length > 0 && (
-          <div className="flex rounded-lg bg-neutral-100 p-0.5 gap-0.5 mb-3 w-fit">
+          <div className="flex rounded-lg bg-muted p-0.5 gap-0.5 mb-3 w-fit">
             <button
               type="button"
               onClick={() => handlePlacementChange('background')}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
                 imagePlacement === 'background'
-                  ? 'bg-white text-neutral-900 shadow-sm'
-                  : 'text-neutral-600 hover:text-neutral-900'
+                  ? 'bg-card text-foreground shadow-sm'
+                  : 'text-foreground hover:bg-muted-foreground/20'
               }`}
             >
               <Layers className="w-3.5 h-3.5" />
@@ -681,8 +684,8 @@ export function PostcardHub() {
               onClick={() => handlePlacementChange('attachment')}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
                 imagePlacement === 'attachment'
-                  ? 'bg-white text-neutral-900 shadow-sm'
-                  : 'text-neutral-600 hover:text-neutral-900'
+                  ? 'bg-card text-foreground shadow-sm'
+                  : 'text-foreground hover:bg-muted-foreground/20'
               }`}
             >
               <Paperclip className="w-3.5 h-3.5" />
@@ -698,11 +701,12 @@ export function PostcardHub() {
               <div key={i} className="relative">
                 {/* Stamp-style frame */}
                 <div
-                  className="w-20 h-14 bg-white shadow-sm p-1 flex items-center justify-center overflow-hidden"
-                  style={{ outline: '1.5px solid #d1d5db', outlineOffset: '2px' }}
+                  className="w-20 h-14 bg-card shadow-sm p-1 flex items-center justify-center overflow-hidden"
+                  style={{ outline: '1.5px solid var(--border)', outlineOffset: '2px' }}
                 >
                   <img src={publicAssetUrl(url) ?? ''} alt="" className="w-full h-full object-cover" />
                 </div>
+                {/* bg-black/60 + text-white: control over a photo thumbnail, fixed on purpose (not UI chrome) */}
                 <button
                   type="button"
                   onClick={() => removeImage(i)}
@@ -731,14 +735,14 @@ export function PostcardHub() {
             (imagePlacement === 'attachment' && imageUrls.length >= MAX_IMAGES_ATTACHMENT)
           }
           onClick={() => fileInputRef.current?.click()}
-          className="flex items-center gap-2 px-3 py-2 rounded-xl border border-dashed border-neutral-300 text-sm text-neutral-600 hover:border-neutral-400 hover:text-neutral-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+          className="flex items-center gap-2 px-3 py-2 rounded-xl border border-dashed border-border text-sm text-muted-foreground hover:border-muted-foreground hover:text-foreground disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
         >
           {isUploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <ImagePlus className="w-4 h-4" />}
           {isUploading ? t('Uploading…', '업로드 중…') : t('Add Photo', '사진 추가')}
         </button>
 
         {imageUrls.length === 0 && (
-          <p className="text-[11px] text-neutral-400 mt-1.5">
+          <p className="text-[11px] text-muted-foreground mt-1.5">
             {t('Background: dims behind content · Attachment: tap postcard to browse', '배경: 뒤에 흐릿하게 · 첨부: 탭해서 보기')}
           </p>
         )}
@@ -749,7 +753,7 @@ export function PostcardHub() {
         type="button"
         disabled={!canPreview}
         onClick={() => { setComposeStep('preview'); setComposeFlipped(false); }}
-        className="w-full bg-violet-600 text-white py-3 rounded-xl font-medium hover:bg-violet-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
+        className="w-full bg-accent-purple text-accent-purple-foreground py-3 rounded-xl font-medium hover:bg-accent-purple/90 disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
       >
         {t('Preview Postcard →', '엽서 미리보기 →')}
       </button>
@@ -759,7 +763,7 @@ export function PostcardHub() {
   // ── Render: compose step 2 (preview) ─────────────────────────────────────
   const renderComposePreview = () => (
     <div className="space-y-5">
-      <p className="text-sm text-neutral-600 text-center">
+      <p className="text-sm text-muted-foreground text-center">
         {t('This is exactly how your postcard will look when received.', '받는 사람에게 이렇게 보입니다.')}
       </p>
 
@@ -777,20 +781,20 @@ export function PostcardHub() {
       />
 
       {imagePlacement === 'attachment' && imageUrls.length > 0 && (
-        <p className="text-xs text-neutral-500 text-center">
+        <p className="text-xs text-muted-foreground text-center">
           {t('Tap the postcard to browse attached photos', '엽서를 탭해 첨부 사진을 확인하세요')}
         </p>
       )}
 
       <div className="flex gap-3">
         <button type="button" onClick={() => { setComposeStep('create'); setComposeFlipped(false); }}
-          className="flex-1 border border-neutral-200 text-neutral-700 py-3 rounded-xl font-medium hover:bg-neutral-50 flex items-center justify-center gap-2 transition-colors">
+          className="flex-1 border border-border text-foreground py-3 rounded-xl font-medium hover:bg-muted/50 flex items-center justify-center gap-2 transition-colors">
           <ChevronLeft className="w-4 h-4" />
           {t('Edit', '수정')}
         </button>
         <button type="button" disabled={sending || (LIMIT_ENABLED && limitStatus?.remaining === 0)}
           onClick={() => void handleSend()}
-          className="flex-1 bg-violet-600 text-white py-3 rounded-xl font-medium hover:bg-violet-700 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-colors">
+          className="flex-1 bg-accent-purple text-accent-purple-foreground py-3 rounded-xl font-medium hover:bg-accent-purple/90 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-colors">
           {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
           {sending ? t('Sending…', '전송 중…') : t('Send Postcard', '엽서 보내기')}
         </button>
@@ -802,12 +806,12 @@ export function PostcardHub() {
   const renderComposeSent = () => (
     <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }}
       className="flex flex-col items-center text-center gap-5 py-10">
-      <div className="w-20 h-20 rounded-full bg-violet-100 flex items-center justify-center">
-        <CheckCircle2 className="w-10 h-10 text-violet-600" />
+      <div className="w-20 h-20 rounded-full bg-accent-purple-soft flex items-center justify-center">
+        <CheckCircle2 className="w-10 h-10 text-accent-purple" />
       </div>
       <div>
-        <h3 className="text-xl font-semibold text-neutral-900 mb-1">{t('Postcard Sent!', '엽서를 보냈습니다!')}</h3>
-        <p className="text-neutral-600 text-sm">
+        <h3 className="text-xl font-semibold text-foreground mb-1">{t('Postcard Sent!', '엽서를 보냈습니다!')}</h3>
+        <p className="text-muted-foreground text-sm">
           {selectedPartner
             ? t(`${selectedPartner.firstName} will see your postcard soon.`, `${selectedPartner.firstName}이(가) 곧 엽서를 받습니다.`)
             : t('Your postcard is on its way!', '엽서가 전송되었습니다!')}
@@ -815,11 +819,11 @@ export function PostcardHub() {
       </div>
       <div className="flex gap-3 w-full">
         <button type="button" onClick={switchToOpen}
-          className="flex-1 border border-neutral-200 text-neutral-700 py-2.5 rounded-xl font-medium hover:bg-neutral-50 transition-colors">
+          className="flex-1 border border-border text-foreground py-2.5 rounded-xl font-medium hover:bg-muted/50 transition-colors">
           {t('Open Inbox', '받은 엽서함')}
         </button>
         <button type="button" onClick={() => { resetCompose(); switchToCompose(); }}
-          className="flex-1 bg-violet-600 text-white py-2.5 rounded-xl font-medium hover:bg-violet-700 transition-colors">
+          className="flex-1 bg-accent-purple text-accent-purple-foreground py-2.5 rounded-xl font-medium hover:bg-accent-purple/90 transition-colors">
           {t('Send Another', '다른 엽서 보내기')}
         </button>
       </div>
@@ -829,14 +833,14 @@ export function PostcardHub() {
   // ── Render: inbox ─────────────────────────────────────────────────────────
   const renderInbox = () => {
     if (loadingInbox) {
-      return <div className="flex justify-center py-16"><Loader2 className="w-8 h-8 animate-spin text-violet-600" /></div>;
+      return <div className="flex justify-center py-16"><Loader2 className="w-8 h-8 animate-spin text-accent-purple" /></div>;
     }
     if (received.length === 0) {
       return (
         <div className="flex flex-col items-center text-center gap-4 py-16">
           <div className="text-6xl">📭</div>
-          <h3 className="text-lg font-semibold text-neutral-900">{t('No postcards yet', '아직 엽서가 없습니다')}</h3>
-          <p className="text-neutral-600 text-sm max-w-xs">
+          <h3 className="text-lg font-semibold text-foreground">{t('No postcards yet', '아직 엽서가 없습니다')}</h3>
+          <p className="text-muted-foreground text-sm max-w-xs">
             {t('When a partner sends you a postcard it will appear here.', '파트너가 엽서를 보내면 여기에 표시됩니다.')}
           </p>
         </div>
@@ -855,34 +859,34 @@ export function PostcardHub() {
               initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}
               transition={{ delay: i * 0.05 }}
               onClick={() => void handleOpenPostcard(postcard)}
-              className="group w-full bg-white rounded-2xl border border-neutral-200 p-4 shadow-sm hover:shadow-md transition-shadow flex items-center gap-4 text-left">
+              className="group w-full bg-card rounded-2xl border border-border p-4 shadow-sm hover:shadow-md transition-shadow flex items-center gap-4 text-left">
               <PostcardThumb postcard={postcard} />
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 mb-0.5">
-                  {isUnread && <span className="w-2 h-2 rounded-full bg-violet-600 shrink-0" />}
-                  <p className={`font-medium text-neutral-900 truncate ${isUnread ? 'font-semibold' : ''}`}>{senderName}</p>
+                  {isUnread && <span className="w-2 h-2 rounded-full bg-accent-purple shrink-0" />}
+                  <p className={`font-medium text-foreground truncate ${isUnread ? 'font-semibold' : ''}`}>{senderName}</p>
                 </div>
-                <p className="text-xs text-neutral-500 truncate">
+                <p className="text-xs text-muted-foreground truncate">
                   {postcard.message
                     ? postcard.message.slice(0, 60) + (postcard.message.length > 60 ? '…' : '')
                     : <em>No message</em>}
                 </p>
                 {postcard.imagePlacement === 'attachment' && (postcard.imageUrls?.length ?? 0) > 0 && (
-                  <p className="text-[10px] text-neutral-400 mt-0.5 flex items-center gap-1">
+                  <p className="text-[10px] text-muted-foreground mt-0.5 flex items-center gap-1">
                     <Paperclip className="w-2.5 h-2.5" />
                     {postcard.imageUrls.length} photo{postcard.imageUrls.length > 1 ? 's' : ''}
                   </p>
                 )}
               </div>
               <div className="shrink-0 text-right flex flex-col items-end gap-1">
-                <p className="text-[11px] text-neutral-400">{relativeTime(postcard.sentAt)}</p>
+                <p className="text-[11px] text-muted-foreground">{relativeTime(postcard.sentAt)}</p>
                 {sender?.profileImage && publicAssetUrl(sender.profileImage) ? (
-                  <img src={publicAssetUrl(sender.profileImage)} alt="" className="w-8 h-8 rounded-full object-cover border border-neutral-200" />
+                  <img src={publicAssetUrl(sender.profileImage)} alt="" className="w-8 h-8 rounded-full object-cover border border-border" />
                 ) : null}
                 <button
                   type="button"
                   onClick={(e) => void handleDelete(postcard, e)}
-                  className="opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded-lg hover:bg-red-50 text-neutral-400 hover:text-red-500"
+                  className="opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded-lg hover:bg-destructive/5 text-muted-foreground hover:text-destructive"
                   title={t('Delete postcard', '엽서 삭제')}
                 >
                   <Trash2 className="w-3.5 h-3.5" />
@@ -908,29 +912,29 @@ export function PostcardHub() {
     return (
       <AnimatePresence>
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-overlay flex items-center justify-center p-4"
           onClick={() => { setOpenedPostcard(null); setModalFlipped(false); setTranslatedMessage(null); }}>
           <motion.div initial={{ scale: 0.92, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0.92, opacity: 0 }}
             onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto p-5 space-y-4">
+            className="bg-card rounded-2xl shadow-2xl w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto p-5 space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="font-semibold text-neutral-900">{t('From', '보낸 사람')}: {senderName}</p>
-                <p className="text-xs text-neutral-400">{relativeTime(openedPostcard.sentAt)}</p>
+                <p className="font-semibold text-foreground">{t('From', '보낸 사람')}: {senderName}</p>
+                <p className="text-xs text-muted-foreground">{relativeTime(openedPostcard.sentAt)}</p>
               </div>
               <div className="flex items-center gap-1">
                 <button
                   type="button"
                   onClick={(e) => void handleDelete(openedPostcard, e)}
-                  className="p-1.5 rounded-lg hover:bg-red-50 text-neutral-400 hover:text-red-500 transition-colors"
+                  className="p-1.5 rounded-lg hover:bg-destructive/5 text-muted-foreground hover:text-destructive transition-colors"
                   title={t('Delete postcard', '엽서 삭제')}
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
                 <button type="button" onClick={() => { setOpenedPostcard(null); setModalFlipped(false); setTranslatedMessage(null); }}
-                  className="p-1.5 rounded-lg hover:bg-neutral-100 transition-colors">
-                  <X className="w-5 h-5 text-neutral-600" />
+                  className="p-1.5 rounded-lg hover:bg-muted transition-colors">
+                  <X className="w-5 h-5 text-muted-foreground" />
                 </button>
               </div>
             </div>
@@ -948,7 +952,7 @@ export function PostcardHub() {
             />
 
             {hasAttachments && (
-              <p className="text-xs text-neutral-500 text-center">
+              <p className="text-xs text-muted-foreground text-center">
                 {t('Tap the postcard to browse attached photos', '엽서를 탭해 첨부 사진을 확인하세요')}
               </p>
             )}
@@ -980,7 +984,7 @@ export function PostcardHub() {
                       setTranslating(false);
                     }
                   }}
-                  className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-violet-200 bg-violet-50 text-violet-700 text-sm font-medium hover:bg-violet-100 disabled:opacity-60 transition-colors"
+                  className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-accent-purple/40 bg-accent-purple-soft text-accent-purple text-sm font-medium hover:bg-accent-purple/15 disabled:opacity-60 transition-colors"
                 >
                   {translating ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
@@ -992,11 +996,11 @@ export function PostcardHub() {
                     : t('Translate message', '메시지 번역')}
                 </button>
                 {translatedMessage && (
-                  <div className="rounded-lg border border-violet-200 bg-violet-50/50 p-3">
-                    <p className="text-[11px] uppercase tracking-wide text-violet-600 mb-1">
+                  <div className="rounded-lg border border-accent-purple/40 bg-accent-purple-soft/50 p-3">
+                    <p className="text-[11px] uppercase tracking-wide text-accent-purple mb-1">
                       {t('Translation', '번역')}
                     </p>
-                    <p className="text-sm text-neutral-800 whitespace-pre-wrap">
+                    <p className="text-sm text-foreground whitespace-pre-wrap">
                       {translatedMessage}
                     </p>
                   </div>
@@ -1013,7 +1017,7 @@ export function PostcardHub() {
   if (!userId) {
     return (
       <div className="size-full flex items-center justify-center p-6">
-        <p className="text-neutral-600 text-center text-sm">
+        <p className="text-muted-foreground text-center text-sm">
           {t('Sign in to send and receive postcards.', '로그인하고 엽서를 주고받으세요.')}
         </p>
       </div>
@@ -1026,33 +1030,33 @@ export function PostcardHub() {
         <div className="max-w-2xl mx-auto p-6 space-y-5">
           {/* Back to partners */}
           <Link to="/partners"
-            className="inline-flex items-center gap-1.5 text-sm text-neutral-600 hover:text-neutral-900 transition-colors -mb-1">
+            className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors -mb-1">
             <ArrowLeft className="w-4 h-4" />
             {t('Partners', '파트너')}
           </Link>
 
           {/* Page header */}
           <div>
-            <h2 className="text-2xl font-bold text-neutral-900 mb-1">{t('Postcards', '엽서')}</h2>
-            <p className="text-neutral-600 text-sm">
+            <h2 className="text-2xl font-bold text-foreground mb-1">{t('Postcards', '엽서')}</h2>
+            <p className="text-muted-foreground text-sm">
               {t('Share a piece of your culture with your partners.', '문화의 일부를 파트너와 나누세요.')}
             </p>
           </div>
 
           {/* Tab bar */}
-          <div className="flex rounded-xl bg-neutral-100 p-1 gap-1">
+          <div className="flex rounded-xl bg-muted p-1 gap-1">
             <button type="button" onClick={switchToOpen}
-              className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-medium transition-colors ${activeTab === 'open' ? 'bg-white text-neutral-900 shadow-sm' : 'text-neutral-600 hover:text-neutral-900'}`}>
+              className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-medium transition-colors ${activeTab === 'open' ? 'bg-card text-foreground shadow-sm' : 'text-foreground hover:bg-muted-foreground/20'}`}>
               <Mail className="w-4 h-4" />
               {t('Open', '받은 엽서')}
               {unreadCount > 0 && activeTab !== 'open' && (
-                <span className="min-w-[1.1rem] h-[1.1rem] px-1 rounded-full bg-violet-600 text-white text-[10px] leading-[1.1rem] text-center font-semibold">
+                <span className="min-w-[1.1rem] h-[1.1rem] px-1 rounded-full bg-accent-purple text-accent-purple-foreground text-[10px] leading-[1.1rem] text-center font-semibold">
                   {unreadCount > 9 ? '9+' : unreadCount}
                 </span>
               )}
             </button>
             <button type="button" onClick={() => switchToCompose()}
-              className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-medium transition-colors ${activeTab === 'compose' ? 'bg-white text-neutral-900 shadow-sm' : 'text-neutral-600 hover:text-neutral-900'}`}>
+              className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-medium transition-colors ${activeTab === 'compose' ? 'bg-card text-foreground shadow-sm' : 'text-foreground hover:bg-muted-foreground/20'}`}>
               <PenLine className="w-4 h-4" />
               {t('Compose', '작성')}
             </button>
@@ -1067,26 +1071,26 @@ export function PostcardHub() {
             ) : (
               <motion.div key={`compose-${composeStep}`}
                 initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 12 }}
-                className="bg-white rounded-2xl border border-neutral-200 p-6 shadow-sm">
+                className="bg-card rounded-2xl border border-border p-6 shadow-sm">
                 {composeStep !== 'sent' && (
                   <div className="flex items-center gap-3 mb-5">
                     {composeStep === 'preview' && (
                       <button type="button" onClick={() => { setComposeStep('create'); setComposeFlipped(false); }}
-                        className="p-1 rounded-lg hover:bg-neutral-100 transition-colors">
-                        <ChevronLeft className="w-5 h-5 text-neutral-600" />
+                        className="p-1 rounded-lg hover:bg-muted transition-colors">
+                        <ChevronLeft className="w-5 h-5 text-muted-foreground" />
                       </button>
                     )}
                     <div>
-                      <h3 className="font-semibold text-neutral-900">
+                      <h3 className="font-semibold text-foreground">
                         {composeStep === 'create' ? t('Create Postcard', '엽서 만들기') : t('Preview', '미리보기')}
                       </h3>
-                      <p className="text-xs text-neutral-500">
+                      <p className="text-xs text-muted-foreground">
                         {composeStep === 'create' ? t('Step 1 of 2', '1/2단계') : t('Step 2 of 2', '2/2단계')}
                       </p>
                     </div>
                     <div className="ml-auto flex gap-1.5">
                       {(['create', 'preview'] as const).map((step) => (
-                        <div key={step} className={`w-2 h-2 rounded-full transition-colors ${composeStep === step ? 'bg-violet-600' : 'bg-neutral-200'}`} />
+                        <div key={step} className={`w-2 h-2 rounded-full transition-colors ${composeStep === step ? 'bg-accent-purple' : 'bg-muted'}`} />
                       ))}
                     </div>
                   </div>

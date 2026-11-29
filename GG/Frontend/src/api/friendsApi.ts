@@ -4,7 +4,6 @@ export type FriendRow = {
   id: number;
   firstName?: string;
   lastName?: string;
-  email?: string;
   profileImage?: string | null;
   nativeLanguage?: string | null;
 };
@@ -17,7 +16,6 @@ export type FriendRequestIncomingRow = {
   createdAt?: string;
   requesterFirstName?: string;
   requesterLastName?: string;
-  requesterEmail?: string;
   requesterProfileImage?: string | null;
 };
 
@@ -29,7 +27,6 @@ export type FriendRequestOutgoingRow = {
   createdAt?: string;
   recipientFirstName?: string;
   recipientLastName?: string;
-  recipientEmail?: string;
   recipientProfileImage?: string | null;
 };
 
@@ -88,8 +85,24 @@ export async function getFriendRequests(
   };
 }
 
-export async function acceptFriendRequest(requestId: number, userId: string): Promise<{ message?: string }> {
-  return http.put<{ message?: string }>(`/api/v1/friendRequests/${requestId}/accept`, {
+/** A badge just earned, as the accept and game endpoints return it (docs/api.md, task 071). */
+export type EarnedBadge = {
+  id: number;
+  name: string;
+  description?: string | null;
+  icon?: string | null;
+  tier?: string | null;
+  category?: string | null;
+};
+
+export type AcceptFriendRequestResponse = {
+  message?: string;
+  /** The accepting user's new badges; [] when none (task 071). Optional for older servers. */
+  newBadges?: EarnedBadge[];
+};
+
+export async function acceptFriendRequest(requestId: number, userId: string): Promise<AcceptFriendRequestResponse> {
+  return http.put<AcceptFriendRequestResponse>(`/api/v1/friendRequests/${requestId}/accept`, {
     userId: Number(userId),
   });
 }

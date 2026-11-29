@@ -278,7 +278,8 @@ export function CreateProfile() {
       } catch {
         toast.error(t('Could not save interests', '관심사를 저장하지 못했습니다'));
       }
-      navigate('/discover');
+      // A new profile lands on the Home Dashboard (D6KELE-34, C9; ticket owner 2026-11-29).
+      navigate('/home', { replace: true });
     } catch {
       toast.error(t('Could not save your profile', '프로필을 저장하지 못했습니다'));
     } finally {
@@ -286,32 +287,32 @@ export function CreateProfile() {
     }
   };
 
-  const requiredAsterisk = <span className="text-red-500" aria-hidden> *</span>;
+  const requiredAsterisk = <span className="text-destructive" aria-hidden> *</span>;
   const optionalTag = (
-    <span className="text-xs text-neutral-400 font-normal ml-1">{t('(optional)', '(선택)')}</span>
+    <span className="text-xs text-muted-foreground font-normal ml-1">{t('(optional)', '(선택)')}</span>
   );
   const inputClass = (field: string) =>
     `w-full px-4 py-3 rounded-lg border ${
-      errors[field] ? 'border-red-500 focus:ring-red-500' : 'border-neutral-300 focus:ring-blue-500'
+      errors[field] ? 'border-destructive focus:ring-destructive' : 'border-border focus:ring-accent-blue'
     } focus:outline-none focus:ring-2`;
   const fieldError = (field: string) =>
-    errors[field] ? <p className="text-xs text-red-600 mt-1">{errors[field]}</p> : null;
+    errors[field] ? <p className="text-xs text-destructive mt-1">{errors[field]}</p> : null;
 
   // ── Loading / unauthenticated states ──────────────────────────────────────
 
   if (bootLoading) {
     return (
       <div className="flex justify-center py-16">
-        <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
+        <Loader2 className="w-8 h-8 animate-spin text-accent-blue" />
       </div>
     );
   }
 
   if (!userId) {
     return (
-      <div className="flex flex-col items-center justify-center py-16 px-4 text-center gap-3 text-neutral-600">
+      <div className="flex flex-col items-center justify-center py-16 px-4 text-center gap-3 text-muted-foreground">
         <p>{t('Sign in to set up your profile.', '로그인 후 프로필을 설정하세요.')}</p>
-        <Link to="/login" className="text-blue-600 font-medium hover:underline">
+        <Link to="/login" className="text-accent-blue font-medium hover:underline">
           {t('Sign in', '로그인')}
         </Link>
       </div>
@@ -327,11 +328,11 @@ export function CreateProfile() {
         animate={{ opacity: 1, y: 0 }}
         className="w-full max-w-md"
       >
-        <div className="bg-white rounded-2xl border border-neutral-200 p-5 space-y-5">
+        <div className="bg-card rounded-2xl border border-border p-5 space-y-5">
 
           {/* ── Required-fields legend ── */}
-          <p className="text-xs text-neutral-500 text-center">
-            <span className="text-red-500">*</span> {t('Required field', '필수 항목')}
+          <p className="text-xs text-muted-foreground text-center">
+            <span className="text-destructive">*</span> {t('Required field', '필수 항목')}
           </p>
 
           {/* ── Photo ── */}
@@ -364,20 +365,20 @@ export function CreateProfile() {
                 profileImage={profileImage}
                 nativeLanguage={profile.nativeLanguage}
                 size="2xl"
-                className="border-2 border-neutral-200 shadow-sm"
+                className="border-2 border-border shadow-sm"
               />
-              <span className="absolute bottom-0 right-0 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-blue-600 text-white shadow-sm">
+              <span className="absolute bottom-0 right-0 flex h-7 w-7 items-center justify-center rounded-full border-2 border-card bg-accent-blue text-accent-blue-foreground shadow-sm">
                 <Camera className="h-3.5 w-3.5" />
               </span>
             </button>
-            <p className="mt-2 text-xs text-neutral-500">
+            <p className="mt-2 text-xs text-muted-foreground">
               {t('Profile photo (optional)', '프로필 사진 (선택)')}
             </p>
           </div>
 
           {/* ── Name ── */}
           <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-2">
+            <label className="block text-sm font-medium text-foreground mb-2">
               {t('Your Name', '이름')}{requiredAsterisk}
             </label>
             <input
@@ -393,13 +394,13 @@ export function CreateProfile() {
           {/* ── Languages ── */}
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-neutral-700 mb-2">
+              <label className="block text-sm font-medium text-foreground mb-2">
                 {t('Native Language', '모국어')}{requiredAsterisk}
               </label>
               <select
                 value={profile.nativeLanguage}
                 onChange={(e) => set('nativeLanguage', e.target.value)}
-                className="w-full px-4 py-3 rounded-lg border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue"
               >
                 {NativeLanguageOptions.map((o) => (
                   <option key={o.value} value={o.value}>{o.label}</option>
@@ -407,13 +408,13 @@ export function CreateProfile() {
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-neutral-700 mb-2">
+              <label className="block text-sm font-medium text-foreground mb-2">
                 {t("I'm learning", '배우는 언어')}{requiredAsterisk}
               </label>
               <select
                 value={profile.learningLanguage}
                 onChange={(e) => set('learningLanguage', e.target.value)}
-                className="w-full px-4 py-3 rounded-lg border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue"
               >
                 {TargetLanguageOptions.map((o) => (
                   <option key={o.value} value={o.value}>{o.label}</option>
@@ -424,13 +425,13 @@ export function CreateProfile() {
 
           {/* ── Proficiency ── */}
           <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-2">
+            <label className="block text-sm font-medium text-foreground mb-2">
               {t('My Level', '레벨')}{requiredAsterisk}
             </label>
             <select
               value={profile.level}
               onChange={(e) => set('level', e.target.value)}
-              className="w-full px-4 py-3 rounded-lg border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue"
             >
               {TargetLanguageProficiencyOptions.map((o) => (
                 <option key={o.value} value={o.value}>{o.label}</option>
@@ -440,7 +441,7 @@ export function CreateProfile() {
 
           {/* ── Age ── */}
           <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-2">
+            <label className="block text-sm font-medium text-foreground mb-2">
               {t('Age', '나이')}{requiredAsterisk}
             </label>
             <input
@@ -461,7 +462,7 @@ export function CreateProfile() {
           {/* ── Gender & Profession ── */}
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-neutral-700 mb-2">
+              <label className="block text-sm font-medium text-foreground mb-2">
                 {t('Gender', '성별')}{requiredAsterisk}
               </label>
               <select
@@ -477,7 +478,7 @@ export function CreateProfile() {
               {fieldError('gender')}
             </div>
             <div>
-              <label className="block text-sm font-medium text-neutral-700 mb-2">
+              <label className="block text-sm font-medium text-foreground mb-2">
                 {t('Profession', '직업')}{requiredAsterisk}
               </label>
               <select
@@ -504,11 +505,11 @@ export function CreateProfile() {
           {/* ── MBTI & Zodiac ── */}
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-neutral-700 mb-2">MBTI{optionalTag}</label>
+              <label className="block text-sm font-medium text-foreground mb-2">MBTI{optionalTag}</label>
               <select
                 value={profile.mbti}
                 onChange={(e) => set('mbti', e.target.value)}
-                className="w-full px-4 py-3 rounded-lg border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue"
               >
                 <option value="" disabled>{t('Select MBTI', 'MBTI 선택')}</option>
                 {MBTIOptions.map((o) => (
@@ -517,13 +518,13 @@ export function CreateProfile() {
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-neutral-700 mb-2">
+              <label className="block text-sm font-medium text-foreground mb-2">
                 {t('Zodiac', '별자리')}{optionalTag}
               </label>
               <select
                 value={profile.zodiac}
                 onChange={(e) => set('zodiac', e.target.value)}
-                className="w-full px-4 py-3 rounded-lg border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue"
               >
                 <option value="" disabled>{t('Select zodiac', '별자리 선택')}</option>
                 {ZodiacOptions.map((o) => (
@@ -535,13 +536,13 @@ export function CreateProfile() {
 
           {/* ── Time Zone ── */}
           <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-2">
+            <label className="block text-sm font-medium text-foreground mb-2">
               {t('Time Zone', '시간대')}{optionalTag}
             </label>
             <select
               value={profile.defaultTimeZone}
               onChange={(e) => set('defaultTimeZone', e.target.value)}
-              className="w-full px-4 py-3 rounded-lg border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue"
             >
               <option value="" disabled>{t('Select time zone', '시간대 선택')}</option>
               {TimeZoneOptions.map((o) => (
@@ -552,13 +553,13 @@ export function CreateProfile() {
 
           {/* ── Visibility ── */}
           <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-2">
+            <label className="block text-sm font-medium text-foreground mb-2">
               {t('Profile Visibility', '프로필 공개')}{optionalTag}
             </label>
             <select
               value={profile.visibility}
               onChange={(e) => set('visibility', e.target.value)}
-              className="w-full px-4 py-3 rounded-lg border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue"
             >
               {VisibilityOptions.map((o) => (
                 <option key={o.value} value={o.value}>{o.label}</option>
@@ -568,7 +569,7 @@ export function CreateProfile() {
 
           {/* ── Learning Goal ── */}
           <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-2">
+            <label className="block text-sm font-medium text-foreground mb-2">
               {t('Learning Goal', '학습 목표')}{requiredAsterisk}
             </label>
             <select
@@ -586,7 +587,7 @@ export function CreateProfile() {
 
           {/* ── Communication Style ── */}
           <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-2">
+            <label className="block text-sm font-medium text-foreground mb-2">
               {t('Communication Style', '소통 방식')}{requiredAsterisk}
             </label>
             <select
@@ -604,9 +605,9 @@ export function CreateProfile() {
 
           {/* ── Commitment Level ── */}
           <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-2">
+            <label className="block text-sm font-medium text-foreground mb-2">
               {t('Commitment Level', '헌신도')}{optionalTag}{' '}
-              <span className="text-xs text-neutral-500">
+              <span className="text-xs text-muted-foreground">
                 ({profile.commitmentLevel <= 2
                   ? t('Casual', '캐주얼')
                   : profile.commitmentLevel >= 4
@@ -621,7 +622,7 @@ export function CreateProfile() {
                   type="button"
                   onClick={() => set('commitmentLevel', n)}
                   className={`text-2xl transition-colors ${
-                    n <= profile.commitmentLevel ? 'text-yellow-400' : 'text-neutral-300'
+                    n <= profile.commitmentLevel ? 'text-accent-gold' : 'text-muted-foreground/30'
                   }`}
                   aria-label={`${n} star${n > 1 ? 's' : ''}`}
                 >
@@ -633,13 +634,13 @@ export function CreateProfile() {
 
           {/* ── Interests ── */}
           <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-3">
+            <label className="block text-sm font-medium text-foreground mb-3">
               {t('Interests', '관심사')}{requiredAsterisk}{' '}
-              <span className="text-xs text-neutral-500">({t('select at least one', '하나 이상 선택')})</span>
+              <span className="text-xs text-muted-foreground">({t('select at least one', '하나 이상 선택')})</span>
             </label>
             <div
               className={`flex flex-wrap gap-2 ${
-                errors.interests ? 'p-2 rounded-lg border border-red-500' : ''
+                errors.interests ? 'p-2 rounded-lg border border-destructive' : ''
               }`}
             >
               {PROFILE_INTEREST_OPTIONS.map((interest) => (
@@ -649,8 +650,8 @@ export function CreateProfile() {
                   onClick={() => { toggleInterest(interest); clearError('interests'); }}
                   className={`px-4 py-2 rounded-full text-sm font-medium transition-colors ${
                     profile.interests.includes(interest)
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
+                      ? 'bg-accent-blue text-accent-blue-foreground'
+                      : 'bg-muted text-foreground hover:bg-muted-foreground/20'
                   }`}
                 >
                   {interest}
@@ -662,8 +663,8 @@ export function CreateProfile() {
 
           {/* ── Bio ── */}
           <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-2">
-              Bio <span className="text-neutral-500">{t('(optional)', '(선택)')}</span>
+            <label className="block text-sm font-medium text-foreground mb-2">
+              Bio <span className="text-muted-foreground">{t('(optional)', '(선택)')}</span>
             </label>
             <textarea
               value={profile.bio}
@@ -671,7 +672,7 @@ export function CreateProfile() {
               rows={2}
               maxLength={2000}
               placeholder={t('Short intro…', '짧은 소개…')}
-              className="w-full px-4 py-2.5 rounded-lg border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm resize-none"
+              className="w-full px-4 py-2.5 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue text-sm resize-none"
             />
           </div>
 
@@ -680,7 +681,7 @@ export function CreateProfile() {
             type="button"
             onClick={handleContinue}
             disabled={starting}
-            className="w-full bg-blue-600 text-white py-4 rounded-lg font-medium hover:bg-blue-700 disabled:bg-neutral-300 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-colors"
+            className="w-full bg-accent-blue text-accent-blue-foreground py-4 rounded-lg font-medium hover:bg-accent-blue/90 disabled:bg-muted-foreground/50 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-colors"
           >
             {starting ? <Loader2 className="w-5 h-5 animate-spin" /> : null}
             <span>{t('Create profile', '프로필 만들기')}</span>

@@ -42,14 +42,17 @@ describe('cleanDeltas', () => {
 });
 
 describe('buildUpsert', () => {
-  test('inserts and increments only the given columns, with values as replacements', () => {
+  test('inserts and increments only the given columns, with values as bind parameters', () => {
     const now = new Date('2026-10-22T14:00:00Z');
-    const { sql, replacements } = buildUpsert(7, '2026-10-22', { xpEarned: 40, gamesCompleted: 1 }, now);
+    const { sql, bind, replacements } = buildUpsert(7, '2026-10-22', { xpEarned: 40, gamesCompleted: 1 }, now);
     assert.match(sql, /^INSERT INTO UserDailyActivity \(userId, activityDate, xpEarned, gamesCompleted, createdAt, updatedAt\)/);
-    assert.match(sql, /ON DUPLICATE KEY UPDATE xpEarned = xpEarned \+ \?, gamesCompleted = gamesCompleted \+ \?, updatedAt = \?$/);
-    assert.doesNotMatch(sql, /chatMessages|VALUES\(/);
-    assert.deepEqual(replacements, [7, '2026-10-22', 40, 1, now, now, 40, 1, now]);
-    assert.equal(replacements.length, sql.split('?').length - 1);
+    assert.match(sql, /VALUES \(\$userId, \$activityDate, \$xpEarned, \$gamesCompleted, \$now, \$now\)/);
+    assert.match(sql, /ON DUPLICATE KEY UPDATE xpEarned = xpEarned \+ \$xpEarned, gamesCompleted = gamesCompleted \+ \$gamesCompleted, updatedAt = \$now$/);
+    assert.doesNotMatch(sql, /chatMessages|VALUES\(|\?/);
+    assert.deepEqual(bind, { userId: 7, activityDate: '2026-10-22', now, xpEarned: 40, gamesCompleted: 1 });
+    // Bind, not replacements: Date replacements are written in the server's local zone (D6KELE-78).
+    assert.equal(replacements, undefined);
+    for (const name of sql.match(/\$\w+/g)) assert.ok(name.slice(1) in bind, `${name} has a bind value`);
   });
 });
 
@@ -70,7 +73,7 @@ describe('recordActivity without a database', () => {
     const query = t.mock.method(db.sequelize, 'query', async () => [[], 1]);
     // 15:30 UTC on Oct 21 is 00:30 on Oct 22 in Seoul.
     assert.equal(await recordActivity(7, { gamesCompleted: 1 }, { at: new Date('2026-10-21T15:30:00Z') }), true);
-    assert.equal(query.mock.calls[0].arguments[1].replacements[1], '2026-10-22');
+    assert.equal(query.mock.calls[0].arguments[1].bind.activityDate, '2026-10-22');
 
     query.mock.mockImplementation(async () => {
       throw new Error('connection lost');

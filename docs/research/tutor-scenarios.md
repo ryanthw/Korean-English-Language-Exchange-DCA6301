@@ -680,6 +680,7 @@ The recap is stored as JSON in `TutorSession.summary` and returned by `POST /api
 | `scenario` | Server: `TutorScenario` (`slug`, `titleEn`, `titleKo`), or `null` for free conversation |
 | `targetLanguage`, `proficiencyLevel` | Server: the session row |
 | `stats.learnerMessages`, `stats.xpEarned` | Server: `TutorSession.messageCount`, `xpEarned` |
+| `stats.bonusXp` | Server: the session bonus inside `xpEarned` (0 under 5 messages or at the daily cap), for the summary's XP split (task 072). Missing in recaps written before it |
 | `stats.durationMinutes` | Server: `endedAt − startedAt`, rounded |
 | `stats.corrections` | Server: count of this session's `TutorMessage.feedback` items by `type` |
 | `newVocabulary` | Server: the learner's `TutorVocabulary` rows in the session's language seen since it started (`lastSeenAt ≥ startedAt`), repeats included, up to 10, most recent first. `sessionId` is only where a word was first seen, so it would miss repeats |
@@ -711,6 +712,7 @@ A Korean-target café session for an English-native Beginner. Notes and tips are
     "learnerMessages": 12,
     "durationMinutes": 14,
     "xpEarned": 34,
+    "bonusXp": 10,
     "corrections": { "grammar": 3, "vocabulary": 1, "spelling": 1 }
   },
   "newVocabulary": [

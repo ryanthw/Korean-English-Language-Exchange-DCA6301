@@ -87,11 +87,18 @@ describe('cleanUsedTerms', () => {
 
 describe('buildVocabularyUpsert', () => {
   const at = new Date('2026-11-08T10:00:00Z');
-  const { sql, replacements } = buildVocabularyUpsert({ userId: 1, sessionId: 2, language: 'Korean', term: '잔', translation: 'cup', at });
+  const { sql, bind, replacements } = buildVocabularyUpsert({ userId: 1, sessionId: 2, language: 'Korean', term: '잔', translation: 'cup', at });
 
   it('starts a new term at timesSeen = 1 with its first session', () => {
-    assert.deepEqual(replacements.slice(0, 5), [1, 2, '잔', 'cup', 'Korean']);
-    assert.equal(replacements.length, (sql.match(/\?/g) ?? []).length);
+    assert.match(sql, /VALUES \(\$userId, \$sessionId, \$term, \$translation, \$language, 1, 0, \$at, \$at, \$at\)/);
+    assert.deepEqual(bind, { userId: 1, sessionId: 2, term: '잔', translation: 'cup', language: 'Korean', at });
+  });
+
+  it('passes the time as a bind value, not a replacement (UTC whatever the server zone, D6KELE-78)', () => {
+    assert.equal(replacements, undefined);
+    assert.doesNotMatch(sql, /\?/);
+    assert.ok(bind.at instanceof Date);
+    for (const name of sql.match(/\$\w+/g)) assert.ok(name.slice(1) in bind, `${name} has a bind value`);
   });
 
   it('on a repeat changes only timesSeen, lastSeenAt and updatedAt', () => {
@@ -122,6 +129,7 @@ describe('buildRecap (tutor-scenarios.md 5.1–5.2)', () => {
     session,
     scenario: { id: 3, slug: 'cafe-order-ko', title_en: 'Ordering at a café', title_ko: '카페에서 주문하기', systemPrompt: 'ROLE' },
     xpEarned: 34,
+    bonusXp: 10,
     endedAt: new Date('2026-11-08T10:14:20Z'),
     feedbackItems: [{ type: 'grammar' }, { type: 'grammar' }, { type: 'spelling' }],
     words: [{ id: 1, userId: 77, term: '사이즈', translation: 'size', timesSeen: 2, mastered: 1 }],
@@ -135,11 +143,17 @@ describe('buildRecap (tutor-scenarios.md 5.1–5.2)', () => {
       scenario: { slug: 'cafe-order-ko', titleEn: 'Ordering at a café', titleKo: '카페에서 주문하기' },
       targetLanguage: 'Korean',
       proficiencyLevel: 'Beginner',
-      stats: { learnerMessages: 12, durationMinutes: 14, xpEarned: 34, corrections: { grammar: 2, vocabulary: 0, spelling: 1 } },
+      stats: { learnerMessages: 12, durationMinutes: 14, xpEarned: 34, bonusXp: 10, corrections: { grammar: 2, vocabulary: 0, spelling: 1 } },
       newVocabulary: [{ term: '사이즈', translation: 'size', timesSeen: 2 }],
       commonMistakes: ai.commonMistakes,
       tips: ['Practice counters.'],
     });
+  });
+
+  it('defaults bonusXp to 0 when no bonus is passed (task 072)', () => {
+    const { bonusXp, ...rest } = base;
+    assert.equal(bonusXp, 10);
+    assert.equal(buildRecap({ ...rest, ai }).stats.bonusXp, 0);
   });
 
   it('has a null scenario for free conversation and at most 10 words', () => {
