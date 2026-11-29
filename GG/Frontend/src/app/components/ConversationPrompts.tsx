@@ -39,15 +39,15 @@ export function ConversationPrompts({
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.2 }}
-      className="bg-white border border-neutral-200 rounded-xl p-3 hover:border-violet-400 hover:shadow-sm transition-all"
+      className="bg-card border border-border rounded-xl p-3 hover:border-accent-purple/40 hover:shadow-sm transition-all"
     >
       <div className="flex items-start gap-2 mb-2">
         <span className="text-xl shrink-0" aria-hidden>
           {prompt.emoji}
         </span>
         <div className="flex-1 min-w-0">
-          <p className="text-sm text-neutral-900">{prompt.english}</p>
-          <p className="text-xs text-neutral-500 mt-0.5" lang="ko">
+          <p className="text-sm text-foreground">{prompt.english}</p>
+          <p className="text-xs text-muted-foreground mt-0.5" lang="ko">
             {prompt.korean}
           </p>
         </div>
@@ -57,7 +57,7 @@ export function ConversationPrompts({
           type="button"
           onClick={() => onSend(prompt.english)}
           aria-label={`${t('Send prompt', '프롬프트 보내기')}: ${prompt.english}`}
-          className="flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 bg-blue-600 text-white text-xs font-medium rounded-full hover:bg-blue-700 transition-colors"
+          className="flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 bg-accent-blue text-accent-blue-foreground text-xs font-medium rounded-full hover:bg-accent-blue/90 transition-colors"
         >
           <Send className="w-3 h-3" />
           {t('Send', '보내기')}
@@ -66,7 +66,7 @@ export function ConversationPrompts({
           type="button"
           onClick={() => onInsert(prompt.english)}
           aria-label={`${t('Edit prompt before sending', '보내기 전 편집')}: ${prompt.english}`}
-          className="flex items-center justify-center gap-1.5 px-3 py-1.5 bg-neutral-100 text-neutral-700 text-xs font-medium rounded-full hover:bg-neutral-200 transition-colors"
+          className="flex items-center justify-center gap-1.5 px-3 py-1.5 bg-muted text-foreground text-xs font-medium rounded-full hover:bg-muted-foreground/20 transition-colors"
         >
           <Edit3 className="w-3 h-3" />
           {t('Edit', '편집')}
@@ -86,8 +86,8 @@ export function ConversationPrompts({
             onClick={() => setActiveCategoryId(cat.id)}
             className={`shrink-0 px-3 py-1.5 rounded-full text-sm font-medium transition-colors flex items-center gap-1.5 ${
               active
-                ? 'bg-violet-600 text-white'
-                : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
+                ? 'bg-accent-purple text-accent-purple-foreground'
+                : 'bg-muted text-foreground hover:bg-muted-foreground/20'
             }`}
             aria-pressed={active}
           >
@@ -108,13 +108,13 @@ export function ConversationPrompts({
           className="max-w-md mx-auto"
         >
           <div className="text-center mb-5">
-            <div className="inline-flex items-center justify-center w-14 h-14 rounded-full bg-violet-50 text-violet-600 mb-3">
+            <div className="inline-flex items-center justify-center w-14 h-14 rounded-full bg-accent-purple-soft text-accent-purple mb-3">
               <Sparkles className="w-7 h-7" />
             </div>
-            <h3 className="font-semibold text-neutral-900 mb-1">
+            <h3 className="font-semibold text-foreground mb-1">
               {t(`Say hi to ${partnerName}!`, `${partnerName}님에게 인사해 보세요!`)}
             </h3>
-            <p className="text-sm text-neutral-600">
+            <p className="text-sm text-muted-foreground">
               {t(
                 'Pick a prompt below to break the ice — or just start typing.',
                 '아래 프롬프트로 대화를 시작하거나, 직접 입력하세요.'
@@ -140,15 +140,15 @@ export function ConversationPrompts({
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 16 }}
           transition={{ duration: 0.2 }}
-          className="border-t border-neutral-200 bg-neutral-50 max-h-[55vh] overflow-y-auto"
+          className="border-t border-border bg-muted/30 max-h-[55vh] overflow-y-auto"
           role="dialog"
           aria-label={t('Conversation prompts', '대화 프롬프트')}
         >
           <div className="px-4 py-3">
             <div className="flex items-center justify-between mb-2">
               <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-violet-600" />
-                <h4 className="text-sm font-semibold text-neutral-900">
+                <Sparkles className="w-4 h-4 text-accent-purple" />
+                <h4 className="text-sm font-semibold text-foreground">
                   {t('Conversation prompts', '대화 프롬프트')}
                 </h4>
               </div>
@@ -156,7 +156,7 @@ export function ConversationPrompts({
                 type="button"
                 onClick={onClose}
                 aria-label={t('Close prompts', '프롬프트 닫기')}
-                className="text-neutral-500 hover:text-neutral-900 p-1"
+                className="text-muted-foreground hover:text-foreground p-1"
               >
                 <X className="w-4 h-4" />
               </button>

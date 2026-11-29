@@ -87,11 +87,18 @@ describe('cleanUsedTerms', () => {
 
 describe('buildVocabularyUpsert', () => {
   const at = new Date('2026-11-08T10:00:00Z');
-  const { sql, replacements } = buildVocabularyUpsert({ userId: 1, sessionId: 2, language: 'Korean', term: '잔', translation: 'cup', at });
+  const { sql, bind, replacements } = buildVocabularyUpsert({ userId: 1, sessionId: 2, language: 'Korean', term: '잔', translation: 'cup', at });
 
   it('starts a new term at timesSeen = 1 with its first session', () => {
-    assert.deepEqual(replacements.slice(0, 5), [1, 2, '잔', 'cup', 'Korean']);
-    assert.equal(replacements.length, (sql.match(/\?/g) ?? []).length);
+    assert.match(sql, /VALUES \(\$userId, \$sessionId, \$term, \$translation, \$language, 1, 0, \$at, \$at, \$at\)/);
+    assert.deepEqual(bind, { userId: 1, sessionId: 2, term: '잔', translation: 'cup', language: 'Korean', at });
+  });
+
+  it('passes the time as a bind value, not a replacement (UTC whatever the server zone, D6KELE-78)', () => {
+    assert.equal(replacements, undefined);
+    assert.doesNotMatch(sql, /\?/);
+    assert.ok(bind.at instanceof Date);
+    for (const name of sql.match(/\$\w+/g)) assert.ok(name.slice(1) in bind, `${name} has a bind value`);
   });
 
   it('on a repeat changes only timesSeen, lastSeenAt and updatedAt', () => {

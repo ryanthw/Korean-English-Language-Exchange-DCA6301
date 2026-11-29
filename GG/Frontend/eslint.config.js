@@ -24,4 +24,9 @@ export default tseslint.config(
       'prefer-const': 'warn',
     },
   },
+  {
+    // Node dev scripts (e.g. scripts/check-contrast.mjs).
+    files: ['scripts/**/*.{js,mjs}'],
+    languageOptions: { ecmaVersion: 2022, globals: { ...globals.node } },
+  },
 );

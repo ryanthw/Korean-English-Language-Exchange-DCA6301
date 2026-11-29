@@ -9,8 +9,10 @@
     "build:zip": "npm run build && rm -f build.zip && (cd build && zip -r ../build.zip .)",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "verify": "npm run build && npm run typecheck",
-    "lint": "eslint ."
+    "test": "vitest run",
+    "verify": "npm run build && npm run test && npm run typecheck",
+    "lint": "eslint .",
+    "check:contrast": "node scripts/check-contrast.mjs"
   },
   "dependencies": {
     "@emotion/react": "11.14.0",
@@ -87,6 +89,7 @@
     "tailwindcss": "4.1.12",
     "typescript": "^5.7.3",
     "typescript-eslint": "^8.71.1",
-    "vite": "6.3.5"
+    "vite": "6.3.5",
+    "vitest": "4.1.12"
   }
 }

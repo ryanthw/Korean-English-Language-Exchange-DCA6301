@@ -1,7 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { motion } from 'motion/react';
-import { Calendar, ChevronLeft, ChevronRight, Clock, Loader2, Plus, Users } from 'lucide-react';
+import {
+  Calendar,
+  CalendarCheck,
+  CalendarPlus,
+  Check,
+  CheckCheck,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Loader2,
+  Plus,
+  UserRound,
+  Users,
+  type LucideIcon,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
@@ -18,6 +32,40 @@ import {
   gridTimeEndApi,
   nextDateIsoForWeekday,
 } from '@/lib/scheduleAvailability';
+import {
+  SCHEDULE_CELL_CLASS,
+  SCHEDULE_CELL_HIGHLIGHT_CLASS,
+  gridCellState,
+  modalCellState,
+  type ScheduleCellState,
+} from '@/lib/scheduleCellState';
+
+/** Legend swatch: same fill and icon as the cell, so the legend teaches the non-color cue too. */
+function CellLegendItem({ state, label }: { state: ScheduleCellState; label: string }) {
+  const Icon = CELL_ICON[state];
+  const fill = SCHEDULE_CELL_CLASS[state]
+    .split(' ')
+    .filter((c) => !c.startsWith('hover:'))
+    .join(' ');
+  return (
+    <div className="flex items-center gap-2">
+      <span className={`inline-flex size-4 shrink-0 items-center justify-center rounded ${fill} ${state === 'empty' ? 'border border-border' : ''}`}>
+        {Icon ? <Icon className="size-3" aria-hidden="true" /> : null}
+      </span>
+      <span className="text-muted-foreground">{label}</span>
+    </div>
+  );
+}
+
+/** Icon per cell state: the non-color cue (empty cells have none). */
+const CELL_ICON: Record<ScheduleCellState, LucideIcon | null> = {
+  empty: null,
+  free: Check,
+  meeting: CalendarCheck,
+  partner: UserRound,
+  both: CheckCheck,
+  selected: CalendarPlus,
+};
 
 interface Meeting {
   id: string;
@@ -379,18 +427,13 @@ export function Schedule() {
     return `${y}-${m}`;
   }, [weekStartDate]);
 
-  const modalCellClass = (day: string, time: string) => {
+  const modalCellStateOf = (day: string, time: string): ScheduleCellState => {
     const key = `${day}-${time}`;
-    const mine = myKeys.has(key);
-    const theirs = modalPartnerKeys.has(key);
-    const selected = modalSelectedDay === day && modalSelectedTime === time;
-    let cls = '';
-    if (mine && theirs) cls = 'bg-fuchsia-600 hover:bg-fuchsia-700';
-    else if (mine) cls = 'bg-blue-600 hover:bg-blue-700';
-    else if (theirs) cls = 'bg-amber-400 hover:bg-amber-500';
-    else cls = 'bg-neutral-100 hover:bg-neutral-200';
-    if (selected) return 'bg-red-600 hover:bg-red-700 ring-2 ring-red-300 ring-offset-1 ring-inset';
-    return cls;
+    return modalCellState(
+      myKeys.has(key),
+      modalPartnerKeys.has(key),
+      modalSelectedDay === day && modalSelectedTime === time,
+    );
   };
 
   const pickModalSlot = (day: string, time: string, showRecommendationToast = true) => {
@@ -585,11 +628,15 @@ export function Schedule() {
     return map;
   }, [meetings]);
 
+  // `day` stays the English key used for slot lookups; this is only what the user reads or hears.
+  const localizedDayName = (day: string) =>
+    language === 'ko' ? daysOfWeekKo[GRID_DAYS.indexOf(day as (typeof GRID_DAYS)[number])] || day : day;
+
   const meetingHoverLabel = (day: string, time: string) => {
     const entries = meetingBySlot.get(`${day}-${time}`) || [];
-    if (!entries.length) return `${day} ${time}`;
+    if (!entries.length) return `${localizedDayName(day)} ${time}: ${cellLabel(cellStateOf(day, time))}`;
     const names = [...new Set(entries.map((m) => m.partnerName).filter(Boolean))];
-    return `${day} ${time} • ${names
+    return `${localizedDayName(day)} ${time} • ${names
       .map((name) => t('Scheduled with', '예약 상대') + ` ${name}`)
       .join(', ')}`;
   };
@@ -624,25 +671,44 @@ export function Schedule() {
     return () => window.clearTimeout(timer);
   }, [highlightSlotKey, view]);
 
+  const cellStateOf = (day: string, time: string): ScheduleCellState =>
+    gridCellState(myKeys.has(`${day}-${time}`), meetingKeys.has(`${day}-${time}`));
+
   const cellClass = (day: string, time: string) => {
-    const key = `${day}-${time}`;
-    const mine = myKeys.has(key);
-    const hasMeeting = meetingKeys.has(key);
-    const isHighlightedSlot = highlightSlotKey === key;
-    if (hasMeeting) return 'bg-red-600 hover:bg-red-700';
-    if (mine) return isHighlightedSlot ? 'bg-blue-700 ring-2 ring-blue-300 ring-inset' : 'bg-blue-600 hover:bg-blue-700';
-    if (isHighlightedSlot) return 'bg-neutral-200 ring-2 ring-blue-300 ring-inset';
-    return 'bg-neutral-100 hover:bg-neutral-200';
+    const highlighted = highlightSlotKey === `${day}-${time}`;
+    return `${SCHEDULE_CELL_CLASS[cellStateOf(day, time)]}${highlighted ? ` ${SCHEDULE_CELL_HIGHLIGHT_CLASS}` : ''}`;
+  };
+
+  const cellLabel = (state: ScheduleCellState) => {
+    switch (state) {
+      case 'free':
+        return t('Available', '가능');
+      case 'meeting':
+        return t('Scheduled meeting', '예약된 미팅');
+      case 'partner':
+        return t('Partner available', '파트너 가능');
+      case 'both':
+        return t('Both available', '둘 다 가능');
+      case 'selected':
+        return t('Selected', '선택됨');
+      default:
+        return t('Not available', '불가');
+    }
+  };
+
+  const renderCellIcon = (state: ScheduleCellState) => {
+    const Icon = CELL_ICON[state];
+    return Icon ? <Icon className="mx-auto size-3 sm:size-3.5" aria-hidden="true" /> : null;
   };
 
   return (
-    <div className="size-full overflow-y-auto bg-neutral-50">
+    <div className="size-full overflow-y-auto bg-muted/30">
       <div className="max-w-5xl mx-auto p-2 sm:p-3">
         <div className="mb-3">
-          <h2 className="text-xl sm:text-2xl font-bold text-neutral-900 mb-1">
+          <h2 className="text-xl sm:text-2xl font-bold text-foreground mb-1">
             {t('Calls & meetings', '통화 · 미팅')}
           </h2>
-          <p className="text-neutral-600">
+          <p className="text-muted-foreground">
             {t('Manage availability, meetings, and call links', '가능 시간 · 미팅 · 통화 링크 관리')}
           </p>
         </div>
@@ -653,8 +719,8 @@ export function Schedule() {
             onClick={() => setView('availability')}
             className={`px-4 py-2 rounded-full text-xs sm:text-sm font-medium transition-colors ${
               view === 'availability'
-                ? 'bg-blue-600 text-white shadow-sm'
-                : 'bg-white text-neutral-800 border border-neutral-200 hover:bg-neutral-50'
+                ? 'bg-accent-blue text-accent-blue-foreground shadow-sm'
+                : 'bg-card text-foreground border border-border hover:bg-muted/50'
             }`}
           >
             <div className="flex items-center gap-2">
@@ -667,8 +733,8 @@ export function Schedule() {
             onClick={() => setView('meetings')}
             className={`px-4 py-2 rounded-full text-xs sm:text-sm font-medium transition-colors ${
               view === 'meetings'
-                ? 'bg-blue-600 text-white shadow-sm'
-                : 'bg-white text-neutral-800 border border-neutral-200 hover:bg-neutral-50'
+                ? 'bg-accent-blue text-accent-blue-foreground shadow-sm'
+                : 'bg-card text-foreground border border-border hover:bg-muted/50'
             }`}
           >
             <div className="flex items-center gap-2">
@@ -678,16 +744,16 @@ export function Schedule() {
           </button>
         </div>
 
-        <div className="mb-3 flex items-center justify-between rounded-xl border border-neutral-200 bg-white px-3 py-2">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-y-1 rounded-xl border border-border bg-card px-3 py-2">
           <button
             type="button"
             onClick={() => setWeekOffset((prev) => prev - 1)}
-            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm text-neutral-700 hover:bg-neutral-100"
+            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm text-foreground hover:bg-muted"
           >
             <ChevronLeft className="w-4 h-4" />
             {t('Prev week', '이전 주')}
           </button>
-          <div className="text-xs sm:text-sm font-medium text-neutral-800 opacity-0 select-none">{weekRangeLabel}</div>
+          <div className="hidden sm:block text-xs sm:text-sm font-medium text-foreground opacity-0 select-none">{weekRangeLabel}</div>
           <div className="flex items-center gap-1">
             <input
               type="month"
@@ -704,13 +770,13 @@ export function Schedule() {
                 const diffWeeks = Math.round((targetMonday.getTime() - baseMonday.getTime()) / ONE_WEEK_MS);
                 setWeekOffset(diffWeeks);
               }}
-              className="rounded-md border border-neutral-200 px-2 py-1 text-xs sm:text-sm text-neutral-700"
+              className="rounded-md border border-border px-2 py-1 text-xs sm:text-sm text-foreground"
               aria-label={t('Jump to month', '월 이동')}
             />
             <button
               type="button"
               onClick={() => setWeekOffset((prev) => prev + 1)}
-              className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm text-neutral-700 hover:bg-neutral-100"
+              className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm text-foreground hover:bg-muted"
             >
               {t('Next week', '다음 주')}
               <ChevronRight className="w-4 h-4" />
@@ -722,11 +788,11 @@ export function Schedule() {
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            className="bg-white rounded-2xl border border-neutral-200 p-3"
+            className="bg-card rounded-2xl border border-border p-3"
           >
             <div className="mb-3 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
               <div>
-                <h3 className="font-semibold text-neutral-900 mb-1">
+                <h3 className="font-semibold text-foreground mb-1">
                   {t('Set Your Available Times', '가능한 시간 설정')}
                 </h3>
               </div>
@@ -735,14 +801,14 @@ export function Schedule() {
                   type="button"
                   disabled={availStatus !== 'ready' || !userId}
                   onClick={openScheduleModal}
-                  className="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 disabled:opacity-50 inline-flex items-center gap-2"
+                  className="px-4 py-2 rounded-lg bg-accent-blue text-accent-blue-foreground text-sm font-medium hover:bg-accent-blue/90 disabled:opacity-50 inline-flex items-center gap-2"
                 >
                   <Plus className="w-4 h-4" />
                   {t('Schedule a meeting', '미팅 예약하기')}
                 </button>
               </div>
             </div>
-            <p className="mb-3 text-xs sm:text-sm text-neutral-600 text-center">
+            <p className="mb-3 text-xs sm:text-sm text-muted-foreground text-center">
               {weekRangeLabel}
             </p>
 
@@ -750,18 +816,18 @@ export function Schedule() {
               {/* The grid is editable only once loaded: edits made before that would never save (task 038 review). */}
               {loadAvail || availStatus === 'idle' ? (
                 <div className="flex justify-center py-12">
-                  <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
+                  <Loader2 className="w-8 h-8 animate-spin text-accent-blue" />
                 </div>
               ) : availStatus === 'error' ? (
                 // No grid: an empty one would read as "no availability" and could be saved over it (task 038, D1).
                 <div role="alert" className="flex flex-col items-center gap-3 py-12 px-4 text-center">
-                  <p className="text-sm text-neutral-700">
+                  <p className="text-sm text-foreground">
                     {t('Could not load your availability.', '내 일정을 불러오지 못했습니다.')}
                   </p>
                   <button
                     type="button"
                     onClick={() => void loadMine()}
-                    className="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700"
+                    className="px-4 py-2 rounded-lg bg-accent-blue text-accent-blue-foreground text-sm font-medium hover:bg-accent-blue/90"
                   >
                     {t('Retry', '다시 시도')}
                   </button>
@@ -770,16 +836,16 @@ export function Schedule() {
                 <table className="w-full border-separate border-spacing-0 table-fixed">
                   <thead>
                     <tr>
-                      <th className="px-2 py-1 text-left text-xs font-medium text-neutral-700 border-b border-neutral-200 bg-[#f8f9fa]">
+                      <th className="px-2 py-1 text-left text-xs font-medium text-foreground border-b border-border bg-muted/30">
                         {t('Time', '시간')}
                       </th>
                       {weekDays.map((day, index) => (
                         <th
                           key={day.dayName}
-                          className="px-1 py-1 text-center text-xs font-medium text-neutral-700 border-b border-neutral-200 bg-[#f8f9fa]"
+                          className="px-1 py-1 text-center text-xs font-medium text-foreground border-b border-border bg-muted/30"
                         >
                           <div>{language === 'ko' ? daysOfWeekKo[index] : day.dayName.slice(0, 3)}</div>
-                          <div className="text-[10px] font-normal text-neutral-500">{day.monthDay}</div>
+                          <div className="text-[10px] font-normal text-muted-foreground">{day.monthDay}</div>
                         </th>
                       ))}
                     </tr>
@@ -787,11 +853,11 @@ export function Schedule() {
                   <tbody>
                     {GRID_HOURS.map((time) => (
                       <tr key={time}>
-                        <td className="px-2 py-1 text-xs text-neutral-600 border-b border-neutral-200 whitespace-nowrap bg-white">
+                        <td className="px-2 py-1 text-xs text-muted-foreground border-b border-border whitespace-nowrap bg-card">
                           {time}
                         </td>
                         {weekDays.map((day) => (
-                          <td key={`${day.dayName}-${time}`} className="p-0.5 border-b border-neutral-200 bg-white">
+                          <td key={`${day.dayName}-${time}`} className="p-0.5 border-b border-border bg-card">
                             {(() => {
                               const slotMeetings = meetingBySlot.get(`${day.dayName}-${time}`) || [];
                               const hasMeeting = slotMeetings.length > 0;
@@ -851,8 +917,9 @@ export function Schedule() {
                               }}
                               className={`group w-full h-5 sm:h-6 rounded transition-colors cursor-pointer relative ${cellClass(day.dayName, time)}`}
                             >
+                              {renderCellIcon(cellStateOf(day.dayName, time))}
                               {hasMeeting ? (
-                                <span className="pointer-events-none absolute left-1/2 top-0 z-20 hidden -translate-x-1/2 -translate-y-full rounded bg-neutral-900 px-2 py-1 text-[10px] text-white shadow-md group-hover:block whitespace-nowrap">
+                                <span className="pointer-events-none absolute left-1/2 top-0 z-20 hidden -translate-x-1/2 -translate-y-full rounded bg-foreground px-2 py-1 text-[10px] text-background shadow-md group-hover:block whitespace-nowrap">
                                   {[...new Set(slotMeetings.map((m) => m.partnerName).filter(Boolean))]
                                     .map((name) => `${t('With', '상대')}: ${name}`)
                                     .join(' | ')}
@@ -871,18 +938,9 @@ export function Schedule() {
             </div>
 
             <div className="mt-3 flex flex-wrap items-center gap-3 text-xs sm:text-sm">
-              <div className="flex items-center gap-2">
-                <div className="w-4 h-4 bg-blue-600 rounded" />
-                <span className="text-neutral-600">{t('Available (click to schedule)', '가능 (클릭해 미팅 예약)')}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <div className="w-4 h-4 bg-red-600 rounded" />
-                <span className="text-neutral-600">{t('Scheduled meeting', '예약된 미팅')}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <div className="w-4 h-4 bg-neutral-100 rounded border border-neutral-200" />
-                <span className="text-neutral-600">{t('Not available', '불가')}</span>
-              </div>
+              <CellLegendItem state="free" label={t('Available (click to schedule)', '가능 (클릭해 미팅 예약)')} />
+              <CellLegendItem state="meeting" label={t('Scheduled meeting', '예약된 미팅')} />
+              <CellLegendItem state="empty" label={t('Not available', '불가')} />
             </div>
 
           </motion.div>
@@ -897,7 +955,7 @@ export function Schedule() {
             <button
               type="button"
               onClick={openScheduleModal}
-              className="w-full bg-blue-600 text-white py-3 rounded-lg text-sm font-medium hover:bg-blue-700 flex items-center justify-center gap-2"
+              className="w-full bg-accent-blue text-accent-blue-foreground py-3 rounded-lg text-sm font-medium hover:bg-accent-blue/90 flex items-center justify-center gap-2"
             >
               <Plus className="w-5 h-5" />
               {t('Schedule New Call/Meeting', '새 통화/미팅 예약')}
@@ -907,10 +965,10 @@ export function Schedule() {
               <div
                 key={meeting.id}
                 id={`meeting-card-${meeting.id}`}
-                className={`bg-white rounded-2xl border p-4 transition-all ${
+                className={`bg-card rounded-2xl border p-4 transition-all ${
                   highlightMeetingId === meeting.id
-                    ? 'border-red-400 ring-2 ring-red-200'
-                    : 'border-neutral-200 hover:border-blue-300'
+                    ? 'border-destructive ring-2 ring-destructive/30'
+                    : 'border-border hover:border-accent-blue/40'
                 }`}
                 role="button"
                 tabIndex={0}
@@ -942,15 +1000,15 @@ export function Schedule() {
               >
                 <div className="flex items-start justify-between mb-3">
                   <div>
-                    <h3 className="font-semibold text-neutral-900 mb-1">{meeting.partnerName}</h3>
-                    <p className="text-sm text-neutral-600">{meeting.topic}</p>
+                    <h3 className="font-semibold text-foreground mb-1">{meeting.partnerName}</h3>
+                    <p className="text-sm text-muted-foreground">{meeting.topic}</p>
                   </div>
-                  <div className="flex items-center gap-2 text-sm text-blue-600">
+                  <div className="flex items-center gap-2 text-sm text-accent-blue">
                     <Users className="w-4 h-4" />
                     <span>{t('1-on-1', '1:1')}</span>
                   </div>
                 </div>
-                <div className="flex items-center gap-3 text-xs sm:text-sm text-neutral-600">
+                <div className="flex items-center gap-3 text-xs sm:text-sm text-muted-foreground">
                   <div className="flex items-center gap-2">
                     <Calendar className="w-4 h-4" />
                     <span>{formatMeetingDate(meeting.date, language)}</span>
@@ -966,7 +1024,7 @@ export function Schedule() {
                   <Link
                     to={`/call/${meeting.id}`}
                     onClick={(e) => e.stopPropagation()}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-accent-green px-3 py-2 text-xs font-semibold text-accent-green-foreground hover:bg-accent-green/90"
                   >
                     {t('Join in-app call', '앱 내 통화 참여')}
                   </Link>
@@ -976,8 +1034,8 @@ export function Schedule() {
 
             {meetings.length === 0 && (
               <div className="text-center py-12">
-                <Calendar className="w-16 h-16 text-neutral-300 mx-auto mb-4" />
-                <p className="text-neutral-600">
+                <Calendar className="w-16 h-16 text-muted-foreground/30 mx-auto mb-4" />
+                <p className="text-muted-foreground">
                   {t('No scheduled meetings yet', '예정된 미팅이 없습니다')}
                 </p>
               </div>
@@ -986,11 +1044,11 @@ export function Schedule() {
         )}
 
         {showScheduleModal && (
-            <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-3 sm:p-4 z-50 overflow-y-auto">
+            <div className="fixed inset-0 bg-overlay flex items-center justify-center p-3 sm:p-4 z-50 overflow-y-auto">
             <motion.div
               initial={{ scale: 0.9, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
-              className="bg-white rounded-2xl p-3 sm:p-4 max-w-5xl w-full max-h-[90vh] overflow-y-auto my-auto shadow-xl"
+              className="bg-card rounded-2xl p-3 sm:p-4 max-w-5xl w-full max-h-[90vh] overflow-y-auto my-auto shadow-xl"
               onKeyDown={(e) => {
                 if (e.key !== 'Enter') return;
                 if (
@@ -1007,12 +1065,12 @@ export function Schedule() {
                 void submitScheduleMeeting();
               }}
             >
-              <h3 className="text-xl font-bold text-neutral-900 mb-1">
+              <h3 className="text-xl font-bold text-foreground mb-1">
                 {t('Schedule Call/Meeting', '통화/미팅 예약')}
               </h3>
               <div className="space-y-4 mt-4">
                 <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-2">
+                  <label className="block text-sm font-medium text-foreground mb-2">
                     {t('Partner', '파트너')}
                   </label>
                   <select
@@ -1022,7 +1080,7 @@ export function Schedule() {
                       setModalSelectedDay(null);
                       setModalSelectedTime(null);
                     }}
-                    className="w-full max-w-md px-3 py-2.5 rounded-lg border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full max-w-md px-3 py-2.5 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue"
                   >
                     <option value="">{t('— Select friend —', '— 친구 선택 —')}</option>
                     {friends.map((f) => (
@@ -1032,13 +1090,13 @@ export function Schedule() {
                     ))}
                   </select>
                   {!friends.length ? (
-                    <p className="text-xs text-amber-700 mt-1">
+                    <p className="text-xs text-accent-gold mt-1">
                       {t('Add friends first to schedule a meeting.', '미팅을 잡으려면 먼저 친구를 추가하세요.')}
                     </p>
                   ) : null}
                   {modalPartnerId && !loadModalPartner && modalPartnerError ? (
                     <div role="alert" className="flex flex-wrap items-center gap-2 mt-1">
-                      <p className="text-xs text-red-700">
+                      <p className="text-xs text-destructive">
                         {t(
                           "Could not load this friend's availability.",
                           '상대의 가능 시간을 불러오지 못했습니다.'
@@ -1047,13 +1105,13 @@ export function Schedule() {
                       <button
                         type="button"
                         onClick={() => setModalPartnerRetry((n) => n + 1)}
-                        className="text-xs font-medium text-blue-600 hover:text-blue-700 underline"
+                        className="text-xs font-medium text-accent-blue hover:text-accent-blue/80 underline"
                       >
                         {t('Retry', '다시 시도')}
                       </button>
                     </div>
                   ) : modalPartnerId && !loadModalPartner && !modalPartnerKeys.size ? (
-                    <p className="text-xs text-amber-700 mt-1">
+                    <p className="text-xs text-accent-gold mt-1">
                       {t(
                         'No availability from this friend yet — ask them to save times on Schedule.',
                         '상대의 가능 시간이 없습니다. 상대에게 일정 탭에서 저장을 요청하세요.'
@@ -1062,25 +1120,25 @@ export function Schedule() {
                   ) : null}
                 </div>
 
-                <div className="overflow-x-auto rounded-xl border border-neutral-200">
+                <div className="overflow-x-auto rounded-xl border border-border">
                   {loadAvail || loadModalPartner ? (
                     <div className="flex justify-center py-12">
-                      <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
+                      <Loader2 className="w-8 h-8 animate-spin text-accent-blue" />
                     </div>
                   ) : (
                     <table className="w-full border-collapse min-w-[600px]">
                       <thead>
                         <tr>
-                          <th className="px-2 py-0.5 text-left text-xs font-medium text-neutral-700 border-b bg-neutral-50">
+                          <th className="px-2 py-0.5 text-left text-xs font-medium text-foreground border-b bg-muted/30">
                             {t('Time', '시간')}
                           </th>
                           {weekDays.map((day, index) => (
                             <th
                               key={day.dayName}
-                              className="px-1 py-0.5 text-center text-xs font-medium text-neutral-700 border-b bg-neutral-50"
+                              className="px-1 py-0.5 text-center text-xs font-medium text-foreground border-b bg-muted/30"
                             >
                               <div>{language === 'ko' ? daysOfWeekKo[index] : day.dayName.slice(0, 3)}</div>
-                              <div className="text-[10px] font-normal text-neutral-500">{day.monthDay}</div>
+                              <div className="text-[10px] font-normal text-muted-foreground">{day.monthDay}</div>
                             </th>
                           ))}
                         </tr>
@@ -1088,7 +1146,7 @@ export function Schedule() {
                       <tbody>
                         {GRID_HOURS.map((time) => (
                           <tr key={time}>
-                            <td className="px-2 py-0.5 text-xs text-neutral-600 border-b whitespace-nowrap">
+                            <td className="px-2 py-0.5 text-xs text-muted-foreground border-b whitespace-nowrap">
                               {time}
                             </td>
                             {weekDays.map((day) => (
@@ -1104,8 +1162,11 @@ export function Schedule() {
                                     if (isDraggingModalSlot) pickModalSlot(day.dayName, time, false);
                                   }}
                                   onMouseUp={() => setIsDraggingModalSlot(false)}
-                                  className={`w-full h-5 sm:h-6 rounded transition-colors cursor-pointer ${modalCellClass(day.dayName, time)}`}
-                                />
+                                  aria-label={`${localizedDayName(day.dayName)} ${time}: ${cellLabel(modalCellStateOf(day.dayName, time))}`}
+                                  className={`w-full h-5 sm:h-6 rounded transition-colors cursor-pointer ${SCHEDULE_CELL_CLASS[modalCellStateOf(day.dayName, time)]}`}
+                                >
+                                  {renderCellIcon(modalCellStateOf(day.dayName, time))}
+                                </button>
                               </td>
                             ))}
                           </tr>
@@ -1116,24 +1177,16 @@ export function Schedule() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm">
-                  <div className="flex items-center gap-2">
-                    <div className="w-3.5 h-3.5 bg-blue-600 rounded shrink-0" />
-                    <span className="text-neutral-600">{t('You', '나')}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <div className="w-3.5 h-3.5 bg-amber-400 rounded shrink-0" />
-                    <span className="text-neutral-600">{t('Partner', '파트너')}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <div className="w-3.5 h-3.5 bg-fuchsia-600 rounded shrink-0" />
-                    <span className="text-neutral-600">
-                      {t('Both free is recommended, but any slot can be selected', '둘 다 가능 시간 추천, 다른 시간도 선택 가능')}
-                    </span>
-                  </div>
+                  <CellLegendItem state="free" label={t('You', '나')} />
+                  <CellLegendItem state="partner" label={t('Partner', '파트너')} />
+                  <CellLegendItem
+                    state="both"
+                    label={t('Both free is recommended, but any slot can be selected', '둘 다 가능 시간 추천, 다른 시간도 선택 가능')}
+                  />
                 </div>
 
                 {modalSelectedDay && modalSelectedTime ? (
-                  <p className="text-sm text-neutral-700">
+                  <p className="text-sm text-foreground">
                     {t('Selected:', '선택:')}{' '}
                     <span className="font-medium">
                       {language === 'ko'
@@ -1146,7 +1199,7 @@ export function Schedule() {
                 ) : null}
 
                 <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-2">
+                  <label className="block text-sm font-medium text-foreground mb-2">
                     {t('Topic (optional)', '주제 (선택)')}
                   </label>
                   <input
@@ -1154,7 +1207,7 @@ export function Schedule() {
                     value={modalTopic}
                     onChange={(e) => setModalTopic(e.target.value)}
                     placeholder={t('e.g., Conversation practice', '예: 회화 연습')}
-                    className="w-full px-3 py-2.5 rounded-lg border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3 py-2.5 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue"
                   />
                 </div>
               </div>
@@ -1163,7 +1216,7 @@ export function Schedule() {
                   type="button"
                   disabled={scheduling}
                   onClick={() => setShowScheduleModal(false)}
-                  className="flex-1 bg-neutral-200 text-neutral-900 py-3 rounded-lg font-medium hover:bg-neutral-300 disabled:opacity-50"
+                  className="flex-1 bg-muted text-foreground py-3 rounded-lg font-medium hover:bg-muted-foreground/30 disabled:opacity-50"
                 >
                   {t('Cancel', '취소')}
                 </button>
@@ -1178,7 +1231,7 @@ export function Schedule() {
                     !friends.length
                   }
                   onClick={submitScheduleMeeting}
-                  className="flex-1 bg-blue-600 text-white py-3 rounded-lg font-medium hover:bg-blue-700 disabled:opacity-50 inline-flex items-center justify-center gap-2"
+                  className="flex-1 bg-accent-blue text-accent-blue-foreground py-3 rounded-lg font-medium hover:bg-accent-blue/90 disabled:opacity-50 inline-flex items-center justify-center gap-2"
                 >
                   {scheduling ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
                   {t('Schedule', '예약')}

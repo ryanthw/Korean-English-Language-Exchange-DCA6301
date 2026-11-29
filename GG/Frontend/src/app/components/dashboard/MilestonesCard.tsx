@@ -5,8 +5,10 @@ import { useLanguage } from '../../context/LanguageContext';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '../ui/card';
-import { Progress } from '../ui/progress';
 import { Skeleton } from '../ui/skeleton';
+import { FadeIn } from '../motion/FadeIn';
+import { PRESS_CLASS } from '../motion/motionPresets';
+import { AnimatedProgress } from '../motion/AnimatedProgress';
 import { DashboardEmptyState } from './DashboardEmptyState';
 import { useEmptyStateCopy } from './emptyStates';
 import { formatNumber } from './learningStats';
@@ -95,7 +97,7 @@ export function MilestonesCard({ data, loading }: MilestonesCardProps) {
                           {progress} / {goal}
                         </span>
                       </div>
-                      <Progress
+                      <AnimatedProgress
                         value={badgeProgressPercent(b.progress, b.goal)}
                         aria-label={t(`${b.name}: ${progress} of ${goal}`, `${b.name}: ${goal}개 중 ${progress}개`)}
                       />
@@ -115,12 +117,12 @@ export function MilestonesCard({ data, loading }: MilestonesCardProps) {
       <CardHeader className="pt-5">
         <CardTitle className="font-semibold">{t('Milestones', '마일스톤')}</CardTitle>
         <CardAction className="flex">
-          <Button asChild variant="link" size="sm" className="h-auto p-0 leading-none">
+          <Button asChild variant="link" size="sm" className={`h-auto p-0 leading-none ${PRESS_CLASS}`}>
             <Link to="/games/profile">{t('View all badges', '모든 배지 보기')}</Link>
           </Button>
         </CardAction>
       </CardHeader>
-      <CardContent className="pb-5">{body}</CardContent>
+      <CardContent className="pb-5">{loading ? body : <FadeIn>{body}</FadeIn>}</CardContent>
     </Card>
   );
 }

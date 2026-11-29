@@ -3,6 +3,7 @@ import { TrendingUp } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Skeleton } from '../ui/skeleton';
+import { FadeIn } from '../motion/FadeIn';
 import { ToggleGroup, ToggleGroupItem } from '../ui/toggle-group';
 import { useIsMobile } from '../ui/use-mobile';
 import { DashboardEmptyState } from './DashboardEmptyState';
@@ -109,7 +110,7 @@ export function TrendsChart({ data, loading, range, onRangeChange }: TrendsChart
       </CardHeader>
       {/* min-h is the loaded body's height (chart h-56 + gap + one-line summary + pb-5),
           so the empty state doesn't make the card jump. */}
-      <CardContent className="grid min-h-[280px] pb-5">{body}</CardContent>
+      <CardContent className="grid min-h-[280px] pb-5">{isLoading ? body : <FadeIn className="grid">{body}</FadeIn>}</CardContent>
     </Card>
   );
 }

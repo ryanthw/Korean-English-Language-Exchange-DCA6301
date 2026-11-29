@@ -125,8 +125,8 @@ export function Discover() {
   if (!userId) {
     return (
       <div className="size-full flex items-center justify-center p-6">
-        <p className="text-neutral-600 text-center">
-          <Link to="/login" className="text-violet-600 font-medium hover:underline">
+        <p className="text-muted-foreground text-center">
+          <Link to="/login" className="text-accent-purple font-medium hover:underline">
             {t('Sign in', '로그인')}
           </Link>{' '}
           {t('to discover partners.', '하고 파트너를 찾아보세요.')}
@@ -137,8 +137,8 @@ export function Discover() {
 
   if (loading) {
     return (
-      <div className="size-full flex flex-col items-center justify-center p-6 gap-3 text-neutral-600">
-        <Loader2 className="w-8 h-8 animate-spin text-violet-600" />
+      <div className="size-full flex flex-col items-center justify-center p-6 gap-3 text-muted-foreground">
+        <Loader2 className="w-8 h-8 animate-spin text-accent-purple" />
         <p className="text-sm">{t('Loading partners…', '파트너 불러오는 중…')}</p>
       </div>
     );
@@ -149,11 +149,11 @@ export function Discover() {
     return (
       <div className="size-full flex items-center justify-center p-6">
         <div className="max-w-md w-full text-center space-y-4">
-          <div className="inline-flex rounded-full bg-violet-100 p-3 mx-auto">
-            <Sparkles className="w-8 h-8 text-violet-600" aria-hidden />
+          <div className="inline-flex rounded-full bg-accent-purple-soft p-3 mx-auto">
+            <Sparkles className="w-8 h-8 text-accent-purple" aria-hidden />
           </div>
-          <p className="text-neutral-900 font-semibold text-lg leading-snug">{gateTitle}</p>
-          <p className="text-sm text-neutral-600 leading-relaxed">
+          <p className="text-foreground font-semibold text-lg leading-snug">{gateTitle}</p>
+          <p className="text-sm text-muted-foreground leading-relaxed">
             {t(
               'Finish creating your profile with languages, level, and interests so we can show you good matches.',
               '언어, 레벨, 관심사를 입력해 프로필을 완성하면 맞는 파트너를 보여 드려요.'
@@ -162,7 +162,7 @@ export function Discover() {
           <div className="pt-1">
             <Link
               to="/edit-profile"
-              className="inline-flex items-center justify-center rounded-xl bg-violet-600 text-white px-6 py-3 text-sm font-semibold hover:bg-violet-700 shadow-md"
+              className="inline-flex items-center justify-center rounded-xl bg-accent-purple text-accent-purple-foreground px-6 py-3 text-sm font-semibold hover:bg-accent-purple/90 shadow-md"
             >
               {t('Complete profile', '프로필 완성하기')}
             </Link>
@@ -175,11 +175,11 @@ export function Discover() {
   if (loadError && !partners.length) {
     return (
       <div className="size-full flex flex-col items-center justify-center p-6 gap-3">
-        <p className="text-neutral-600 text-center text-sm">{loadError}</p>
+        <p className="text-muted-foreground text-center text-sm">{loadError}</p>
         <button
           type="button"
           onClick={() => load()}
-          className="text-violet-600 text-sm font-medium hover:underline"
+          className="text-accent-purple text-sm font-medium hover:underline"
         >
           {t('Retry', '다시 시도')}
         </button>
@@ -191,13 +191,13 @@ export function Discover() {
     return (
       <div className="size-full flex items-center justify-center p-6">
         <div className="text-center max-w-sm">
-          <p className="text-neutral-600 mb-4">
+          <p className="text-muted-foreground mb-4">
             {t('No more partners to show right now.', '지금 보여줄 파트너가 없어요.')}
           </p>
           <button
             type="button"
             onClick={() => load()}
-            className="text-violet-600 text-sm font-medium hover:underline"
+            className="text-accent-purple text-sm font-medium hover:underline"
           >
             {t('Refresh', '새로고침')}
           </button>
@@ -209,11 +209,11 @@ export function Discover() {
   const sharedInterests = currentPartner.interests.filter((interest) => myInterests.has(interest));
 
   return (
-    <div className="size-full flex flex-col items-center justify-center p-6 bg-white">
+    <div className="size-full flex flex-col items-center justify-center p-6 bg-card">
       <div className="w-full max-w-md mb-4">
-        <p className="text-center text-sm text-neutral-600">
+        <p className="text-center text-sm text-muted-foreground">
           <span className="inline-flex items-center gap-1.5">
-            <Sparkles className="w-4 h-4 text-violet-500 shrink-0" />
+            <Sparkles className="w-4 h-4 text-accent-purple shrink-0" />
             <span>
               {t(`Requests sent: ${requestsSent}`, `보낸 요청: ${requestsSent}개`)}
             </span>
@@ -230,8 +230,8 @@ export function Discover() {
           transition={{ duration: 0.3 }}
           className="w-full max-w-sm"
         >
-          <div className="bg-white rounded-3xl border border-neutral-200 overflow-hidden shadow-lg">
-            <div className="bg-gradient-to-br from-violet-600 via-indigo-600 to-blue-600 p-5 sm:p-6 text-center">
+          <div className="bg-card rounded-3xl border border-border overflow-hidden shadow-lg">
+            <div className="bg-gradient-to-br from-accent-purple to-accent-blue p-5 sm:p-6 text-center">
               <div className="mb-3 flex justify-center">
                 <UserAvatar
                   seed={currentPartner.id}
@@ -239,14 +239,14 @@ export function Discover() {
                   profileImage={currentPartner.profileImage}
                   nativeLanguage={currentPartner.nativeLanguage}
                   size="xl"
-                  className="border-4 border-white/40 shadow-md"
+                  className="border-4 border-accent-blue-foreground/40 shadow-md"
                 />
               </div>
-              <h3 className="text-lg font-bold text-white mb-0.5">{currentPartner.name}</h3>
-              <p className="text-white/85 text-xs font-medium mb-0.5">
+              <h3 className="text-lg font-bold text-accent-blue-foreground mb-0.5">{currentPartner.name}</h3>
+              <p className="text-accent-blue-foreground/85 text-xs font-medium mb-0.5">
                 {t('Game level', '게임 레벨')}: {currentPartner.gameLevel ?? '—'}
               </p>
-              <div className="flex items-center justify-center gap-2 text-white/90 text-xs">
+              <div className="flex items-center justify-center gap-2 text-accent-blue-foreground/90 text-xs">
                 <span>{currentPartner.nativeLanguage}</span>
                 <span>↔</span>
                 <span>{currentPartner.learningLanguage}</span>
@@ -255,12 +255,12 @@ export function Discover() {
 
             <div className="p-4 space-y-3">
               <div>
-                <div className="text-xs font-medium text-neutral-500 mb-1 uppercase">{t('Language level', '언어 레벨')}</div>
-                <div className="text-sm text-neutral-900">{levelLabel(currentPartner.level)}</div>
+                <div className="text-xs font-medium text-muted-foreground mb-1 uppercase">{t('Language level', '언어 레벨')}</div>
+                <div className="text-sm text-foreground">{levelLabel(currentPartner.level)}</div>
               </div>
 
               <div>
-                <div className="text-xs font-medium text-neutral-500 mb-2">
+                <div className="text-xs font-medium text-muted-foreground mb-2">
                   {t('GAME PROFILE', '게임 프로필')}
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
@@ -268,26 +268,26 @@ export function Discover() {
                     (currentPartner.topBadges || []).slice(0, 3).map((icon, idx) => (
                       <span
                         key={`${currentPartner.id}-badge-${idx}`}
-                        className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-amber-100 text-sm"
+                        className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-accent-gold-soft text-sm"
                         title={t('Top badge', '대표 배지')}
                       >
                         {icon}
                       </span>
                     ))
                   ) : (
-                    <span className="text-xs text-neutral-500">{t('No badges yet', '아직 배지 없음')}</span>
+                    <span className="text-xs text-muted-foreground">{t('No badges yet', '아직 배지 없음')}</span>
                   )}
                 </div>
                 <Link
                   to={`/games/profile/${currentPartner.id}`}
-                  className="mt-2 inline-flex text-xs font-semibold text-violet-700 hover:text-violet-800"
+                  className="mt-2 inline-flex text-xs font-semibold text-accent-purple hover:text-accent-purple/80"
                 >
                   {t('View games profile', '게임 프로필 보기')}
                 </Link>
               </div>
 
               <div>
-                <div className="text-xs font-medium text-neutral-500 mb-2 uppercase">{t('Interests', '관심사')}</div>
+                <div className="text-xs font-medium text-muted-foreground mb-2 uppercase">{t('Interests', '관심사')}</div>
                 <div className="flex flex-wrap gap-2">
                   {currentPartner.interests.length ? (
                     currentPartner.interests.map((interest) => (
@@ -295,8 +295,8 @@ export function Discover() {
                         key={interest}
                         className={`px-3 py-1 rounded-full text-xs font-medium ${
                           sharedInterests.includes(interest)
-                            ? 'bg-blue-100 text-blue-700'
-                            : 'bg-neutral-100 text-neutral-700'
+                            ? 'bg-accent-blue-soft text-accent-blue'
+                            : 'bg-muted text-foreground'
                         }`}
                       >
                         {interest}
@@ -304,19 +304,19 @@ export function Discover() {
                       </span>
                     ))
                   ) : (
-                    <span className="text-sm text-neutral-500">—</span>
+                    <span className="text-sm text-muted-foreground">—</span>
                   )}
                 </div>
               </div>
 
               <div>
-                <div className="text-xs font-medium text-neutral-500 mb-2 uppercase">{t('Bio', '소개')}</div>
-                <p className="text-sm text-neutral-700 whitespace-pre-wrap">{currentPartner.bio}</p>
+                <div className="text-xs font-medium text-muted-foreground mb-2 uppercase">{t('Bio', '자기소개')}</div>
+                <p className="text-sm text-foreground whitespace-pre-wrap">{currentPartner.bio}</p>
               </div>
 
               {sharedInterests.length > 0 && (
-                <div className="bg-sky-50 rounded-xl p-3 border border-sky-100">
-                  <p className="text-sm text-sky-900 text-center">
+                <div className="bg-info-soft rounded-xl p-3 border border-border">
+                  <p className="text-sm text-foreground text-center">
                     ❤️{' '}
                     {language === 'ko'
                       ? `공통 관심사가 ${sharedInterests.length}개 있어요!`
@@ -340,9 +340,9 @@ export function Discover() {
           disabled={currentIndex === 0 || sendingRequest}
           aria-label={t('Undo last swipe', '되돌리기')}
           title={t('Undo last swipe', '되돌리기')}
-          className="w-12 h-12 rounded-full bg-white border-2 border-neutral-300 flex items-center justify-center shadow-md hover:border-amber-400 transition-colors disabled:opacity-40"
+          className="w-12 h-12 rounded-full bg-card border-2 border-border flex items-center justify-center shadow-md hover:border-accent-gold transition-colors disabled:opacity-40"
         >
-          <RotateCcw className="w-5 h-5 text-amber-600" />
+          <RotateCcw className="w-5 h-5 text-accent-gold" />
         </motion.button>
 
         <motion.button
@@ -353,9 +353,9 @@ export function Discover() {
           disabled={sendingRequest}
           aria-label={t('Skip', '건너뛰기')}
           title={t('Skip', '건너뛰기')}
-          className="w-16 h-16 rounded-full bg-white border-2 border-neutral-300 flex items-center justify-center shadow-lg hover:border-red-400 transition-colors disabled:opacity-60"
+          className="w-16 h-16 rounded-full bg-card border-2 border-border flex items-center justify-center shadow-lg hover:border-destructive transition-colors disabled:opacity-60"
         >
-          <X className="w-8 h-8 text-neutral-600" />
+          <X className="w-8 h-8 text-muted-foreground" />
         </motion.button>
 
         <motion.button
@@ -366,9 +366,9 @@ export function Discover() {
           disabled={sendingRequest}
           aria-label={t('Send friend request', '친구 요청 보내기')}
           title={t('Send friend request', '친구 요청 보내기')}
-          className="w-16 h-16 rounded-full bg-gradient-to-br from-pink-500 to-red-500 flex items-center justify-center shadow-lg disabled:opacity-60"
+          className="w-16 h-16 rounded-full bg-gradient-to-br from-destructive/70 to-destructive flex items-center justify-center shadow-lg disabled:opacity-60"
         >
-          <Heart className="w-8 h-8 text-white fill-white" />
+          <Heart className="w-8 h-8 text-destructive-foreground fill-destructive-foreground" />
         </motion.button>
       </div>
     </div>

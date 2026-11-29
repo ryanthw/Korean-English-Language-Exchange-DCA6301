@@ -748,29 +748,29 @@ export function Games() {
 
   if (view === 'menu') {
     return (
-      <div className="size-full flex items-center justify-center p-6 bg-white overflow-y-auto">
+      <div className="size-full flex overflow-y-auto p-6 bg-card">
         <motion.div
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
-          className="w-full max-w-md"
+          className="m-auto w-full max-w-md"
         >
           <div className="text-center mb-8">
-            <Gamepad2 className="w-9 h-9 text-neutral-400 mx-auto mb-3" strokeWidth={1.5} />
-            <h2 className="text-3xl font-bold text-neutral-900 mb-2">
+            <Gamepad2 className="w-9 h-9 text-muted-foreground mx-auto mb-3" strokeWidth={1.5} />
+            <h2 className="text-3xl font-bold text-foreground mb-2">
               {t('Language Games', '언어 게임')}
             </h2>
-            <p className="text-neutral-600 text-sm">
+            <p className="text-muted-foreground text-sm">
               {t('Practice and improve your skills', '연습하고 실력을 향상시키세요')}
             </p>
           </div>
 
-          <div className="mb-4 rounded-xl border border-stone-200 bg-stone-50 p-3">
+          <div className="mb-4 rounded-xl border border-border bg-muted/30 p-3">
             <div className="flex items-center justify-between gap-3">
               {userId && playerLevel != null ? (
-                <span className="text-sm font-semibold text-neutral-800">
+                <span className="text-sm font-semibold text-foreground">
                   {t('Lv', 'Lv')} {playerLevel}
                   {playerXp != null && playerXpToNext != null ? (
-                    <span className="ml-1.5 text-xs font-normal text-neutral-500">
+                    <span className="ml-1.5 text-xs font-normal text-muted-foreground">
                       · {playerXp}/{playerXpToNext} XP
                     </span>
                   ) : null}
@@ -778,7 +778,7 @@ export function Games() {
               ) : <span />}
               <Link
                 to={userId ? `/games/profile/${userId}?from=games` : '/games/profile?from=games'}
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-700 hover:text-indigo-800 whitespace-nowrap"
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent-blue hover:text-accent-blue/80 whitespace-nowrap"
               >
                 {t('View profile', '프로필 보기')}
                 <ArrowRight className="h-3 w-3" />
@@ -787,18 +787,18 @@ export function Games() {
 
             {playerStatsLoading && playerXp === null && !playerActivity ? (
               <div className="flex justify-center py-3">
-                <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
+                <Loader2 className="h-4 w-4 animate-spin text-accent-blue" />
               </div>
             ) : !userId ? (
-              <p className="mt-2 text-xs text-neutral-600">
+              <p className="mt-2 text-xs text-muted-foreground">
                 {t('Sign in to see your stats.', '통계를 보려면 로그인하세요.')}
               </p>
             ) : (
               <div className="mt-3 space-y-3">
                 {playerXp != null && playerXpToNext != null && playerXpToNext > 0 ? (
-                  <div className="h-1.5 overflow-hidden rounded-full bg-stone-200">
+                  <div className="h-1.5 overflow-hidden rounded-full bg-muted">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-fuchsia-500 transition-all"
+                      className="h-full rounded-full bg-gradient-to-r from-accent-blue to-accent-purple transition-all"
                       style={{
                         width: `${Math.min(100, Math.round((playerXp / playerXpToNext) * 100))}%`,
                       }}
@@ -811,7 +811,7 @@ export function Games() {
                     {playerBadges.slice(0, 8).map((b) => (
                       <span
                         key={`${b.id}-${b.earnedAt || ''}`}
-                        className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[10px] font-medium text-neutral-700 ring-1 ring-stone-200"
+                        className="inline-flex items-center gap-1 rounded-full bg-card px-2 py-0.5 text-[10px] font-medium text-foreground ring-1 ring-border"
                         title={b.description || b.name}
                       >
                         <span className="text-xs leading-none">{b.icon || '🏅'}</span>
@@ -829,19 +829,19 @@ export function Games() {
                     const aheadName = ahead ? `${ahead.firstName || 'A friend'}` : null;
                     const aheadGap = ahead ? Math.max(0, ahead.xp - friendsLeaderboard.myXp) : 0;
                     return (
-                      <div className="flex items-center justify-between rounded-lg bg-white p-2 ring-1 ring-stone-200">
+                      <div className="flex items-center justify-between rounded-lg bg-card p-2 ring-1 ring-border">
                         <div className="flex items-center gap-2">
-                          <Trophy className="h-3.5 w-3.5 text-amber-500" />
-                          <span className="text-[11px] font-semibold text-neutral-800">
+                          <Trophy className="h-3.5 w-3.5 text-accent-gold" />
+                          <span className="text-[11px] font-semibold text-foreground">
                             #{myRank} {t('of', '/')} {total} {t('friends', '친구')}
                           </span>
                         </div>
                         {aheadName && aheadGap > 0 ? (
-                          <span className="text-[10px] text-neutral-600">
+                          <span className="text-[10px] text-muted-foreground">
                             {aheadGap} XP {t('to catch', '차이로')} {aheadName}
                           </span>
                         ) : myRank === 1 ? (
-                          <span className="text-[10px] font-semibold text-emerald-600">{t('Top of the leaderboard 👑', '리더보드 1위 👑')}</span>
+                          <span className="text-[10px] font-semibold text-accent-green">{t('Top of the leaderboard 👑', '리더보드 1위 👑')}</span>
                         ) : null}
                       </div>
                     );
@@ -850,35 +850,35 @@ export function Games() {
 
                 {playerActivity ? (
                   <div className="grid grid-cols-4 gap-1.5">
-                    <div className="flex flex-col justify-between rounded-lg bg-white p-2 ring-1 ring-stone-200">
-                      <div className="flex items-center gap-1 text-[9px] font-semibold uppercase tracking-wider text-neutral-500">
+                    <div className="flex flex-col justify-between rounded-lg bg-card p-2 ring-1 ring-border">
+                      <div className="flex items-center gap-1 text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">
                         <Gamepad2 className="h-3 w-3" />
                         {t('Perfect Games', '퍼펙트 게임')}
                       </div>
-                      <div className="mt-0.5 text-sm font-bold text-neutral-900">
+                      <div className="mt-0.5 text-sm font-bold text-foreground">
                         {playerActivity.perfectRounds}
                       </div>
                     </div>
-                    <div className="flex flex-col justify-between rounded-lg bg-white p-2 ring-1 ring-stone-200">
-                      <div className="flex items-center gap-1 text-[9px] font-semibold uppercase tracking-wider text-neutral-500">
+                    <div className="flex flex-col justify-between rounded-lg bg-card p-2 ring-1 ring-border">
+                      <div className="flex items-center gap-1 text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">
                         <BookOpen className="h-3 w-3" />
                         {t('Terms', '단어')}
                       </div>
-                      <div className="mt-0.5 text-sm font-bold text-neutral-900">{playerActivity.termMatching}</div>
+                      <div className="mt-0.5 text-sm font-bold text-foreground">{playerActivity.termMatching}</div>
                     </div>
-                    <div className="flex flex-col justify-between rounded-lg bg-white p-2 ring-1 ring-stone-200">
-                      <div className="flex items-center gap-1 text-[9px] font-semibold uppercase tracking-wider text-neutral-500">
+                    <div className="flex flex-col justify-between rounded-lg bg-card p-2 ring-1 ring-border">
+                      <div className="flex items-center gap-1 text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">
                         <Target className="h-3 w-3" />
                         {t('Grammar', '문법')}
                       </div>
-                      <div className="mt-0.5 text-sm font-bold text-neutral-900">{playerActivity.grammarQuiz}</div>
+                      <div className="mt-0.5 text-sm font-bold text-foreground">{playerActivity.grammarQuiz}</div>
                     </div>
-                    <div className="flex flex-col justify-between rounded-lg bg-white p-2 ring-1 ring-stone-200">
-                      <div className="flex items-center gap-1 text-[9px] font-semibold uppercase tracking-wider text-neutral-500">
+                    <div className="flex flex-col justify-between rounded-lg bg-card p-2 ring-1 ring-border">
+                      <div className="flex items-center gap-1 text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">
                         <Mic className="h-3 w-3" />
                         {t('Pron.', '발음')}
                       </div>
-                      <div className="mt-0.5 text-sm font-bold text-neutral-900">{playerActivity.pronunciation}</div>
+                      <div className="mt-0.5 text-sm font-bold text-foreground">{playerActivity.pronunciation}</div>
                     </div>
                   </div>
                 ) : null}
@@ -893,73 +893,73 @@ export function Games() {
                 setView('solo');
                 setGameMode('menu');
               }}
-              className="w-full bg-gradient-to-br from-emerald-600 to-green-600 rounded-2xl p-5 sm:p-6 hover:shadow-lg transition-shadow text-left group"
+              className="w-full bg-gradient-to-br from-accent-green to-accent-green/80 rounded-2xl p-5 sm:p-6 hover:shadow-lg transition-shadow text-left group"
             >
               <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
-                  <BookOpen className="w-6 h-6 text-white" />
+                <div className="w-12 h-12 rounded-xl bg-accent-green-foreground/15 flex items-center justify-center shrink-0">
+                  <BookOpen className="w-6 h-6 text-accent-green-foreground" />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <h3 className="text-lg sm:text-xl font-semibold text-white mb-0.5">
+                  <h3 className="text-lg sm:text-xl font-semibold text-accent-green-foreground mb-0.5">
                     {t('Games', '게임')}
                   </h3>
-                  <p className="text-sm text-green-100">
+                  <p className="text-sm text-accent-green-foreground/80">
                     {t('Term matching, grammar quiz, and pronunciation drill', '단어 매칭 · 문법 퀴즈 · 발음 드릴')}
                   </p>
                 </div>
-                <ArrowRight className="w-5 h-5 text-white/80 group-hover:text-white transition-colors shrink-0" />
+                <ArrowRight className="w-5 h-5 text-accent-green-foreground/80 group-hover:text-accent-green-foreground transition-colors shrink-0" />
               </div>
             </button>
 
             <button
               type="button"
               onClick={() => setView('challenge')}
-              className="relative w-full bg-gradient-to-br from-orange-500 to-red-500 rounded-2xl p-5 sm:p-6 hover:shadow-lg transition-shadow text-left group"
+              className="relative w-full bg-gradient-to-br from-accent-orange to-destructive rounded-2xl p-5 sm:p-6 hover:shadow-lg transition-shadow text-left group"
             >
               {challengeNotifCount > 0 ? (
-                <span className="absolute top-3 right-3 min-w-[1.2rem] h-[1.2rem] px-1 rounded-full bg-white text-orange-600 text-[10px] leading-[1.2rem] text-center font-bold">
+                <span className="absolute top-3 right-3 min-w-[1.2rem] h-[1.2rem] px-1 rounded-full bg-card text-accent-orange text-[10px] leading-[1.2rem] text-center font-bold">
                   {challengeNotifCount > 9 ? '9+' : challengeNotifCount}
                 </span>
               ) : null}
               <div className="flex items-center justify-between">
                 <div>
                   <div className="flex items-center gap-2 mb-1">
-                    <Swords className="w-5 h-5 text-white" />
-                    <h3 className="text-xl font-semibold text-white">
+                    <Swords className="w-5 h-5 text-accent-orange-foreground" />
+                    <h3 className="text-xl font-semibold text-accent-orange-foreground">
                       {t('1v1 Challenges', '1대1 대결')}
                     </h3>
                   </div>
-                  <p className="text-sm text-orange-100">
+                  <p className="text-sm text-accent-orange-foreground/80">
                     {t('Challenge your partners to vocabulary battles', '파트너와 어휘 대결')}
                   </p>
                 </div>
-                <ArrowRight className="w-6 h-6 text-white group-hover:translate-x-1 transition-transform" />
+                <ArrowRight className="w-6 h-6 text-accent-orange-foreground group-hover:translate-x-1 transition-transform" />
               </div>
             </button>
 
             <button
               type="button"
               onClick={() => setView('teams')}
-              className="relative w-full bg-gradient-to-br from-purple-600 to-blue-600 rounded-2xl p-5 sm:p-6 hover:shadow-lg transition-shadow text-left group"
+              className="relative w-full bg-gradient-to-br from-accent-purple to-accent-blue rounded-2xl p-5 sm:p-6 hover:shadow-lg transition-shadow text-left group"
             >
               {teamNotifCount > 0 ? (
-                <span className="absolute top-3 right-3 min-w-[1.2rem] h-[1.2rem] px-1 rounded-full bg-white text-blue-600 text-[10px] leading-[1.2rem] text-center font-bold">
+                <span className="absolute top-3 right-3 min-w-[1.2rem] h-[1.2rem] px-1 rounded-full bg-card text-accent-blue text-[10px] leading-[1.2rem] text-center font-bold">
                   {teamNotifCount > 9 ? '9+' : teamNotifCount}
                 </span>
               ) : null}
               <div className="flex items-center justify-between">
                 <div>
                   <div className="flex items-center gap-2 mb-1">
-                    <Users className="w-5 h-5 text-white" />
-                    <h3 className="text-xl font-semibold text-white">
+                    <Users className="w-5 h-5 text-accent-purple-foreground" />
+                    <h3 className="text-xl font-semibold text-accent-purple-foreground">
                       {t('Team Battles', '팀 대결')}
                     </h3>
                   </div>
-                  <p className="text-sm text-blue-100">
+                  <p className="text-sm text-accent-purple-foreground/80">
                     {t('Form teams and compete against others', '팀을 만들어 다른 팀과 대결')}
                   </p>
                   {teamInvites.length > 0 ? (
-                    <p className="mt-1 text-xs text-blue-100/95">
+                    <p className="mt-1 text-xs text-accent-purple-foreground/80">
                       {t('Invites:', '초대:')}{' '}
                       {teamInvites
                         .slice(0, 2)
@@ -969,7 +969,7 @@ export function Games() {
                     </p>
                   ) : null}
                 </div>
-                <ArrowRight className="w-6 h-6 text-white group-hover:translate-x-1 transition-transform" />
+                <ArrowRight className="w-6 h-6 text-accent-purple-foreground group-hover:translate-x-1 transition-transform" />
               </div>
             </button>
           </div>
@@ -981,23 +981,23 @@ export function Games() {
   if (view === 'challenge') {
     const fromFriends = searchParams.get('from') === 'friends';
     return (
-      <div className="size-full overflow-y-auto bg-gradient-to-b from-orange-50 to-neutral-50">
+      <div className="size-full overflow-y-auto bg-gradient-to-b from-accent-orange-soft to-muted/30">
         <div className="max-w-2xl mx-auto p-6">
           <button
             onClick={() => {
               if (fromFriends) navigate('/partners');
               else setView('menu');
             }}
-            className="mb-6 text-neutral-600 hover:text-neutral-900 flex items-center gap-2"
+            className="mb-6 text-muted-foreground hover:text-foreground flex items-center gap-2"
           >
             ← {fromFriends ? t('Back to friends', '친구 목록') : t('Back', '뒤로')}
           </button>
 
           <div className="mb-6">
-            <h2 className="text-2xl font-bold text-neutral-900 mb-1">
+            <h2 className="text-2xl font-bold text-foreground mb-1">
               {t('1v1 Challenges', '1대1 대결')}
             </h2>
-            <p className="text-neutral-600">
+            <p className="text-muted-foreground">
               {t('Challenge your partners to compete', '파트너와 경쟁하세요')}
             </p>
           </div>
@@ -1005,7 +1005,7 @@ export function Games() {
           <button
             type="button"
             onClick={() => setShowChallengeModal(true)}
-            className="w-full bg-orange-500 text-white py-4 rounded-xl font-semibold hover:bg-orange-600 flex items-center justify-center gap-2 mb-6 shadow-sm"
+            className="w-full bg-accent-orange text-accent-orange-foreground py-4 rounded-xl font-semibold hover:bg-accent-orange/90 flex items-center justify-center gap-2 mb-6 shadow-sm"
           >
             <span aria-hidden>⚔️</span>
             {t('New Challenge', '새 대결')}
@@ -1014,7 +1014,7 @@ export function Games() {
           <div className="space-y-4">
             {challengesLoading ? (
               <div className="flex justify-center py-8">
-                <Loader2 className="w-6 h-6 animate-spin text-orange-600" />
+                <Loader2 className="w-6 h-6 animate-spin text-accent-orange" />
               </div>
             ) : null}
             {challenges.map(challenge => {
@@ -1041,18 +1041,18 @@ export function Games() {
               return (
               <div
                 key={challenge.id}
-                className="bg-white rounded-2xl border border-neutral-200 p-6"
+                className="bg-card rounded-2xl border border-border p-6"
               >
                 <div className="flex items-center justify-between mb-4">
                   <div>
-                    <h3 className="font-semibold text-neutral-900 mb-1">
+                    <h3 className="font-semibold text-foreground mb-1">
                       {t('VS', '대')} {opponentName}
                     </h3>
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className={`text-xs px-2 py-1 rounded-full ${
-                        challenge.status === 'in_progress' || challenge.status === 'accepted' ? 'bg-orange-100 text-orange-700' :
-                        challenge.status === 'pending' ? 'bg-yellow-100 text-yellow-700' :
-                        'bg-neutral-100 text-neutral-700'
+                        challenge.status === 'in_progress' || challenge.status === 'accepted' ? 'bg-accent-orange-soft text-accent-orange' :
+                        challenge.status === 'pending' ? 'bg-accent-gold-soft text-accent-gold' :
+                        'bg-muted text-foreground'
                       }`}>
                         {statusLabel || t('In progress', '진행 중')}
                       </span>
@@ -1065,7 +1065,7 @@ export function Games() {
                               ? `🎤 ${t('Pronunciation', '발음')}`
                               : `📖 ${t('Term Match', '단어')}`;
                         return (
-                          <span className="text-xs px-2 py-1 rounded-full bg-indigo-50 text-indigo-700 font-medium">
+                          <span className="text-xs px-2 py-1 rounded-full bg-accent-blue-soft text-accent-blue font-medium">
                             {label}
                           </span>
                         );
@@ -1088,11 +1088,11 @@ export function Games() {
                       }}
                       aria-label={t('Delete challenge', '도전 삭제')}
                       title={t('Delete challenge', '도전 삭제')}
-                      className="text-neutral-400 hover:text-red-600"
+                      className="text-muted-foreground hover:text-destructive"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
-                    <Swords className="w-6 h-6 text-orange-600" />
+                    <Swords className="w-6 h-6 text-accent-orange" />
                   </div>
                 </div>
 
@@ -1107,9 +1107,9 @@ export function Games() {
                   return (
                     <div>
                       <div className={`rounded-xl px-4 py-3 mb-3 text-center font-semibold ${
-                        tied ? 'bg-neutral-100 text-neutral-800'
-                          : meWon ? 'bg-emerald-100 text-emerald-800'
-                          : 'bg-rose-100 text-rose-800'
+                        tied ? 'bg-muted text-foreground'
+                          : meWon ? 'bg-accent-green-soft text-accent-green'
+                          : 'bg-destructive/10 text-destructive'
                       }`}>
                         {tied
                           ? t('Tied!', '무승부!')
@@ -1117,13 +1117,13 @@ export function Games() {
                             ? `🏆 ${t('You won!', '승리!')}`
                             : `😢 ${winnerName} ${t('won', '승')}`}
                       </div>
-                      <div className="flex items-center justify-between text-sm text-neutral-600 mb-1">
+                      <div className="flex items-center justify-between text-sm text-muted-foreground mb-1">
                         <span>{t('Your Score', '내 점수')}</span>
-                        <span className="font-bold text-blue-600">{myScore ?? 0}</span>
+                        <span className="font-bold text-accent-blue">{myScore ?? 0}</span>
                       </div>
-                      <div className="flex items-center justify-between text-sm text-neutral-600">
+                      <div className="flex items-center justify-between text-sm text-muted-foreground">
                         <span>{t('Opponent Score', '상대 점수')}</span>
-                        <span className="font-bold text-orange-600">{opponentScore ?? 0}</span>
+                        <span className="font-bold text-accent-orange">{opponentScore ?? 0}</span>
                       </div>
                     </div>
                   );
@@ -1131,12 +1131,12 @@ export function Games() {
                 {challenge.status !== 'completed' && challenge.status !== 'declined' && challenge.status !== 'expired' && (
                   <div>
                     <div className="flex items-center justify-between mb-2">
-                      <span className="text-sm text-neutral-600">{t('Your Score', '내 점수')}</span>
-                      <span className="text-2xl font-bold text-blue-600">{myScore ?? 0}</span>
+                      <span className="text-sm text-muted-foreground">{t('Your Score', '내 점수')}</span>
+                      <span className="text-2xl font-bold text-accent-blue">{myScore ?? 0}</span>
                     </div>
                     <div className="flex items-center justify-between mb-4">
-                      <span className="text-sm text-neutral-600">{t('Opponent Score', '상대 점수')}</span>
-                      <span className="text-2xl font-bold text-orange-600">{opponentScore ?? 0}</span>
+                      <span className="text-sm text-muted-foreground">{t('Opponent Score', '상대 점수')}</span>
+                      <span className="text-2xl font-bold text-accent-orange">{opponentScore ?? 0}</span>
                     </div>
                     {challenge.status === 'pending' && myTurn ? (
                       <div className="flex gap-2">
@@ -1150,7 +1150,7 @@ export function Games() {
                               void loadChallenges();
                             }
                           }}
-                          className="flex-1 bg-neutral-200 text-neutral-900 py-3 rounded-lg font-medium"
+                          className="flex-1 bg-muted text-foreground py-3 rounded-lg font-medium"
                         >
                           {t('Decline', '거절')}
                         </button>
@@ -1164,7 +1164,7 @@ export function Games() {
                               void loadChallenges();
                             }
                           }}
-                          className="flex-1 bg-orange-600 text-white py-3 rounded-lg font-medium hover:bg-orange-700"
+                          className="flex-1 bg-accent-orange text-accent-orange-foreground py-3 rounded-lg font-medium hover:bg-accent-orange/90"
                         >
                           {t('Accept', '수락')}
                         </button>
@@ -1180,7 +1180,7 @@ export function Games() {
                           startSoloGame('vocab');
                         }}
                         disabled={!myTurn}
-                        className="w-full bg-orange-600 text-white py-3 rounded-lg font-medium hover:bg-orange-700 disabled:opacity-50"
+                        className="w-full bg-accent-orange text-accent-orange-foreground py-3 rounded-lg font-medium hover:bg-accent-orange/90 disabled:opacity-50"
                       >
                         {myTurn ? t('Continue Challenge', '대결 계속하기') : t("Opponent's turn", '상대 차례')}
                       </button>
@@ -1193,11 +1193,11 @@ export function Games() {
           </div>
 
           {showChallengeModal && (
-            <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-6 z-50">
+            <div className="fixed inset-0 bg-overlay flex items-center justify-center p-4 sm:p-6 z-50">
               <motion.div
                 initial={{ scale: 0.9, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
-                className="bg-white rounded-2xl p-6 max-w-md w-full"
+                className="bg-card rounded-2xl p-6 max-w-md w-full max-h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-3rem)] overflow-y-auto"
                 onKeyDown={(e) => {
                   if (e.key !== 'Enter') return;
                   if (!selectedChallengePartnerId || !userId) return;
@@ -1217,13 +1217,13 @@ export function Games() {
                 }}
               >
                 <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-xl font-bold text-neutral-900">
+                  <h3 className="text-xl font-bold text-foreground">
                     {t('Challenge a Partner', '파트너에게 도전')}
                   </h3>
                   <Link
                     to="/partners"
                     onClick={() => setShowChallengeModal(false)}
-                    className="text-xs font-semibold text-neutral-600 hover:text-neutral-900"
+                    className="text-xs font-semibold text-muted-foreground hover:text-foreground"
                   >
                     {t('← Back to friends', '← 친구 목록')}
                   </Link>
@@ -1231,10 +1231,10 @@ export function Games() {
                 <div className="space-y-3 mb-6">
                   {challengePartnersLoading ? (
                     <div className="flex justify-center py-4">
-                      <Loader2 className="w-6 h-6 animate-spin text-orange-600" />
+                      <Loader2 className="w-6 h-6 animate-spin text-accent-orange" />
                     </div>
                   ) : challengePartners.length === 0 ? (
-                    <div className="rounded-lg border border-dashed border-neutral-300 p-4 text-sm text-neutral-600 text-center">
+                    <div className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground text-center">
                       {t('No accepted partners yet.', '아직 수락된 파트너가 없습니다.')}
                     </div>
                   ) : (
@@ -1245,15 +1245,15 @@ export function Games() {
                         onClick={() => setSelectedChallengePartnerId(partner.id)}
                         className={`w-full p-4 rounded-lg border text-left transition-colors ${
                           selectedChallengePartnerId === partner.id
-                            ? 'border-orange-500 bg-orange-50'
-                            : 'border-neutral-200 hover:bg-neutral-50'
+                            ? 'border-accent-orange bg-accent-orange-soft'
+                            : 'border-border hover:bg-muted/50'
                         }`}
                       >
                         <div className="flex items-center gap-3">
                           <div className="text-3xl">{partner.avatar}</div>
                           <div>
-                            <div className="font-semibold text-neutral-900">{partner.name}</div>
-                            <div className="text-sm text-neutral-600">{partner.level}</div>
+                            <div className="font-semibold text-foreground">{partner.name}</div>
+                            <div className="text-sm text-muted-foreground">{partner.level}</div>
                           </div>
                         </div>
                       </button>
@@ -1261,7 +1261,7 @@ export function Games() {
                   )}
                 </div>
                 <div className="mb-5">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-neutral-600 mb-2">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">
                     {t('Game type', '게임 종류')}
                   </p>
                   <div className="grid grid-cols-3 gap-2">
@@ -1276,8 +1276,8 @@ export function Games() {
                         onClick={() => setSelectedChallengeGameType(opt.value)}
                         className={`rounded-lg border px-2 py-2 text-xs font-semibold transition-colors ${
                           selectedChallengeGameType === opt.value
-                            ? 'border-orange-500 bg-orange-50 text-orange-700'
-                            : 'border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50'
+                            ? 'border-accent-orange bg-accent-orange-soft text-accent-orange'
+                            : 'border-border bg-card text-foreground hover:bg-muted/50'
                         }`}
                       >
                         <span className="mr-1">{opt.icon}</span>
@@ -1289,7 +1289,7 @@ export function Games() {
                 <div className="flex gap-3">
                   <button
                     onClick={() => setShowChallengeModal(false)}
-                    className="flex-1 bg-neutral-200 text-neutral-900 py-3 rounded-lg font-medium"
+                    className="flex-1 bg-muted text-foreground py-3 rounded-lg font-medium"
                   >
                     {t('Cancel', '취소')}
                   </button>
@@ -1317,7 +1317,7 @@ export function Games() {
                       })();
                     }}
                     disabled={!selectedChallengePartnerId}
-                    className="flex-1 bg-orange-600 text-white py-3 rounded-lg font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="flex-1 bg-accent-orange text-accent-orange-foreground py-3 rounded-lg font-medium disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {t('Challenge', '도전')}
                   </button>
@@ -1332,48 +1332,48 @@ export function Games() {
 
   if (view === 'solo' && gameMode === 'menu') {
     return (
-      <div className="size-full flex items-center justify-center p-6 bg-white">
+      <div className="size-full flex items-center justify-center p-6 bg-card">
         <div className="w-full max-w-md space-y-3">
-          <button onClick={resetGame} className="text-sm text-neutral-600 hover:text-neutral-900">
+          <button onClick={resetGame} className="text-sm text-muted-foreground hover:text-foreground">
             ← {t('Back', '뒤로')}
           </button>
-          <h3 className="text-xl font-bold text-neutral-900">{t('Choose a game mode', '게임 모드 선택')}</h3>
+          <h3 className="text-xl font-bold text-foreground">{t('Choose a game mode', '게임 모드 선택')}</h3>
           <button
             type="button"
             onClick={() => startSoloGame('vocab')}
-            className="w-full rounded-xl border border-neutral-200 bg-white p-4 text-left hover:shadow-sm"
+            className="w-full rounded-xl border border-border bg-card p-4 text-left hover:shadow-sm"
           >
             <div className="flex items-center gap-3">
-              <BookOpen className="w-5 h-5 text-neutral-700" />
+              <BookOpen className="w-5 h-5 text-foreground" />
               <div>
-                <p className="font-semibold text-neutral-900">{t('Term Matching', '단어 매칭')}</p>
-                <p className="text-xs text-neutral-600">{t('Random vocabulary quiz each round', '매 라운드 랜덤 어휘 퀴즈')}</p>
+                <p className="font-semibold text-foreground">{t('Term Matching', '단어 매칭')}</p>
+                <p className="text-xs text-muted-foreground">{t('Random vocabulary quiz each round', '매 라운드 랜덤 어휘 퀴즈')}</p>
               </div>
             </div>
           </button>
           <button
             type="button"
             onClick={() => startSoloGame('grammar')}
-            className="w-full rounded-xl border border-neutral-200 bg-white p-4 text-left hover:shadow-sm"
+            className="w-full rounded-xl border border-border bg-card p-4 text-left hover:shadow-sm"
           >
             <div className="flex items-center gap-3">
-              <FileText className="w-5 h-5 text-neutral-700" />
+              <FileText className="w-5 h-5 text-foreground" />
               <div>
-                <p className="font-semibold text-neutral-900">{t('Grammar Quiz', '문법 퀴즈')}</p>
-                <p className="text-xs text-neutral-600">{t('Sentence patterns and particles', '문장 패턴과 조사')}</p>
+                <p className="font-semibold text-foreground">{t('Grammar Quiz', '문법 퀴즈')}</p>
+                <p className="text-xs text-muted-foreground">{t('Sentence patterns and particles', '문장 패턴과 조사')}</p>
               </div>
             </div>
           </button>
           <button
             type="button"
             onClick={() => startSoloGame('pronunciation')}
-            className="w-full rounded-xl border border-neutral-200 bg-white p-4 text-left hover:shadow-sm"
+            className="w-full rounded-xl border border-border bg-card p-4 text-left hover:shadow-sm"
           >
             <div className="flex items-center gap-3">
-              <Mic className="w-5 h-5 text-neutral-700" />
+              <Mic className="w-5 h-5 text-foreground" />
               <div>
-                <p className="font-semibold text-neutral-900">{t('Pronunciation Drill', '발음 드릴')}</p>
-                <p className="text-xs text-neutral-600">{t('Sound and rhythm focused', '소리와 리듬 중심')}</p>
+                <p className="font-semibold text-foreground">{t('Pronunciation Drill', '발음 드릴')}</p>
+                <p className="text-xs text-muted-foreground">{t('Sound and rhythm focused', '소리와 리듬 중심')}</p>
               </div>
             </div>
           </button>
@@ -1400,27 +1400,27 @@ export function Games() {
       }) ?? [];
 
     return (
-      <div className="size-full overflow-y-auto bg-gradient-to-b from-blue-50 to-neutral-50">
+      <div className="size-full overflow-y-auto bg-gradient-to-b from-accent-blue-soft to-muted/30">
         <div className="max-w-2xl mx-auto p-6">
           <button
             type="button"
             onClick={() => setView('menu')}
-            className="mb-6 text-neutral-600 hover:text-neutral-900 flex items-center gap-2"
+            className="mb-6 text-muted-foreground hover:text-foreground flex items-center gap-2"
           >
             ← {t('Back', '뒤로')}
           </button>
 
           <div className="mb-6">
-            <h2 className="text-2xl font-bold text-neutral-900 mb-1">
+            <h2 className="text-2xl font-bold text-foreground mb-1">
               {t('Team Battles', '팀 대결')}
             </h2>
-            <p className="text-neutral-600">
+            <p className="text-muted-foreground">
               {t('Create teams and compete together', '팀을 만들어 함께 경쟁하세요')}
             </p>
           </div>
 
           {!userId ? (
-            <p className="text-sm text-neutral-600 mb-4">
+            <p className="text-sm text-muted-foreground mb-4">
               {t('Sign in to use teams.', '팀 기능을 쓰려면 로그인하세요.')}
             </p>
           ) : null}
@@ -1432,7 +1432,7 @@ export function Games() {
               setNewTeamName('');
               setShowTeamModal(true);
             }}
-            className="w-full bg-blue-600 text-white py-4 rounded-lg font-medium hover:bg-blue-700 flex items-center justify-center gap-2 mb-6 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="w-full bg-accent-blue text-accent-blue-foreground py-4 rounded-lg font-medium hover:bg-accent-blue/90 flex items-center justify-center gap-2 mb-6 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Plus className="w-5 h-5" />
             {t('Create Team', '팀 만들기')}
@@ -1440,35 +1440,35 @@ export function Games() {
 
           {teamLoading && !apiTeam ? (
             <div className="flex justify-center py-12">
-              <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
+              <Loader2 className="w-8 h-8 animate-spin text-accent-blue" />
             </div>
           ) : (
             <div className="space-y-4">
               {teamInvitesLoading ? (
                 <div className="flex justify-center py-3">
-                  <Loader2 className="w-5 h-5 animate-spin text-blue-600" />
+                  <Loader2 className="w-5 h-5 animate-spin text-accent-blue" />
                 </div>
               ) : null}
               {teamInvites.length > 0 ? (
-                <div className="rounded-2xl border border-blue-200 bg-blue-50 p-4">
-                  <h4 className="text-sm font-semibold text-blue-900 mb-3">
+                <div className="rounded-2xl border border-accent-blue/40 bg-accent-blue-soft p-4">
+                  <h4 className="text-sm font-semibold text-accent-blue mb-3">
                     {t('Team invites for you', '받은 팀 초대')}
                   </h4>
                   <div className="space-y-3">
                     {teamInvites.map((invite) => (
-                      <div key={invite.id} className="rounded-xl border border-blue-200 bg-white px-3 py-3">
+                      <div key={invite.id} className="rounded-xl border border-accent-blue/40 bg-card px-3 py-3">
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
-                            <p className="text-sm font-semibold text-neutral-900 truncate">
+                            <p className="text-sm font-semibold text-foreground truncate">
                               {getInviteTeamName(invite, t)}
                             </p>
-                            <p className="text-xs text-neutral-600 truncate mt-0.5">
+                            <p className="text-xs text-muted-foreground truncate mt-0.5">
                               {t('Invited by', '초대한 사람')}:{' '}
                               {`${invite.inviter?.firstName || ''} ${invite.inviter?.lastName || ''}`.trim() ||
                                 t('Team owner', '팀장')}
                             </p>
                           </div>
-                          <span className="text-xs rounded-full bg-blue-100 text-blue-700 px-2 py-0.5 shrink-0">
+                          <span className="text-xs rounded-full bg-accent-blue-soft text-accent-blue px-2 py-0.5 shrink-0">
                             {t('Pending', '대기중')}
                           </span>
                         </div>
@@ -1486,7 +1486,7 @@ export function Games() {
                                 void loadTeamInvites();
                               }
                             }}
-                            className="flex-1 rounded-lg border border-neutral-300 bg-white py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50"
+                            className="flex-1 rounded-lg border border-border bg-card py-2 text-sm font-medium text-foreground hover:bg-muted/50"
                           >
                             {t('Decline', '거절')}
                           </button>
@@ -1504,7 +1504,7 @@ export function Games() {
                                 void loadTeamInvites();
                               }
                             }}
-                            className="flex-1 rounded-lg bg-blue-600 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+                            className="flex-1 rounded-lg bg-accent-blue py-2 text-sm font-semibold text-accent-blue-foreground hover:bg-accent-blue/90"
                           >
                             {t('Accept', '수락')}
                           </button>
@@ -1515,33 +1515,33 @@ export function Games() {
                 </div>
               ) : null}
               {apiTeam ? (
-                <div className="bg-white rounded-2xl border border-neutral-200 p-6">
+                <div className="bg-card rounded-2xl border border-border p-6">
                   <div className="flex items-start justify-between mb-4">
                     <div>
-                      <h3 className="text-xl font-bold text-neutral-900 mb-1 flex items-center gap-2">
+                      <h3 className="text-xl font-bold text-foreground mb-1 flex items-center gap-2">
                         <span>{apiTeam.logo || '🏆'}</span>
                         {apiTeam.name}
                       </h3>
-                      <div className="flex items-center gap-2 text-sm text-neutral-600">
+                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
                         <Users className="w-4 h-4" />
                         <span>
                           {memberLabels.length} {t('members', '멤버')}
                         </span>
                       </div>
                       {apiTeam.inviteCode ? (
-                        <p className="text-xs text-neutral-500 mt-2 font-mono">
+                        <p className="text-xs text-muted-foreground mt-2 font-mono">
                           {t('Invite code', '초대 코드')}: {apiTeam.inviteCode}
                         </p>
                       ) : null}
                     </div>
-                    <Crown className="w-6 h-6 text-yellow-500 shrink-0" />
+                    <Crown className="w-6 h-6 text-accent-gold shrink-0" />
                   </div>
 
                   <div className="flex flex-wrap gap-2 mb-4">
                     {memberLabels.map((label, index) => (
                       <span
                         key={`${label}-${index}`}
-                        className="px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-sm font-medium"
+                        className="px-3 py-1 bg-accent-blue-soft text-accent-blue rounded-full text-sm font-medium"
                       >
                         {label}
                       </span>
@@ -1549,32 +1549,32 @@ export function Games() {
                   </div>
 
                   <div className="grid grid-cols-2 gap-4 mb-4">
-                    <div className="text-center p-3 bg-green-50 rounded-lg">
-                      <div className="text-2xl font-bold text-green-600">{apiTeam.totalXP ?? 0}</div>
-                      <div className="text-xs text-neutral-600">{t('Team XP', '팀 XP')}</div>
+                    <div className="text-center p-3 bg-accent-green-soft rounded-lg">
+                      <div className="text-2xl font-bold text-accent-green">{apiTeam.totalXP ?? 0}</div>
+                      <div className="text-xs text-muted-foreground">{t('Team XP', '팀 XP')}</div>
                     </div>
-                    <div className="text-center p-3 bg-red-50 rounded-lg">
-                      <div className="text-2xl font-bold text-red-600">{memberLabels.length}</div>
-                      <div className="text-xs text-neutral-600">{t('Roster', '로스터')}</div>
+                    <div className="text-center p-3 bg-destructive/5 rounded-lg">
+                      <div className="text-2xl font-bold text-destructive">{memberLabels.length}</div>
+                      <div className="text-xs text-foreground">{t('Roster', '로스터')}</div>
                     </div>
                   </div>
 
                   {matchedOpponentTeam ? (
-                    <div className="mb-4 rounded-2xl border border-indigo-200 bg-gradient-to-b from-indigo-50 to-white p-4 shadow-sm">
+                    <div className="mb-4 rounded-2xl border border-accent-blue/40 bg-gradient-to-b from-accent-blue-soft to-card p-4 shadow-sm">
                       <div className="flex items-start justify-between gap-3 mb-3">
                         <div>
-                          <p className="text-[11px] uppercase tracking-wide text-indigo-600 font-semibold">
+                          <p className="text-[11px] uppercase tracking-wide text-accent-blue font-semibold">
                             {t('Team Quest Race', '팀 퀘스트 레이스')}
                           </p>
-                          <h3 className="mt-1 text-base font-bold text-neutral-900">
-                            {apiTeam.name} <span className="text-indigo-600">VS</span> {matchedOpponentTeam.name}
+                          <h3 className="mt-1 text-base font-bold text-foreground">
+                            {apiTeam.name} <span className="text-accent-blue">VS</span> {matchedOpponentTeam.name}
                           </h3>
                         </div>
-                        <span className="text-[10px] rounded-full bg-indigo-100 text-indigo-700 px-2 py-1 font-semibold whitespace-nowrap">
+                        <span className="text-[10px] rounded-full bg-accent-blue-soft text-accent-blue px-2 py-1 font-semibold whitespace-nowrap">
                           {t('Active', '진행중')}
                         </span>
                       </div>
-                      <p className="text-xs text-neutral-600 mb-3">
+                      <p className="text-xs text-muted-foreground mb-3">
                         {t(
                           'Complete quests before the other team. If both finish, earliest completion wins.',
                           '상대 팀보다 먼저 퀘스트를 완료하세요. 둘 다 완료하면 더 빨리 끝낸 팀이 승리합니다.'
@@ -1583,23 +1583,23 @@ export function Games() {
                       <div className="space-y-3">
                         {teamVsLoading ? (
                           <div className="flex justify-center py-6">
-                            <Loader2 className="w-5 h-5 animate-spin text-indigo-600" />
+                            <Loader2 className="w-5 h-5 animate-spin text-accent-blue" />
                           </div>
                         ) : null}
                         {(teamVsBoard?.quests ?? []).map((quest) => (
-                          <div key={`inline-quest-${quest.questId}`} className="rounded-xl border border-neutral-200 p-3 bg-white">
+                          <div key={`inline-quest-${quest.questId}`} className="rounded-xl border border-border p-3 bg-card">
                             <div className="flex items-start justify-between gap-3">
                               <div>
-                                <p className="text-sm font-semibold text-neutral-900">{quest.title}</p>
-                                <p className="text-xs text-neutral-600">{quest.description}</p>
+                                <p className="text-sm font-semibold text-foreground">{quest.title}</p>
+                                <p className="text-xs text-muted-foreground">{quest.description}</p>
                               </div>
                               <span
                                 className={`text-[10px] px-2 py-1 rounded-full font-semibold whitespace-nowrap ${
                                   quest.leader === 'team'
-                                    ? 'bg-emerald-100 text-emerald-700'
+                                    ? 'bg-accent-green-soft text-accent-green'
                                     : quest.leader === 'opponent'
-                                      ? 'bg-rose-100 text-rose-700'
-                                      : 'bg-neutral-200 text-neutral-700'
+                                      ? 'bg-destructive/10 text-destructive'
+                                      : 'bg-muted text-foreground'
                                 }`}
                               >
                                 {quest.leader === 'team'
@@ -1611,14 +1611,14 @@ export function Games() {
                             </div>
                             <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
                               <div>
-                                <p className="text-neutral-600 truncate">{apiTeam.name}</p>
-                                <p className="font-semibold text-neutral-900">
+                                <p className="text-muted-foreground truncate">{apiTeam.name}</p>
+                                <p className="font-semibold text-foreground">
                                   {quest.team.progress}/{quest.goal}
                                 </p>
                               </div>
                               <div className="text-right">
-                                <p className="text-neutral-600 truncate">{matchedOpponentTeam.name}</p>
-                                <p className="font-semibold text-neutral-900">
+                                <p className="text-muted-foreground truncate">{matchedOpponentTeam.name}</p>
+                                <p className="font-semibold text-foreground">
                                   {quest.opponent.progress}/{quest.goal}
                                 </p>
                               </div>
@@ -1636,14 +1636,14 @@ export function Games() {
                                 setActiveTeamQuestGameType(String(quest.gameType || 'term-matching'));
                                 startSoloGame(targetMode);
                               }}
-                              className="mt-3 w-full rounded-lg bg-indigo-600 text-white py-2 text-xs font-semibold hover:bg-indigo-700"
+                              className="mt-3 w-full rounded-lg bg-accent-blue text-accent-blue-foreground py-2 text-xs font-semibold hover:bg-accent-blue/90"
                             >
                               {t('Play this quest', '이 퀘스트 플레이')}
                             </button>
                           </div>
                         ))}
                         {!teamVsLoading && (teamVsBoard?.quests ?? []).length === 0 ? (
-                          <p className="text-center text-xs text-neutral-500 py-4">
+                          <p className="text-center text-xs text-muted-foreground py-4">
                             {t('No active quests yet.', '아직 진행 중인 퀘스트가 없습니다.')}
                           </p>
                         ) : null}
@@ -1658,19 +1658,19 @@ export function Games() {
                           setTeamVsBoard(null);
                           toast.message(t('Match ended', '매치가 종료되었습니다'));
                         }}
-                        className="mt-4 w-full rounded-lg border border-neutral-300 bg-white text-neutral-700 py-2 text-xs font-semibold hover:bg-neutral-50"
+                        className="mt-4 w-full rounded-lg border border-border bg-card text-foreground py-2 text-xs font-semibold hover:bg-muted/50"
                       >
                         {t('End match', '매치 종료')}
                       </button>
                     </div>
                   ) : null}
 
-                  <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-4 mb-4 space-y-3">
+                  <div className="rounded-xl border border-border bg-muted/30 p-4 mb-4 space-y-3">
                     <div>
-                      <h4 className="text-sm font-semibold text-neutral-900 mb-0.5">
+                      <h4 className="text-sm font-semibold text-foreground mb-0.5">
                         {t('Invite friends to this team', '친구를 이 팀에 초대하기')}
                       </h4>
-                      <p className="text-xs text-neutral-600">
+                      <p className="text-xs text-muted-foreground">
                         {myTeamRole === 'owner'
                           ? t(
                               'Only accepted friends who are not already in this team appear here.',
@@ -1685,10 +1685,10 @@ export function Games() {
 
                     {teamFriendPoolLoading && teamFriendPool.length === 0 ? (
                       <div className="flex justify-center py-3">
-                        <Loader2 className="w-5 h-5 animate-spin text-blue-600" />
+                        <Loader2 className="w-5 h-5 animate-spin text-accent-blue" />
                       </div>
                     ) : teamFriendPool.length === 0 ? (
-                      <div className="text-xs text-neutral-600 rounded-lg border border-dashed border-neutral-300 bg-white p-3">
+                      <div className="text-xs text-muted-foreground rounded-lg border border-dashed border-border bg-card p-3">
                         {t(
                           'No invite-ready friends found. Accept friends first or ask them to leave their current team.',
                           '초대 가능한 친구가 없습니다. 먼저 친구를 수락하거나, 친구가 기존 팀에서 나오도록 해주세요.'
@@ -1699,9 +1699,9 @@ export function Games() {
                         {teamFriendPool.map((friend) => (
                           <div
                             key={friend.id}
-                            className="flex items-center justify-between gap-3 rounded-lg border border-neutral-200 bg-white px-3 py-2"
+                            className="flex items-center justify-between gap-3 rounded-lg border border-border bg-card px-3 py-2"
                           >
-                            <span className="text-sm text-neutral-900">
+                            <span className="text-sm text-foreground">
                               {[friend.firstName, friend.lastName].filter(Boolean).join(' ').trim() || 'Partner'}
                             </span>
                             <button
@@ -1734,7 +1734,7 @@ export function Games() {
                                   void loadTeamFriendPool();
                                 }
                               }}
-                              className="px-3 py-1.5 rounded-lg text-xs font-medium bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1"
+                              className="px-3 py-1.5 rounded-lg text-xs font-medium bg-accent-blue text-accent-blue-foreground hover:bg-accent-blue/90 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1"
                             >
                               {invitingFriendId === Number(friend.id) ? (
                                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1766,7 +1766,7 @@ export function Games() {
                       await refreshTeam();
                       await loadTeamInvites();
                     }}
-                    className="mb-4 w-full rounded-lg border border-red-300 bg-white text-red-600 py-2.5 text-sm font-semibold hover:bg-red-50"
+                    className="mb-4 w-full rounded-lg border border-destructive/40 bg-card text-destructive py-2.5 text-sm font-semibold hover:bg-destructive/5"
                   >
                     {t('Leave Team', '팀 나가기')}
                   </button>
@@ -1802,7 +1802,7 @@ export function Games() {
                           setFindingMatch(false);
                         }
                       }}
-                      className="w-full bg-blue-600 text-white py-3 rounded-lg font-medium hover:bg-blue-700 disabled:opacity-50 inline-flex items-center justify-center gap-2"
+                      className="w-full bg-accent-blue text-accent-blue-foreground py-3 rounded-lg font-medium hover:bg-accent-blue/90 disabled:opacity-50 inline-flex items-center justify-center gap-2"
                       disabled={findingMatch || waitingForMatch}
                     >
                       {(findingMatch || waitingForMatch) ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
@@ -1813,7 +1813,7 @@ export function Games() {
                   ) : null}
                 </div>
               ) : (
-                <div className="rounded-2xl border border-dashed border-neutral-300 bg-white/80 p-8 text-center text-neutral-600 text-sm">
+                <div className="rounded-2xl border border-dashed border-border bg-card/80 p-8 text-center text-muted-foreground text-sm">
                   {t(
                     'You are not in a team yet. Create one with a unique name, then share the invite code with friends.',
                     '아직 팀이 없습니다. 팀 이름을 정하고 친구에게 초대 코드를 공유하세요.'
@@ -1825,11 +1825,11 @@ export function Games() {
 
 
           {showTeamModal && (
-            <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-6 z-50">
+            <div className="fixed inset-0 bg-overlay flex items-center justify-center p-4 sm:p-6 z-50">
               <motion.div
                 initial={{ scale: 0.9, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
-                className="bg-white rounded-2xl p-6 max-w-md w-full"
+                className="bg-card rounded-2xl p-6 max-w-md w-full max-h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-3rem)] overflow-y-auto"
                 onKeyDown={(e) => {
                   if (e.key !== 'Enter') return;
                   if (creatingTeam || !userId || !newTeamName.trim()) return;
@@ -1857,12 +1857,12 @@ export function Games() {
                   })();
                 }}
               >
-                <h3 className="text-xl font-bold text-neutral-900 mb-4">
+                <h3 className="text-xl font-bold text-foreground mb-4">
                   {t('Create New Team', '새 팀 만들기')}
                 </h3>
                 <div className="space-y-4 mb-6">
                   <div>
-                    <label className="block text-sm font-medium text-neutral-700 mb-2">
+                    <label className="block text-sm font-medium text-foreground mb-2">
                       {t('Team Name', '팀 이름')}
                     </label>
                     <input
@@ -1870,10 +1870,10 @@ export function Games() {
                       value={newTeamName}
                       onChange={(e) => setNewTeamName(e.target.value)}
                       placeholder={t('Enter team name', '팀 이름 입력')}
-                      className="w-full px-4 py-3 rounded-lg border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue"
                     />
                   </div>
-                  <p className="text-xs text-neutral-500">
+                  <p className="text-xs text-muted-foreground">
                     {t(
                       'After creating, use the invite code on this screen to add friends (they must leave any old team first).',
                       '생성 후 초대 코드로 친구를 추가하세요. (기존 팀에서 나와야 할 수 있습니다.)'
@@ -1884,7 +1884,7 @@ export function Games() {
                   <button
                     type="button"
                     onClick={() => setShowTeamModal(false)}
-                    className="flex-1 bg-neutral-200 text-neutral-900 py-3 rounded-lg font-medium"
+                    className="flex-1 bg-muted text-foreground py-3 rounded-lg font-medium"
                   >
                     {t('Cancel', '취소')}
                   </button>
@@ -1913,7 +1913,7 @@ export function Games() {
                         setCreatingTeam(false);
                       }
                     }}
-                    className="flex-1 bg-blue-600 text-white py-3 rounded-lg font-medium hover:bg-blue-700 disabled:opacity-50 inline-flex items-center justify-center gap-2"
+                    className="flex-1 bg-accent-blue text-accent-blue-foreground py-3 rounded-lg font-medium hover:bg-accent-blue/90 disabled:opacity-50 inline-flex items-center justify-center gap-2"
                   >
                     {creatingTeam ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
                     {t('Create', '만들기')}
@@ -1932,11 +1932,11 @@ export function Games() {
   const isPerfect = score === activeQuestions.length;
  
   return (
-    <div className="size-full flex items-center justify-center p-6 bg-gradient-to-b from-yellow-50 to-neutral-50 overflow-y-auto">
+    <div className="size-full flex overflow-y-auto p-6 bg-gradient-to-b from-accent-gold-soft to-muted/30">
       <motion.div
         initial={{ opacity: 0, scale: 0.9 }}
         animate={{ opacity: 1, scale: 1 }}
-        className="w-full max-w-md text-center"
+        className="m-auto w-full max-w-md text-center"
       >
         {/* Trophy emoji */}
         <motion.div
@@ -1948,7 +1948,7 @@ export function Games() {
           {isPerfect ? '🏆' : percentage >= 80 ? '🎉' : percentage >= 60 ? '👍' : '💪'}
         </motion.div>
  
-        <h2 className="text-3xl font-bold text-neutral-900 mb-4">
+        <h2 className="text-3xl font-bold text-foreground mb-4">
           {isPerfect
             ? t('Perfect Round!', '퍼펙트 라운드!')
             : percentage >= 80
@@ -1959,18 +1959,18 @@ export function Games() {
         </h2>
  
         {/* Score card */}
-        <div className="bg-white rounded-2xl border border-neutral-200 p-6 mb-4 shadow-sm">
-          <div className="text-5xl font-bold text-purple-600 mb-1">
+        <div className="bg-card rounded-2xl border border-border p-6 mb-4 shadow-sm">
+          <div className="text-5xl font-bold text-accent-purple mb-1">
             {score}/{activeQuestions.length}
           </div>
-          <p className="text-neutral-500 text-sm">
+          <p className="text-muted-foreground text-sm">
             {percentage}% {t('correct', '정답')}
           </p>
         </div>
  
         {/* XP / submitting */}
         {submittingResult ? (
-          <div className="bg-white rounded-2xl border border-neutral-200 p-4 mb-4 flex items-center justify-center gap-2 text-sm text-neutral-500">
+          <div className="bg-card rounded-2xl border border-border p-4 mb-4 flex items-center justify-center gap-2 text-sm text-muted-foreground">
             <Loader2 className="w-4 h-4 animate-spin" />
             {t('Saving your result…', '결과 저장 중…')}
           </div>
@@ -1979,14 +1979,14 @@ export function Games() {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.15 }}
-            className="bg-amber-50 border border-amber-200 rounded-2xl p-4 mb-4"
+            className="bg-accent-gold-soft border border-accent-gold/40 rounded-2xl p-4 mb-4"
           >
-            <div className="flex items-center justify-center gap-2 text-amber-700 font-semibold text-lg">
-              <Trophy className="w-5 h-5 text-amber-500" />
+            <div className="flex items-center justify-center gap-2 text-accent-gold font-semibold text-lg">
+              <Trophy className="w-5 h-5 text-accent-gold" />
               +{xpEarned} XP {t('earned', '획득')}
             </div>
             {isPerfect && (
-              <p className="text-xs text-amber-600 mt-1">
+              <p className="text-xs text-accent-gold mt-1">
                 {t('Perfect round bonus included!', '퍼펙트 라운드 보너스 포함!')}
               </p>
             )}
@@ -1999,22 +1999,22 @@ export function Games() {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.25 }}
-            className="bg-blue-50 border border-blue-200 rounded-2xl p-4 mb-4 text-left"
+            className="bg-accent-blue-soft border border-accent-blue/40 rounded-2xl p-4 mb-4 text-left"
           >
-            <p className="text-sm font-semibold text-blue-900 mb-3 text-center">
+            <p className="text-sm font-semibold text-accent-blue mb-3 text-center">
               🎖️ {t('New Badge Unlocked!', '새 배지 획득!')}
             </p>
             <div className="flex flex-wrap gap-2 justify-center">
               {(newBadges ?? []).map((badge) => (
                 <div
                   key={badge.id}
-                  className="flex items-center gap-2 bg-white border border-blue-200 rounded-full px-3 py-1.5"
+                  className="flex items-center gap-2 bg-card border border-accent-blue/40 rounded-full px-3 py-1.5"
                 >
                   <span className="text-lg leading-none">{badge.icon ?? '🏅'}</span>
                   <div>
-                    <p className="text-xs font-semibold text-neutral-900">{badge.name}</p>
+                    <p className="text-xs font-semibold text-foreground">{badge.name}</p>
                     {badge.description && (
-                      <p className="text-[10px] text-neutral-500">{badge.description}</p>
+                      <p className="text-[10px] text-muted-foreground">{badge.description}</p>
                     )}
                   </div>
                 </div>
@@ -2028,7 +2028,7 @@ export function Games() {
           <button
             type="button"
             onClick={resetGame}
-            className="flex-1 bg-neutral-200 text-neutral-900 py-4 rounded-lg font-medium hover:bg-neutral-300 flex items-center justify-center gap-2 transition-colors"
+            className="flex-1 bg-muted text-foreground py-4 rounded-lg font-medium hover:bg-muted-foreground/30 flex items-center justify-center gap-2 transition-colors"
           >
             <RotateCcw className="w-5 h-5" />
             {t('Back to Menu', '메뉴로')}
@@ -2040,7 +2040,7 @@ export function Games() {
               setNewBadges([]);
               startSoloGame(soloGameType);
             }}
-            className="flex-1 bg-purple-600 text-white py-4 rounded-lg font-medium hover:bg-purple-700 transition-colors"
+            className="flex-1 bg-accent-purple text-accent-purple-foreground py-4 rounded-lg font-medium hover:bg-accent-purple/90 transition-colors"
           >
             {t('Play Again', '다시 하기')}
           </button>
@@ -2051,41 +2051,41 @@ export function Games() {
 }
 
   return (
-    <div className="size-full flex items-center justify-center p-6 bg-gradient-to-b from-purple-50 to-neutral-50">
+    <div className="size-full flex items-center justify-center p-6 bg-gradient-to-b from-accent-purple-soft to-muted/30">
       <div className="w-full max-w-md">
         <div className="mb-6 flex items-center justify-between">
           <button
             onClick={resetGame}
-            className="text-neutral-600 hover:text-neutral-900"
+            className="text-muted-foreground hover:text-foreground"
           >
             ← {t('Back', '뒤로')}
           </button>
-          <div className="text-sm text-neutral-600">
+          <div className="text-sm text-muted-foreground">
             {t('Question', '문제')} {currentQuestion + 1}/{activeQuestions.length}
           </div>
-          <div className="flex items-center gap-2 text-sm font-medium text-purple-600">
+          <div className="flex items-center gap-2 text-sm font-medium text-accent-purple">
             <Trophy className="w-4 h-4" />
             <span>{t('Score', '점수')}: {score}</span>
           </div>
         </div>
         <div className="mb-3 text-center">
-          <span className="inline-block rounded-full bg-neutral-100 px-3 py-1 text-xs font-medium text-neutral-600">
+          <span className="inline-block rounded-full bg-muted px-3 py-1 text-xs font-medium text-foreground">
             {t('Learning:', '배우는 언어:')} {quizTarget}
           </span>
         </div>
 
-        <div className="bg-gradient-to-r from-purple-600 to-pink-500 rounded-2xl p-8 mb-6 text-center shadow-md">
-          <p className="text-white/80 text-sm mb-2">
+        <div className="bg-gradient-to-r from-accent-purple to-accent-blue rounded-2xl p-8 mb-6 text-center shadow-md">
+          <p className="text-accent-purple-foreground/80 text-sm mb-2">
             {soloGameType === 'grammar'
               ? t('Pick the best grammar option', '가장 알맞은 문법을 고르세요')
               : soloGameType === 'pronunciation'
                 ? t('Choose the best pronunciation answer', '가장 알맞은 발음 답을 고르세요')
                 : t('Translate this word', '이 단어를 번역하세요')}
           </p>
-          <h3 className="text-4xl font-bold text-white mb-4">
+          <h3 className="text-4xl font-bold text-accent-purple-foreground mb-4">
             {question.prompt}
           </h3>
-          {question.hint ? <p className="text-white/80 text-xs">{question.hint}</p> : null}
+          {question.hint ? <p className="text-accent-purple-foreground/80 text-xs">{question.hint}</p> : null}
         </div>
 
         <div className="space-y-3">
@@ -2106,10 +2106,10 @@ export function Games() {
                   disabled={showFeedback}
                   className={`w-full p-4 rounded-xl font-medium text-left transition-all ${
                     showCorrect
-                      ? 'bg-green-500 text-white'
+                      ? 'bg-accent-green text-accent-green-foreground'
                       : showWrong
-                      ? 'bg-red-500 text-white'
-                      : 'bg-white text-neutral-900 hover:bg-purple-50 border border-neutral-200'
+                      ? 'bg-destructive text-destructive-foreground'
+                      : 'bg-card text-foreground hover:bg-accent-purple-soft border border-border'
                   }`}
                 >
                   <div className="flex items-center justify-between">

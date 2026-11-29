@@ -301,7 +301,7 @@ export function Chat() {
   if (loadingPartner) {
     return (
       <div className="size-full flex items-center justify-center">
-        <Loader2 className="w-8 h-8 animate-spin text-violet-600" />
+        <Loader2 className="w-8 h-8 animate-spin text-accent-purple" />
       </div>
     );
   }
@@ -310,9 +310,9 @@ export function Chat() {
     return (
       <div className="size-full flex items-center justify-center">
         <div className="text-center">
-          <p className="text-neutral-600">Partner not found</p>
-          <button type="button" onClick={goBack} className="text-blue-600 hover:underline mt-2 inline-block">
-            Go back
+          <p className="text-muted-foreground">{t('Partner not found', '파트너를 찾을 수 없습니다')}</p>
+          <button type="button" onClick={goBack} className="text-accent-blue hover:underline mt-2 inline-block">
+            {t('Go back', '뒤로 가기')}
           </button>
         </div>
       </div>
@@ -320,9 +320,9 @@ export function Chat() {
   }
 
   return (
-    <div className="size-full flex flex-col bg-white">
-      <div className="border-b border-neutral-200 px-4 py-3 flex items-center gap-3 bg-white">
-        <button type="button" onClick={goBack} className="text-neutral-600 hover:text-neutral-900">
+    <div className="size-full flex flex-col bg-card">
+      <div className="border-b border-border px-4 py-3 flex items-center gap-3 bg-card">
+        <button type="button" onClick={goBack} className="text-muted-foreground hover:text-foreground">
           <ArrowLeft className="w-6 h-6" />
         </button>
         <UserAvatar
@@ -333,7 +333,7 @@ export function Chat() {
           size="md"
         />
         <div className="flex-1 min-w-0">
-          <h3 className="font-semibold text-neutral-900 truncate">{partner.name}</h3>
+          <h3 className="font-semibold text-foreground truncate">{partner.name}</h3>
         </div>
         <button
           type="button"
@@ -349,7 +349,7 @@ export function Chat() {
             navigate(`/call/${directCallId}`, { state: { inviteId: invite?.id ?? null } });
           }}
           disabled={startingCall}
-          className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-60"
+          className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-accent-blue text-accent-blue-foreground hover:bg-accent-blue/90 disabled:opacity-60"
           aria-label={t('Start video call', '영상 통화 시작')}
           title={t('Start video call', '영상 통화 시작')}
         >
@@ -370,7 +370,7 @@ export function Chat() {
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
           {loadingMessages ? (
             <div className="flex items-center justify-center py-12">
-              <Loader2 className="w-6 h-6 animate-spin text-violet-600" />
+              <Loader2 className="w-6 h-6 animate-spin text-accent-purple" />
             </div>
           ) : null}
           {messages.map((message, index) => {
@@ -389,13 +389,13 @@ export function Chat() {
                 <div
                   className={`max-w-[78%] rounded-2xl px-4 py-3 ${
                     isOwn
-                      ? 'bg-blue-600 text-white rounded-br-md'
-                      : 'bg-neutral-100 text-neutral-900 rounded-bl-md'
+                      ? 'bg-accent-blue text-accent-blue-foreground rounded-br-md'
+                      : 'bg-muted text-foreground rounded-bl-md'
                   }`}
                 >
-                  <p className="text-sm leading-relaxed">{displayText}</p>
+                  <p className="text-sm leading-relaxed break-words">{displayText}</p>
                 </div>
-                <p className={`text-[11px] mt-1 px-1 ${isOwn ? 'text-neutral-400' : 'text-neutral-400'}`}>
+                <p className={`text-[11px] mt-1 px-1 ${isOwn ? 'text-muted-foreground' : 'text-muted-foreground'}`}>
                   {message.timestamp.toLocaleTimeString([], {
                     hour: 'numeric',
                     minute: '2-digit',
@@ -419,7 +419,7 @@ export function Chat() {
         />
       )}
 
-      <div className="border-t border-neutral-200 p-4 bg-white">
+      <div className="border-t border-border p-4 bg-card">
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -433,8 +433,8 @@ export function Chat() {
             title={t('Conversation prompts', '대화 프롬프트')}
             className={`shrink-0 w-10 h-10 rounded-full flex items-center justify-center transition-colors ${
               promptsOpen
-                ? 'bg-violet-100 text-violet-700'
-                : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'
+                ? 'bg-accent-purple-soft text-accent-purple'
+                : 'bg-muted text-muted-foreground hover:bg-muted-foreground/20 hover:text-foreground'
             }`}
           >
             <Sparkles className="w-[18px] h-[18px]" />
@@ -447,14 +447,14 @@ export function Chat() {
               onChange={(e) => setNewMessage(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && void handleSend()}
               placeholder={t('Type a message...', '메시지를 입력하세요...')}
-              className="w-full pl-4 pr-14 py-3.5 rounded-full border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
+              className="w-full pl-4 pr-14 py-3.5 rounded-full border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue focus:border-transparent text-sm"
               disabled={loadingMessages || sendingMessage || !chatId}
             />
             <button
               type="button"
               onClick={() => void handleSend()}
               disabled={!newMessage.trim() || loadingMessages || sendingMessage || !chatId}
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-blue-600 text-white flex items-center justify-center hover:bg-blue-700 disabled:bg-neutral-300 disabled:cursor-not-allowed transition-colors"
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-accent-blue text-accent-blue-foreground flex items-center justify-center hover:bg-accent-blue/90 disabled:bg-muted-foreground/50 disabled:cursor-not-allowed transition-colors"
               aria-label={t('Send', '보내기')}
             >
               <Send className="w-[18px] h-[18px]" />

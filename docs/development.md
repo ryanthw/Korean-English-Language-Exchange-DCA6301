@@ -38,11 +38,10 @@ Only needed to try the AI Tutor, AI Assistant or translator locally. **Tests nev
 2. Put it in your untracked `GG/Backend/.env` as `GEMINI_API_KEY=…`. Leave `GEMINI_MODEL` and `GEMINI_FALLBACK_MODEL` as in `.env.example`. New projects can't use `gemini-2.5-flash-lite`.
 3. Never commit the key or paste it into code, tickets or chat. If it leaks, delete it in AI Studio and create a new one.
 
-**Production** (owner: Dr. Kim, with the team added as project members; task 025, D8):
+**Production:** the Google AI Studio project is owned by the team account `langmatch.dca6301@gmail.com` (D6KELE-72, decided 2026-11-07: the team takes ownership of all production keys; this replaces task 025 D8's "owned by Dr. Kim"). Its key replaced the v5 keys that leaked in git history (security.md) and has been in production since 2026-11-15. The key values live in the team vault, never in the repo, tickets or chat.
 
-1. Create one Google AI Studio project for production. This replaces the v5 keys that leaked in git history (security.md).
-2. Set `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-3.5-flash-lite` and `GEMINI_FALLBACK_MODEL=gemini-3.1-flash-lite` in the Plesk Node.js panel, then restart the app.
-3. Open https://aistudio.google.com/rate-limit for that project. Record the free-tier numbers for both models, with the date, in [research/llm-options.md](research/llm-options.md) section 9.
+1. To change the key: create it in that project, then set `GEMINI_API_KEY` (plus `GEMINI_MODEL=gemini-3.5-flash-lite` and `GEMINI_FALLBACK_MODEL=gemini-3.1-flash-lite`) in the Plesk Node.js panel and restart the app. Update the vault.
+2. Open https://aistudio.google.com/rate-limit for that project. Record the free-tier numbers for both models, with the date, in [research/llm-options.md](research/llm-options.md) section 9.
 
 ## Run (two terminals)
 
@@ -63,7 +62,8 @@ Only needed to try the AI Tutor, AI Assistant or translator locally. **Tests nev
 | Backend + DB | `npm run migrate:status` / `npm run migrate` on a bootstrapped DB | New migrations apply, and `down` reverts them. **Always undo by name** (see "Rolling back a migration" below) |
 | Backend lint | `cd GG/Backend && npm run lint` | ESLint (`eslint.config.js`). 0 errors, 0 warnings since the D6KELE-53 cleanup (2026-11-02), and **blocking** in CI. Keep it at zero |
 | Backend smoke | `npm run diagnose` | Node version + Sequelize can connect |
-| Frontend | `cd GG/Frontend && npm run verify` | production `vite build`, then `tsc --noEmit` (currently fails on the v5 baseline; see Known issues. New code must not add errors) |
+| Frontend | `cd GG/Frontend && npm run verify` | production `vite build`, then `npm test` (Vitest unit tests, `src/**/*.test.ts`), then `tsc --noEmit` (currently fails on the v5 baseline; see Known issues. New code must not add errors). Tests run before `tsc` so the baseline doesn't stop them |
+| Frontend tests | `cd GG/Frontend && npm test` | Vitest, `node` environment. **Blocking** in CI |
 | Frontend lint | `cd GG/Frontend && npm run lint` | ESLint with TypeScript + React Hooks rules. 0 errors, 0 warnings, **blocking** in CI. Keep it at zero |
 | CI | `.github/workflows/ci.yml` | Runs all of the above (with a MySQL service) on every push to `main` and every PR |
 | Manual | Run both servers, exercise the feature in the browser (both UI languages, 360 px width) | Behavior / UI |
@@ -103,6 +103,7 @@ Convention set 2026-10-22 (Ryan Walker, with task 003).
 
 - **Put the logic in pure functions.** A service that reads the DB and then computes something should be split: a small DB layer that fetches rows, and exported pure helpers that turn rows into the result. Most tests then need no database. (Example: task 003's `localDate.js` and `progressService` shaping helpers.)
 - **Pass time in.** Functions that depend on "now" take it as an argument with a default (`at = new Date()`), so tests can fix the date. Don't read `Date.now()` deep inside logic.
+- **Raw queries that write or compare a `Date` use `bind`, not `replacements`.** Sequelize formats `Date` replacements in the Node process's local zone (EST on the Plesk host) but bind values and model writes in UTC, so a replacement stores a different instant (D6KELE-78). `test/rawDateWrites.db.test.js` runs under `America/New_York` to catch this.
 - **Keep routes and controllers thin.** Validation and rules live in services (routes → controllers → services → models), where they can be called directly.
 - **Read config through one helper** (e.g. `gameConfig.js`) so tests and code agree on the values.
 - **Return values, don't just log.** A function whose only effect is a `console.log` can't be checked.
@@ -118,7 +119,12 @@ Convention set 2026-10-22 (Ryan Walker, with task 003).
 
 **Run:** `npm test` (all), `node --test test/<file>.test.js` (one file). With `DB_*` set to your Docker DB, the DB tests run locally too.
 
-**Frontend:** there's no test runner yet (`npm run verify` is build + typecheck). Until there is one, put frontend logic (data mapping, formatting, date math) in plain TypeScript functions outside components, so it can be tested once a runner is added. Adding a runner (Vitest) is a separate follow-up task.
+**Frontend** (Vitest, added in task 075 / D6KELE-81):
+
+- Put frontend logic (data mapping, formatting, date math, state rules) in plain TypeScript functions outside components, and test those. Component, DOM and end-to-end tests are out of scope for now: there's no jsdom and no browser runner.
+- Tests sit next to the module as `<module>.test.ts` (for example `src/lib/voice/voiceUtils.test.ts`). Import `describe` / `it` / `expect` from `vitest` explicitly (no globals). The `@` alias works, because `vitest.config.ts` reuses `vite.config.ts`.
+- Same rules as the backend: pass time in, never call the network, Gemini or Agora, and ship the tests in the same commit as the logic.
+- **Run:** `npm test` (all), `npx vitest run src/lib/voice` (one folder or file), `npx vitest` (watch mode).
 
 ## Known issues (verified 2026-10-08 in Node 22 + MySQL 8 containers)
 
@@ -134,15 +140,16 @@ Convention set 2026-10-22 (Ryan Walker, with task 003).
 
 Production is a Node app on Georgia Tech Plesk (`web-plesk62.oit.gatech.edu:8443`, Georgia Tech VPN required), serving `https://languagematchmaker.modlangs.gatech.edu`. The full checklist, with backups, pre-checks, the smoke test and rollback, is the deploy ticket in Jira (Sprint 2: D6KELE-68; the Sprint 1 record is the 2026-11-04 comment on D6KELE-54). This section is the short version and the facts the checklist depends on.
 
-**How production is set up** (verified 2026-11-04):
+**How production is set up** (verified 2026-11-15, Sprint 2 deploy, tag `sprint-2-release`):
 
 | Item | Value |
 |---|---|
 | Plesk Git | This repo (`git@github.com:ryanthw/Korean-English-Language-Exchange-DCA6301.git`), branch `main`, **manual** deploy to `/httpdocs` (the repo root maps to `/httpdocs`), read-only GitHub deploy key, no post-deploy actions |
 | App | Node.js panel: app root `/httpdocs/GG/Backend`, startup file `app.cjs`, Node 22, Passenger |
 | Document root | `/httpdocs/GG/Backend/src/public`. The built frontend goes here, and git doesn't track it. The `index.html`/`assets` in the `/httpdocs` root are stale leftovers from v5 |
-| Env vars in the Node.js panel | `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `NODE_ENV`, `GEMINI_API_KEY`, `SESSION_SECRET`, `DB_SYNC_MODE=off` |
-| `GG/Backend/.env` on the server | `AGORA_APP_ID`, `AGORA_APP_CERTIFICATE`, and a copy of the real `DB_*` (see "Migrations" below). Not reachable over the web |
+| Env vars in the Node.js panel | **All app secrets:** `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `NODE_ENV`, `SESSION_SECRET`, `DB_SYNC_MODE=off`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL`, `AGORA_APP_ID`, `AGORA_APP_CERTIFICATE` |
+| `GG/Backend/.env` on the server | **Only** a copy of the real `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, for the migration CLI (see "Migrations" below). Not reachable over the web. Agora and Gemini moved to the panel on 2026-11-15 |
+| Secret owners | Team-owned since D6KELE-72 (rotated 2026-11-14, live 2026-11-15): Google AI Studio project under `langmatch.dca6301@gmail.com`, a team Agora project, and a new DB password. Values live in the team vault. When the DB password changes, update it in Plesk Databases, the Node.js panel **and** the server `.env` |
 | Running npm scripts | Node.js panel → **Run Node.js commands**. The box already starts with `npm`, so type `run migrate:status`. The Plesk **SSH Terminal** is a chroot with no `node`, `npm` or `git`, so don't use it for this |
 
 **Steps**
@@ -155,7 +162,7 @@ Production is a Node app on Georgia Tech Plesk (`web-plesk62.oit.gatech.edu:8443
 6. **Env vars:** add any new ones in the Node.js panel (never commit real values). `SESSION_SECRET` is required in production: the server refuses to start without it, with the `.env.example` placeholder, or with fewer than 32 characters. Changing it logs everyone out.
 7. **NPM install** (Node.js panel button). Don't run `npm audit fix` on the server.
 8. **Migrate** (Run Node.js commands): `run migrate:check` → `run migrate:status` → `run migrate` → `run migrate:status`. If a migration fails, stop with the app still disabled.
-9. **Enable** and **Restart App**. Check `/api/health`, `/api/db-health`, and that a logged-out `/api/auth/me` returns 401. Then run the smoke test from the deploy ticket.
+9. **Enable** and **Restart App**. Check `/api/health`, `/api/db-health`, and that a logged-out `/api/auth/me` returns 401. Then run the smoke test from the deploy ticket. When checking page routes with `curl`, send `-H "Accept: text/html"`: the SPA fallback only serves `index.html` to requests that accept HTML, so a bare `curl /home` gets Express's "Cannot GET" 404 even when the site is fine.
 
 **Migrations: credentials.** "Run Node.js commands" does **not** receive the panel's custom env vars, and `src/config/sequelize.config.cjs` loads `GG/Backend/.env` with `override: true`. So the migration CLI only sees the `.env`. If its `DB_*` lines are wrong (v5 left `root` and an empty password), migrations fail with `Access denied for user 'root'@'localhost'`. Keep the real `DB_*` in the server's `.env`. The running app loads `.env` without override, so the panel values still win there. `npm run migrate:check` shows which values the CLI sees (lengths only, never secrets).
 

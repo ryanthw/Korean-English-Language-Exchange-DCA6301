@@ -1,7 +1,10 @@
 import { useId, useState, type ReactNode } from 'react';
 import { ChevronDown, PencilLine } from 'lucide-react';
+import { motion } from 'motion/react';
 import type { TutorFeedbackType, TutorMessage, TutorNewWord } from '../../../api/tutor';
 import { useLanguage } from '../../context/LanguageContext';
+import { DURATION_BASE, EASE_OUT } from '../motion/motionPresets';
+import { useMotionSafe } from '../motion/useMotionSafe';
 import { TutorAvatar } from './TutorAvatar';
 
 // One chat bubble, in the Chat.tsx style. Learner bubbles show the corrected text with an icon and
@@ -22,10 +25,17 @@ interface Props {
   vocabulary?: TutorNewWord[];
   /** Learner bubble that is still waiting for the reply. */
   sending?: boolean;
+  /** Fade and slide in on mount (task 052). TutorChat sets it only for bubbles new since the page loaded. */
+  animateIn?: boolean;
 }
 
-export function TutorMessageBubble({ message, actions, vocabulary, sending }: Props) {
+export function TutorMessageBubble({ message, actions, vocabulary, sending, animateIn }: Props) {
   const { t } = useLanguage();
+  const { reduced } = useMotionSafe();
+  const enter =
+    animateIn && !reduced
+      ? { initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 }, transition: { duration: DURATION_BASE, ease: EASE_OUT } }
+      : {};
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const isOwn = message.role === 'user';
@@ -37,7 +47,7 @@ export function TutorMessageBubble({ message, actions, vocabulary, sending }: Pr
 
   if (!isOwn) {
     return (
-      <div className="flex items-end gap-2">
+      <motion.div className="flex items-end gap-2" {...enter}>
         <TutorAvatar size={28} />
         <div className="flex min-w-0 max-w-[78%] flex-col items-start gap-1">
           <div className="rounded-2xl rounded-bl-md bg-neutral-100 px-4 py-3 text-neutral-900">
@@ -58,13 +68,15 @@ export function TutorMessageBubble({ message, actions, vocabulary, sending }: Pr
             </ul>
           ) : null}
         </div>
-      </div>
+      </motion.div>
     );
   }
 
   return (
-    <div className={`flex flex-col items-end ${sending ? 'opacity-70' : ''}`}>
-      <div className="max-w-[78%] rounded-2xl rounded-br-md bg-blue-600 px-4 py-3 text-white">
+    <motion.div className="flex flex-col items-end" {...enter}>
+      {/* The "sending" dim sits on the inner bubble: the enter animation writes an inline opacity on
+          the motion.div, which would override an opacity class there. */}
+      <div className={`max-w-[78%] rounded-2xl rounded-br-md bg-blue-600 px-4 py-3 text-white ${sending ? 'opacity-70' : ''}`}>
         {corrected ? (
           <p className="mb-1 flex items-center gap-1 text-xs font-semibold text-blue-100">
             <PencilLine className="h-3.5 w-3.5" aria-hidden />
@@ -112,6 +124,6 @@ export function TutorMessageBubble({ message, actions, vocabulary, sending }: Pr
       {sending ? (
         <p className="mt-1 px-1 text-[11px] text-neutral-400">{t('Sending…', '보내는 중…')}</p>
       ) : null}
-    </div>
+    </motion.div>
   );
 }

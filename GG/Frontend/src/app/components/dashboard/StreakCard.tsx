@@ -1,8 +1,11 @@
 import type { ReactNode } from 'react';
 import { Flame } from 'lucide-react';
+import { motion } from 'motion/react';
 import { useLanguage } from '../../context/LanguageContext';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Skeleton } from '../ui/skeleton';
+import { FadeIn } from '../motion/FadeIn';
+import { useMotionSafe } from '../motion/useMotionSafe';
 import { DashboardEmptyState } from './DashboardEmptyState';
 import { useEmptyStateCopy } from './emptyStates';
 import { normalizeStreakDays, streakDaysLabel } from './streak';
@@ -15,10 +18,15 @@ interface StreakCardProps {
 
 // min-h-40 matches DashboardEmptyState's minimum height, so the card doesn't jump between states.
 const BODY_HEIGHT = 'min-h-40';
+// One pulse when today's practice is done (task 052, D3). Decoration, not UI feedback, so it may
+// run longer than 300 ms; it plays once on mount and not at all with reduced motion.
+const PRACTICED_PULSE = { scale: [1, 1.15, 1] };
+const PULSE_DURATION = 0.6;
 
 export function StreakCard({ data, loading }: StreakCardProps) {
   const { t, language } = useLanguage();
   const emptyCopy = useEmptyStateCopy();
+  const { reduced } = useMotionSafe();
 
   const days = normalizeStreakDays(data?.days);
 
@@ -36,9 +44,13 @@ export function StreakCard({ data, loading }: StreakCardProps) {
   } else {
     body = (
       <div className={`flex ${BODY_HEIGHT} flex-col items-center justify-center gap-3 text-center`}>
-        <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-muted text-primary">
+        <motion.span
+          className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-muted text-primary"
+          animate={data.practicedToday && !reduced ? PRACTICED_PULSE : undefined}
+          transition={{ duration: PULSE_DURATION, ease: 'easeInOut' }}
+        >
           <Flame className="h-6 w-6" aria-hidden />
-        </span>
+        </motion.span>
         <p className="text-2xl font-semibold leading-tight text-foreground">{streakDaysLabel(days, language)}</p>
         {data.practicedToday ? (
           <p className="text-sm font-medium text-foreground">
@@ -58,7 +70,7 @@ export function StreakCard({ data, loading }: StreakCardProps) {
       <CardHeader className="pt-5">
         <CardTitle className="font-semibold">{t('Streak', '연속 학습')}</CardTitle>
       </CardHeader>
-      <CardContent className="pb-5">{body}</CardContent>
+      <CardContent className="pb-5">{loading ? body : <FadeIn>{body}</FadeIn>}</CardContent>
     </Card>
   );
 }
