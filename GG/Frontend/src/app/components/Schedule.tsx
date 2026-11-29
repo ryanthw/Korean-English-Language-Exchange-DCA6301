@@ -19,6 +19,10 @@ import {
 import { toast } from 'sonner';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
+import { Skeleton } from './ui/skeleton';
+import { EmptyState } from './ui/empty-state';
+import { ErrorBanner } from './ui/error-banner';
+import { friendlyLoadError } from '@/lib/loadError';
 import { getFriendsList, type FriendRow } from '@/api/friendsApi';
 import { getUserAvailability, replaceUserAvailability } from '@/api/availabilityApi';
 import { createMeetingApi, deleteMeetingApi, getMeetingsForUserApi, type MeetingRow } from '@/api/meetingsApi';
@@ -118,6 +122,21 @@ function normalizeMeetingTimeLabel(raw: string) {
   return `${String(Number(m[1])).padStart(2, '0')}:${m[2]}`;
 }
 
+/** Placeholder shaped like the availability grid (header row + one row per hour block). */
+function ScheduleGridSkeleton({ label }: { label: string }) {
+  return (
+    <div className="space-y-1 py-2" role="status" aria-busy="true" aria-label={label}>
+      {Array.from({ length: 9 }, (_, i) => (
+        <div key={i} className="grid grid-cols-8 gap-1">
+          {Array.from({ length: 8 }, (_, j) => (
+            <Skeleton key={j} className={i === 0 ? 'h-6' : 'h-5 sm:h-6'} />
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function Schedule() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { userId } = useAuth();
@@ -125,6 +144,7 @@ export function Schedule() {
   const [view, setView] = useState<'availability' | 'meetings'>('availability');
   const [myKeys, setMyKeys] = useState<Set<string>>(new Set());
   const [friends, setFriends] = useState<FriendRow[]>([]);
+  const [friendsError, setFriendsError] = useState(false);
   // 'ready' only after a successful load: autosave and editing need the saved slots first (task 038).
   const [availStatus, setAvailStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
   const loadAvail = availStatus === 'loading';
@@ -132,6 +152,10 @@ export function Schedule() {
   const [paintAvailabilityTo, setPaintAvailabilityTo] = useState<boolean>(false);
 
   const [meetings, setMeetings] = useState<Meeting[]>([]);
+  // 'error' only if the first load fails; a failed 10 s refresh keeps the list already on screen.
+  const [meetingsStatus, setMeetingsStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [meetingsError, setMeetingsError] = useState<string | null>(null);
+  const meetingsLoadedRef = useRef(false);
   const [showScheduleModal, setShowScheduleModal] = useState(false);
   const [modalPartnerId, setModalPartnerId] = useState('');
   const [modalPartnerKeys, setModalPartnerKeys] = useState<Set<string>>(new Set());
@@ -237,8 +261,10 @@ export function Schedule() {
     try {
       const list = await getFriendsList(userId);
       setFriends(list);
+      setFriendsError(false);
     } catch {
       setFriends([]);
+      setFriendsError(true);
     }
   }, [userId]);
 
@@ -286,8 +312,13 @@ export function Schedule() {
     try {
       const rows = await getMeetingsForUserApi(userId);
       setMeetings(mapMeetingRowsToCards(rows));
-    } catch {
-      setMeetings([]);
+      meetingsLoadedRef.current = true;
+      setMeetingsStatus('ready');
+    } catch (e) {
+      if (!meetingsLoadedRef.current) {
+        setMeetingsError(friendlyLoadError(e, tRef.current, tRef.current("We couldn't load your meetings.", '미팅을 불러오지 못했어요.')));
+        setMeetingsStatus('error');
+      }
     }
   }, [mapMeetingRowsToCards, userId]);
 
@@ -815,23 +846,14 @@ export function Schedule() {
             <div className="overflow-x-auto">
               {/* The grid is editable only once loaded: edits made before that would never save (task 038 review). */}
               {loadAvail || availStatus === 'idle' ? (
-                <div className="flex justify-center py-12">
-                  <Loader2 className="w-8 h-8 animate-spin text-accent-blue" />
-                </div>
+                <ScheduleGridSkeleton label={t('Loading your availability…', '내 일정 불러오는 중…')} />
               ) : availStatus === 'error' ? (
                 // No grid: an empty one would read as "no availability" and could be saved over it (task 038, D1).
-                <div role="alert" className="flex flex-col items-center gap-3 py-12 px-4 text-center">
-                  <p className="text-sm text-foreground">
-                    {t('Could not load your availability.', '내 일정을 불러오지 못했습니다.')}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => void loadMine()}
-                    className="px-4 py-2 rounded-lg bg-accent-blue text-accent-blue-foreground text-sm font-medium hover:bg-accent-blue/90"
-                  >
-                    {t('Retry', '다시 시도')}
-                  </button>
-                </div>
+                <ErrorBanner
+                  className="my-6"
+                  message={t("We couldn't load your availability.", '내 일정을 불러오지 못했어요.')}
+                  onRetry={() => void loadMine()}
+                />
               ) : (
                 <table className="w-full border-separate border-spacing-0 table-fixed">
                   <thead>
@@ -961,6 +983,29 @@ export function Schedule() {
               {t('Schedule New Call/Meeting', '새 통화/미팅 예약')}
             </button>
 
+            {friendsError ? (
+              <ErrorBanner
+                message={t("We couldn't load your partners.", '파트너를 불러오지 못했어요.')}
+                onRetry={() => void loadFriends()}
+              />
+            ) : null}
+
+            {meetingsStatus === 'loading' ? (
+              <div className="space-y-3" role="status" aria-busy="true" aria-label={t('Loading meetings…', '미팅 불러오는 중…')}>
+                {[0, 1].map((i) => (
+                  <div key={i} className="rounded-2xl border border-border bg-card p-4 space-y-3">
+                    <Skeleton className="h-4 w-40 max-w-full" />
+                    <Skeleton className="h-3 w-28" />
+                    <Skeleton className="h-8 w-32" />
+                  </div>
+                ))}
+              </div>
+            ) : null}
+
+            {meetingsStatus === 'error' ? (
+              <ErrorBanner message={meetingsError ?? undefined} onRetry={() => void loadMeetings()} />
+            ) : null}
+
             {meetings.map((meeting) => (
               <div
                 key={meeting.id}
@@ -1032,13 +1077,12 @@ export function Schedule() {
               </div>
             ))}
 
-            {meetings.length === 0 && (
-              <div className="text-center py-12">
-                <Calendar className="w-16 h-16 text-muted-foreground/30 mx-auto mb-4" />
-                <p className="text-muted-foreground">
-                  {t('No scheduled meetings yet', '예정된 미팅이 없습니다')}
-                </p>
-              </div>
+            {meetingsStatus === 'ready' && meetings.length === 0 && (
+              <EmptyState
+                icon={Calendar}
+                title={t('No scheduled meetings yet', '예정된 미팅이 없습니다')}
+                body={t('Schedule a call with a partner to get started.', '파트너와 통화를 예약해 보세요.')}
+              />
             )}
           </motion.div>
         )}
@@ -1122,9 +1166,7 @@ export function Schedule() {
 
                 <div className="overflow-x-auto rounded-xl border border-border">
                   {loadAvail || loadModalPartner ? (
-                    <div className="flex justify-center py-12">
-                      <Loader2 className="w-8 h-8 animate-spin text-accent-blue" />
-                    </div>
+                    <ScheduleGridSkeleton label={t('Loading availability…', '일정 불러오는 중…')} />
                   ) : (
                     <table className="w-full border-collapse min-w-[600px]">
                       <thead>
