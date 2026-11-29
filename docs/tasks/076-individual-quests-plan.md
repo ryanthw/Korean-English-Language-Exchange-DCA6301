@@ -148,3 +148,13 @@ Verification:
 Outside this ticket (reported, not fixed):
 - `database/schema.mysql.sql` is missing `unique_user_quest` and `unique_team_quest`, which migration 18 adds.
 - `gameRoutes` `/submit` reads the account, computes XP, then writes it. A concurrent writer between the read and the write can lose XP. This was already true before this task, and quest XP is now applied in its own locked step.
+
+## Review (2026-11-29)
+
+- **Merged `main`.** `api.md` conflicted with task 071's accept-friend-request section; both sections kept.
+- **Flaky DB test, real race (fixed):** `questService.db.test.js` failed when run in parallel with the other quest-creating test files. `listUserQuests` lists every active quest, so another file's quest deleted between the list and the `findOrCreate` failed the insert's foreign key and the whole call. The same race exists in production behind the dev-only `DELETE /api/quests/:id`. `findOrCreateProgress` now returns null on a foreign-key error and the callers skip that quest, with a DB test that fails without the fix.
+- **Theme tokens:** the new Quests menu card and results block used Tailwind palette classes, which `main`'s `Games.tsx` no longer has (tasks 054/055). Switched to tokens; quests use gold.
+- **`questDisplay.test.ts`** added now that Vitest is on `main` (instead of D6KELE-111).
+- **Manual run done** (local DB, throwaway user, 360 px): new user → rule 8 card "First Term Match: 0 of 1" → "See quest" opens Quests with it highlighted → Play → finish Term Matching → results list "First Term Match 1/1 ✓ +25 XP" and "Daily Player 1/1 ✓ +15 XP" plus the "Quest Beginner" badge → account XP 60 (20 + 25 + 15), two `quest_completed` events → the dashboard's card moves on to "Pronunciation Practice: 0 of 2". The Quests view also checked in Korean (dev override). Quest titles and descriptions are English in both languages because they come from the `Quest` table, as badge names do.
+- **Tests run:** backend `verify` 664/664 and lint; the quest DB/HTTP files together with the other quest-creating files, 109/109, twice each under `TZ=UTC` and `TZ=America/New_York`. Frontend lint, Vitest 94/94, and `tsc` with an error list identical to `main`.
+
