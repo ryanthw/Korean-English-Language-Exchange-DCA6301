@@ -72,6 +72,7 @@ Mark each step **P** (pass), **F** (fail, with a note) or **–** (not run).
 | D8 | **API:** `communicationStyle=Mixed`, `commitmentLevel=3&commitmentFlex=0` | Only matching rows |
 | D9 | **API:** `search=P1's first name` | Only P1; searching an email finds nobody (names only) |
 | D10 | Each Discover card shows at least one human-readable reason (matching.md acceptance 3) | **Not met by design**: D6KELE-66 was dropped, so no screen shows reasons (finding M7) |
+| D11 | `cd GG/Backend && node --test test/matchingService.test.js test/matchingWeightsConfig.test.js` (automated, no DB) | Both pass: a changed weight changes the ranking, and the weights come from `profile-matching.json` with no code edits (matching.md acceptance 2) |
 
 ## E. Privacy
 
@@ -85,12 +86,12 @@ Mark each step **P** (pass), **F** (fail, with a note) or **–** (not run).
 
 | ID | Check | Expected |
 |---|---|---|
-| F1 | Korean UI on Discover | All labels Korean: 게임 레벨, 언어 레벨 (초급/중급/고급), 관심사, 소개 (M3). Interest names and bios stay as stored |
+| F1 | Korean UI on Discover | All labels Korean: 게임 레벨, 언어 레벨 (초급/중급/고급), 관심사, 자기소개 (M3). Interest names and bios stay as stored |
 | F2 | 360 px, EN and KO, Discover and My Partners | Card and buttons fully visible, no horizontal scroll, long names and bios wrap |
 | F3 | Screen reader / keyboard: Tab to ↺, ✕ and ♥ | They announce "Undo last swipe", "Skip", "Send friend request" (M4) |
 | F4 | "Requests sent: N" counter after ♥ | Goes up only when a request succeeds; starts at 0 on each visit (M5) |
 
-## Findings from reading the code
+## G. Findings from reading the code
 
 "Small" = fixable in this ticket (about half a day at most); "big" = file a Bug on D6KELE-30 (or D6KELE-66 if it's revived). Status as of the `task/048-matching-qa` branch, 2026-11-15; the run confirms the fixes.
 

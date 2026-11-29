@@ -883,11 +883,11 @@ let rejectFriendRequest = async (req, res) => {
         ? `UPDATE FriendRequest
               SET status = 'rejected', respondedAt = NOW(), lastActionBy = ?,
                   blockedUntil = NOW() + INTERVAL '${READD_COOLDOWN_HOURS} hours', updatedAt = NOW()
-            WHERE id = ?`
+            WHERE id = ? AND status = 'pending'`
         : `UPDATE FriendRequest
               SET status = 'rejected', respondedAt = NOW(), lastActionBy = ?,
                   blockedUntil = DATE_ADD(NOW(), INTERVAL ${READD_COOLDOWN_HOURS} HOUR), updatedAt = NOW()
-            WHERE id = ?`,
+            WHERE id = ? AND status = 'pending'`,
       [userId, requestId]
     );
 
