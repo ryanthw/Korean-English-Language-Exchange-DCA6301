@@ -92,6 +92,7 @@ Seed: migration `31seed-TutorScenario.cjs` upserts the rows of `src/data/tutorSc
 | activityDate | DATE PK | In the user's `UserProfile.default_time_zone`. UTC if unset. |
 | xpEarned, gamesCompleted, tutorMessages, tutorSessions, chatMessages, speakingSeconds, callMinutes, callsCompleted | INT default 0 | Incremented (upsert) when XP is earned, a game finishes, a tutor message is sent, a chat message is sent, or a call ends. Added beyond DDD Figure 6: `chatMessages` (the Iteration Plan counts chat toward the streak), and `tutorSessions` (1 per tutor session with ≥ 1 learner message) and `callsCompleted` (1 per call/meeting that connected), so the dashboard can count activities per session (task 003, D6) |
 | aiOtherCalls, tutorXpEarned | INT default 0 | Added by task 026 (migration 29, D8): AI calls other than tutor messages (tutor session start/end) for the per-user daily limit, and today's tutor XP for the 100-a-day cap. Neither counts as practice for streaks or trends |
+| journalChecks, journalEntries | INT UNSIGNED default 0 | **Planned** (task 060, migration 36; [features/writing-journal.md](features/writing-journal.md)). `journalChecks`: successful journal checks today, for the 3-a-day limit; not practice. `journalEntries`: 1 on the day's first successful check; **counts as practice** for the streak and trends, and is the once-a-day guard for journal XP (task 059, J2) |
 
 ### `ActivityEvent` — dashboard feed
 | Column | Type | Notes |
@@ -117,6 +118,27 @@ Seed: migration `31seed-TutorScenario.cjs` upserts the rows of `src/data/tutorSc
 | userId | INT PK, FK → useraccount, CASCADE | Composite PK (`userId`, `meetingId`, `activityDate`) |
 | meetingId | INT PK | `MeetingModel.id`. No FK (meetings are deleted by field values) |
 | activityDate | DATE PK | The user's local date. A row means that call already counted in `UserDailyActivity.callsCompleted`. Migration `33create-MeetingCallActivity.cjs` |
+
+### `JournalEntry` — one Writing Journal entry per user per local day (task 060, not in the DDD)
+| Column | Type | Notes |
+|---|---|---|
+| id | INT PK | |
+| userId | INT FK → useraccount, CASCADE | UK (`userId`, `entryDate`): one entry per local day. Index (`userId`, `entryDate` DESC) for history |
+| entryDate | DATE | The user's local date (`localDate.js`, `default_time_zone`, UTC if unset) |
+| targetLanguage | VARCHAR(20) | `English` / `Korean`, copied from the profile at first save |
+| content | TEXT | ≤ 1000 chars (validated in the API) |
+| checkedContent | TEXT NULL | `content` at the last successful check. `feedbackStale = content !== checkedContent`. Never returned by the API |
+| correctedText | TEXT NULL | `null` = no changes needed, or never checked |
+| feedback | JSON NULL | `JournalFeedbackItem[]`, ≤ 5 |
+| overallComment | TEXT NULL | In the native language |
+| checkCount | TINYINT UNSIGNED default 0 | Successful checks of this entry |
+| checkedAt | DATETIME NULL | |
+| xpAwarded | BOOL default false | This entry's check earned the day's journal XP. The guard itself is `UserDailyActivity.journalEntries` (task 059, J2) |
+| tokenCount | INT NULL | Last check, for quota measurement. Never returned by the API |
+| model | VARCHAR(64) NULL | Never returned by the API |
+| createdAt, updatedAt | DATETIME | |
+
+Migration `35create-JournalEntry.cjs` (planned). Deleting an entry doesn't change `UserDailyActivity` (task 059, J1).
 
 ### New column on an existing table
 
