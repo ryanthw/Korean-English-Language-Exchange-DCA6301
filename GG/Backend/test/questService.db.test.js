@@ -202,6 +202,20 @@ describe('questService', { skip: !hasDb && 'DB_HOST not set' }, () => {
     assert.equal((await listUserQuests(user.id)).some((q) => q.id === quests.find((x) => !x.isActive)?.id), false);
   });
 
+  test('a quest deleted after it was listed is skipped, not a failed request', async (t) => {
+    const user = await createUser();
+    const gameType = marker();
+    const gone = await createQuest({ gameType });
+    await db.Quest.destroy({ where: { id: gone.id } });
+    // As if the quest list was read just before the delete (dev-only DELETE /api/quests/:id, or
+    // another test file's cleanup running in parallel).
+    t.mock.method(db.Quest, 'findAll', async () => [gone]);
+
+    assert.deepEqual(await listUserQuests(user.id), []);
+    assert.deepEqual(await advanceIndividualQuests(user.id, gameType), { quests: [], xpAwarded: 0, account: null });
+    assert.equal((await progressRows(user.id, gone.id)).length, 0);
+  });
+
   test('missing userId or gameType does nothing', async () => {
     assert.deepEqual(await advanceIndividualQuests(null, 'term-matching'), { quests: [], xpAwarded: 0, account: null });
     assert.deepEqual(await advanceIndividualQuests(1, ''), { quests: [], xpAwarded: 0, account: null });

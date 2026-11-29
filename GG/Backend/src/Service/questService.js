@@ -63,13 +63,24 @@ async function withUserQuestLock(userId, fn) {
   });
 }
 
+/**
+ * The user's progress row for a quest, created if missing. Returns null when the quest was deleted
+ * after this request listed it (the dev-only DELETE /api/quests/:id, or a test file cleaning up its
+ * quests in parallel): the insert then fails its foreign key, and the caller skips that quest instead
+ * of failing the whole request. MySQL rolls back only the failed statement, so the transaction goes on.
+ */
 async function findOrCreateProgress(userId, questId, now, transaction) {
-  const [row] = await db.UserQuestProgress.findOrCreate({
-    where: { userId, questId },
-    defaults: { progress: 0, completed: false, lastResetAt: now },
-    transaction,
-  });
-  return row;
+  try {
+    const [row] = await db.UserQuestProgress.findOrCreate({
+      where: { userId, questId },
+      defaults: { progress: 0, completed: false, lastResetAt: now },
+      transaction,
+    });
+    return row;
+  } catch (err) {
+    if (err instanceof db.Sequelize.ForeignKeyConstraintError) return null;
+    throw err;
+  }
 }
 
 async function resetProgress(row, now, transaction) {
@@ -86,6 +97,7 @@ export async function listUserQuests(userId, { now = new Date() } = {}) {
     const out = [];
     for (const quest of quests) {
       const row = await findOrCreateProgress(userId, quest.id, now, transaction);
+      if (!row) continue; // deleted since the list was read
       if (questNeedsReset(quest.resetType, row.lastResetAt, now)) await resetProgress(row, now, transaction);
       out.push(questWithProgress(quest, row));
     }
@@ -117,6 +129,7 @@ export async function advanceIndividualQuests(userId, gameType, { now = new Date
     let xpAwarded = 0;
     for (const quest of quests) {
       const row = await findOrCreateProgress(userId, quest.id, now, transaction);
+      if (!row) continue; // deleted since the list was read
       const next = nextQuestState(row, quest, now);
       if (next.reset) await resetProgress(row, now, transaction);
       if (next.skip) continue;
