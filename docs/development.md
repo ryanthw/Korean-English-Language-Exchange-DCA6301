@@ -62,7 +62,8 @@ Only needed to try the AI Tutor, AI Assistant or translator locally. **Tests nev
 | Backend + DB | `npm run migrate:status` / `npm run migrate` on a bootstrapped DB | New migrations apply, and `down` reverts them. **Always undo by name** (see "Rolling back a migration" below) |
 | Backend lint | `cd GG/Backend && npm run lint` | ESLint (`eslint.config.js`). 0 errors, 0 warnings since the D6KELE-53 cleanup (2026-11-02), and **blocking** in CI. Keep it at zero |
 | Backend smoke | `npm run diagnose` | Node version + Sequelize can connect |
-| Frontend | `cd GG/Frontend && npm run verify` | production `vite build`, then `tsc --noEmit` (currently fails on the v5 baseline; see Known issues. New code must not add errors) |
+| Frontend | `cd GG/Frontend && npm run verify` | production `vite build`, then `npm test` (Vitest unit tests, `src/**/*.test.ts`), then `tsc --noEmit` (currently fails on the v5 baseline; see Known issues. New code must not add errors). Tests run before `tsc` so the baseline doesn't stop them |
+| Frontend tests | `cd GG/Frontend && npm test` | Vitest, `node` environment. **Blocking** in CI |
 | Frontend lint | `cd GG/Frontend && npm run lint` | ESLint with TypeScript + React Hooks rules. 0 errors, 0 warnings, **blocking** in CI. Keep it at zero |
 | CI | `.github/workflows/ci.yml` | Runs all of the above (with a MySQL service) on every push to `main` and every PR |
 | Manual | Run both servers, exercise the feature in the browser (both UI languages, 360 px width) | Behavior / UI |
@@ -117,7 +118,12 @@ Convention set 2026-10-22 (Ryan Walker, with task 003).
 
 **Run:** `npm test` (all), `node --test test/<file>.test.js` (one file). With `DB_*` set to your Docker DB, the DB tests run locally too.
 
-**Frontend:** there's no test runner yet (`npm run verify` is build + typecheck). Until there is one, put frontend logic (data mapping, formatting, date math) in plain TypeScript functions outside components, so it can be tested once a runner is added. Adding a runner (Vitest) is a separate follow-up task.
+**Frontend** (Vitest, added in task 075 / D6KELE-81):
+
+- Put frontend logic (data mapping, formatting, date math, state rules) in plain TypeScript functions outside components, and test those. Component, DOM and end-to-end tests are out of scope for now: there's no jsdom and no browser runner.
+- Tests sit next to the module as `<module>.test.ts` (for example `src/lib/voice/voiceUtils.test.ts`). Import `describe` / `it` / `expect` from `vitest` explicitly (no globals). The `@` alias works, because `vitest.config.ts` reuses `vite.config.ts`.
+- Same rules as the backend: pass time in, never call the network, Gemini or Agora, and ship the tests in the same commit as the logic.
+- **Run:** `npm test` (all), `npx vitest run src/lib/voice` (one folder or file), `npx vitest` (watch mode).
 
 ## Known issues (verified 2026-10-08 in Node 22 + MySQL 8 containers)
 
