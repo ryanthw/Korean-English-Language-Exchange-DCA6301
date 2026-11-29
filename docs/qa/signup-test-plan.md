@@ -4,9 +4,9 @@
 
 A reusable script for walking the signup flow the way a new user would. Run it before the final demo and again after any change to the flow (re-run section C after D6KELE-28 changes the profile form). Record every run in section H.
 
-**Flow under test (as built on `main`, 2026-11-15):** `/register` (`Register.tsx`) → `/create-profile` (`CreateProfile.tsx`) → `/discover` → availability (`Schedule.tsx`) and `/home`; then `/edit-profile` and `/view-profile`. Registering starts a session, so the learner does not see `/login` in between. `Login.tsx` sends a learner with an incomplete profile to `/create-profile` and a complete one to `/home`.
+**Flow under test (as built on `main`, 2026-11-15):** `/register` (`Register.tsx`) → `/create-profile` (`CreateProfile.tsx`) → `/home` (since 2026-11-29, C9) → availability (`Schedule.tsx`); then `/edit-profile` and `/view-profile`. Registering starts a session, so the learner does not see `/login` in between. `Login.tsx` sends a learner with an incomplete profile to `/create-profile` and a complete one to `/home`.
 
-> The ticket lists the order as profile → availability → `/home`. The code goes from the profile form straight to `/discover`, and availability is reached from the Schedule screen, not as a signup step. Step C9 records which one the team wants.
+> The ticket lists the order as profile → availability → `/home`. Availability is reached from the Schedule screen, not as a signup step. **Decided 2026-11-29 (ticket owner):** saving a new profile goes to `/home` (step C9; it went to `/discover` before).
 
 ## Setup
 
@@ -55,13 +55,13 @@ Run C1–C8 twice: once as a **Korean-target** learner (native English, learning
 |---|---|---|
 | C1 | The name from registration is pre-filled | Matches what was typed on `/register` |
 | C2 | Click Continue with nothing filled in | Red highlights on name, age, gender, profession, learning goal, communication style and interests, plus the toast "Please complete the highlighted fields" |
-| C3 | Fill every required field, pick 2 interests, add a bio with Korean text and an emoji | Saved; goes to `/discover` |
+| C3 | Fill every required field, pick 2 interests, add a bio with Korean text and an emoji | Saved; goes to `/home` |
 | C4 | Preferred partner gender (D6KELE-28): pick each option once across runs | Saved; shows on `/view-profile` |
 | C5 | MBTI, zodiac, visibility, time zone, commitment: optional fields left empty | Saves without them |
 | C6 | Age 0, negative, 150, letters | 0/negative blocked; record what happens for 150 and letters |
 | C7 | Profile photo upload (small JPG) and a too-large file | Photo shows; large file gives a clear message |
 | C8 | In Korean UI: every label, option and message is Korean | (F4: the dropdown options — learning goal, communication style, profession, visibility… — are English-only arrays in `CreateProfile.tsx`) |
-| C9 | After saving | Record where it goes (today `/discover`) and whether that's what the team wants |
+| C9 | After saving | Lands on the Home Dashboard (`/home`); Back doesn't return to the form |
 | C10 | Interests save (re-check the D6KELE-53 production 403) | No "Could not save interests" toast; interests show on `/view-profile`. Run this one on the deployed site too |
 | C11 | Reload `/create-profile` after saving | Goes to `/home` (profile already complete) |
 
@@ -112,11 +112,11 @@ These are what the code suggested would fail. "Small" = fixable in this ticket (
 | F1 | `Register.tsx` + `userController.handleRegister` | A name without a space ("Alex", "김민수") was split into first name + empty last name, and the server rejected it with "First name and last name are required." (English only). The profile form already accepted one-word names | small; changes what the register API accepts | **Fixed** (decided by Daniel 2026-11-15, team to confirm in the PR): the server now requires only a first name; the last name may be empty |
 | F2 | `Register.tsx`, `Login.tsx` | Fallback messages were not translated ("Registration failed.", "Cannot reach API…", "Server error. Is the backend running on port 8080?"), and server messages ("User already exists") were shown in English | small | **Fixed:** bilingual messages for duplicate email, wrong email/password, no connection, invalid details and anything else; the technical detail goes to the browser console |
 | F3 | `userController.handleRegister` | Names longer than the 255-character column caused a database error whose raw text was shown to the learner | small | **Fixed:** `maxLength={100}` on the name input; the server answers 400 above 255 characters |
-| F4 | `CreateProfile.tsx`, likely `EditProfile.tsx` | Dropdown option labels are English-only arrays, so Korean UI shows English options | small–medium (≈ 30 labels; Korean wording needs Dr. Kim's review) | **Open:** not done in this pass |
+| F4 | `CreateProfile.tsx`, likely `EditProfile.tsx` | Dropdown option labels are English-only arrays, so Korean UI shows English options | small–medium (≈ 30 labels; Korean wording needs Dr. Kim's review) | **Filed:** [D6KELE-117](https://dca-6301.atlassian.net/browse/D6KELE-117) |
 | F5 | `Register.tsx`, `Login.tsx` | No "submitting" state; a double click could send two requests | small | **Fixed:** the button is disabled and says "Creating account…" while the request runs |
 | F6 | `Register.tsx` | Terms of Service / Privacy Policy links go nowhere (`href="#"`) | big (needs the documents) | **Bug D6KELE-82**, flagged for the demo |
 | F7 | `Register.tsx`, `Login.tsx` | Labels weren't linked to their inputs, the eye buttons had no accessible name, no `autoComplete` hints, the error box wasn't announced | small | **Fixed:** `htmlFor`/`id`, bilingual `aria-label` + `aria-pressed` on the eye buttons, `autoComplete`, `role="alert"` on the error |
-| F8 | `userService.handleUserLogin` | The login message is the same for an unknown email and a wrong password, but `errorCode` differs (1 vs 3), so the response still reveals which emails have accounts | small, but security behavior | **Open:** report to the team (security.md); the frontend no longer shows either code |
+| F8 | `userService.handleUserLogin` | The login message is the same for an unknown email and a wrong password, but `errorCode` differs (1 vs 3), so the response still reveals which emails have accounts | small, but security behavior | **Filed:** [D6KELE-118](https://dca-6301.atlassian.net/browse/D6KELE-118); the frontend no longer shows either code |
 | F9 | `Login.tsx` | "Forgot password?" is `href="#"` and "Remember me" does nothing | big (no reset flow exists) | **Open:** noted on Bug D6KELE-82 |
 
 ## H. Results
