@@ -101,6 +101,8 @@ Follow this mapping so every v5 page changes the same way.
 | `/journal` | Writing Journal: today's entry | Editor with `n/1000` counter and autosave, Check button with "{n} checks left today", feedback (correction, items, overall comment; stale state). Privacy notice on first visit. [features/writing-journal.md](../features/writing-journal.md) |
 | `/journal/history` | Journal history | Newest first, local date, 120-char preview, "Checked · {n} corrections" / "Not checked", Load more, empty state |
 | `/journal/:id` | One journal entry | Read-only text + saved feedback, delete with confirmation. Today's entry links to `/journal` |
+| `/terms` | Terms of Service (public, task 074) | Plain-language class-project terms, EN/KO. Opened in a new tab from the `/register` checkbox. Text needs Dr. Kim’s approval before release |
+| `/privacy` | Privacy Policy (public, task 074) | Plain-language summary of what we store, who sees it, third parties and deletion, EN/KO. Must match `docs/security.md` (see there) |
 
 Add "AI Tutor" to the sidebar navigation in `Layout.tsx`.
 
