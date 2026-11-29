@@ -68,6 +68,13 @@ Only needed to try the AI Tutor, AI Assistant or translator locally. **Tests nev
 | CI | `.github/workflows/ci.yml` | Runs all of the above (with a MySQL service) on every push to `main` and every PR |
 | Manual | Run both servers, exercise the feature in the browser (both UI languages, 360 px width) | Behavior / UI |
 
+### Testing in both UI languages
+
+The UI language comes from the signed-in user's native language, and there is no toggle in the app (task 073). To check both languages:
+
+- **Use two local test accounts:** one with native language **English** (English UI) and one with native language **Korean** (Korean UI). This is the real path users take, so use it for acceptance checks.
+- **Dev-only shortcut:** in `npm run dev`, open `/dev/colors` and use the language button to set an override that beats the profile on every page. "Use profile language" clears it. From the console: `localStorage.setItem('lm_lang_dev', 'ko')` then reload (`removeItem('lm_lang_dev')` to clear). Production builds ignore this key.
+
 ### Rolling back a migration: always name it
 
 **Never run a bare `db:migrate:undo`.** sequelize-cli undoes the migration whose file name sorts **last alphabetically**, not the one you just applied. The unnumbered legacy files (`add-xp-level-to-users.cjs`, `add-friend-request-status.cjs`, …) sort after every `NN…` file, so a bare undo reverts one of them instead. `add-xp-level-to-users.cjs` drops `useraccount.xp` and `level`, which wipes every user's XP and level. This has hit the local dev DB several times (last on 2026-11-02 while testing migration 28).

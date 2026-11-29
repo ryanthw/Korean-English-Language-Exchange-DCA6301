@@ -135,7 +135,7 @@ function profileMeetsDiscoverMinimum(
 
 export function CreateProfile() {
   const navigate = useNavigate();
-  const { t } = useLanguage();
+  const { t, applyNativeLanguage } = useLanguage();
   const { userId } = useAuth();
 
   const [profileImage, setProfileImage] = useState<string | null>(null);
@@ -271,6 +271,7 @@ export function CreateProfile() {
         toast.error(res.message || t('Could not save your profile', '프로필을 저장하지 못했습니다'));
         return;
       }
+      applyNativeLanguage(profile.nativeLanguage);
       try {
         const ids = await resolveInterestIds(profile.interests);
         await replaceUserInterestsApi(userId, ids);

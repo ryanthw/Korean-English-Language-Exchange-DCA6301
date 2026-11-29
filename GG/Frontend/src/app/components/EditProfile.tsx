@@ -135,7 +135,7 @@ export function EditProfile() {
   const { userId, logout } = useAuth();
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const { t } = useLanguage();
+  const { t, applyNativeLanguage } = useLanguage();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [hasProfile, setHasProfile] = useState(false);
@@ -284,6 +284,7 @@ export function EditProfile() {
           return;
         }
         setHasProfile(true);
+        applyNativeLanguage(nativeLanguage);
         toast.success(t('Profile created', '프로필이 생성되었습니다'));
       } else {
         const res = await updateProfile({
@@ -301,6 +302,7 @@ export function EditProfile() {
           );
           return;
         }
+        applyNativeLanguage(nativeLanguage);
         toast.success(t('Profile saved', '프로필이 저장되었습니다'));
       }
 
