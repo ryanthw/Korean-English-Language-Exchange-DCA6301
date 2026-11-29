@@ -109,8 +109,8 @@ export function Privacy() {
           body: (
             <p>
               {t(
-                'A session cookie keeps you logged in. Your browser also stores a few small preferences, such as your display language and theme.',
-                '세션 쿠키로 로그인 상태를 유지합니다. 또한 브라우저에 표시 언어와 테마 같은 간단한 설정이 저장됩니다.'
+                'A session cookie keeps you logged in. Your browser also stores a few small items, such as your display language and which chats you have already read.',
+                '세션 쿠키로 로그인 상태를 유지합니다. 또한 브라우저에 표시 언어, 이미 읽은 채팅 등 간단한 정보가 저장됩니다.'
               )}
             </p>
           ),

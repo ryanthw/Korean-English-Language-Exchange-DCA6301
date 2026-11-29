@@ -5,7 +5,7 @@ import { useLanguage } from '../../context/LanguageContext';
 // Shared contact line for the Terms and Privacy pages (task 074, D4).
 export const LEGAL_CONTACT_EMAIL = 'langmatch.dca6301@gmail.com';
 // Update this whenever the text of either page changes.
-export const LEGAL_LAST_UPDATED = '2026-11-27';
+export const LEGAL_LAST_UPDATED = '2026-11-29';
 
 export type LegalSection = { heading: string; body: ReactNode };
 
