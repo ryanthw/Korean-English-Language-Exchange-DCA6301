@@ -214,6 +214,7 @@ export const allRecommendationsFixture: Recommendation[] = [
   { key: 'badge:9', priority: 6, reasonKey: 'badgeClose', params: { badge: 'Mystery Badge', remaining: 3, criteriaType: '' }, action: { route: '/games' } },
   { key: 'weak-pronunciation', priority: 7, reasonKey: 'weakPronunciation', params: { score: 62 }, action: { route: '/games' } },
   { key: 'quest:4', priority: 8, reasonKey: 'questActive', params: { quest: 'Daily Practice', progress: 0, goal: 3 }, action: { route: '/games' } },
+  { key: 'journal-today', priority: 8, reasonKey: 'journalToday', params: {}, action: { route: '/journal' } },
   { key: 'play-today', priority: 9, reasonKey: 'playGameToday', params: {}, action: { route: '/games' } },
   { key: 'future:1', priority: 9, reasonKey: 'somethingNew' as Recommendation['reasonKey'], params: {}, action: { route: '/home' } },
 ];

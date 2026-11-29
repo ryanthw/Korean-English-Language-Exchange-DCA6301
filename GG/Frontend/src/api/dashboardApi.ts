@@ -74,7 +74,7 @@ export interface PendingItem {
 
 export type RecommendationReason =
   | 'meetingSoon' | 'streakAtRisk' | 'sayHi' | 'tryTutor' | 'findPartner'
-  | 'badgeClose' | 'weakPronunciation' | 'questActive' | 'playGameToday';
+  | 'badgeClose' | 'weakPronunciation' | 'questActive' | 'playGameToday' | 'journalToday';
 export interface Recommendation {
   key: string;                         // dismissal key, see the contract's recommendation keys table
   priority: number;                    // 1 (most urgent) … 9
