@@ -63,7 +63,10 @@ function readDevOverride(): Language | null {
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
-  const { userId } = useAuth();
+  const { userId, status } = useAuth();
+  // A new tab starts with no userId while /me is still loading; that isn't a logout,
+  // so keep the cached language until auth settles.
+  const loggedOut = !userId && status !== 'loading';
   const [derived, setDerived] = useState<Language>(() => readStorage(LANGUAGE_CACHE_KEY) ?? browserLanguage());
   const [devOverride, setDevOverride] = useState<Language | null>(readDevOverride);
 
@@ -74,6 +77,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!userId) {
+      if (!loggedOut) return;
       // Logged out: forget the previous user's language and fall back to the browser locale.
       writeStorage(LANGUAGE_CACHE_KEY, null);
       setDerived(browserLanguage());
@@ -88,7 +92,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [userId, applyDerived]);
+  }, [userId, loggedOut, applyDerived]);
 
   const applyNativeLanguage = useCallback(
     (nativeLanguage: string | null | undefined) => {
