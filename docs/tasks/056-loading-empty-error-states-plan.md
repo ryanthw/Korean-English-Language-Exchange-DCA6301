@@ -80,11 +80,11 @@ Vitest is on `origin/task/075-frontend-vitest` (PR #70, open), not on `main`. Se
 
 ## Results (2026-11-28)
 
-**Decisions taken:** Q1 (a) page-level loads only; Q2 tests with `node:test` (Node 26 runs `.ts` directly, `npm test` in `GG/Frontend`, files in `GG/Frontend/test/`) because Vitest (PR #70) is not on `main`: move them to Vitest when #70 lands; Q3 friendly bilingual bubble plus "Try again" for typed messages (not for voice notes); Q4 as proposed.
+**Decisions taken:** Q1 (a) page-level loads only; Q2 tests first written with `node:test` while Vitest (PR #70) was unmerged, then moved to Vitest (`src/lib/loadError.test.ts`) once #70 landed; Q3 friendly bilingual bubble plus "Try again" for typed messages (not for voice notes); Q4 as proposed.
 
 **One commit per group:** shared pieces, Discover+MyPartners, Chat, Schedule, PostcardHub, GamesProfile+Profile+ViewProfile, AIAssistant+Translator, Games.
 
-**Added:** `ui/empty-state.tsx`, `ui/error-banner.tsx`, `lib/loadError.ts` (`friendlyLoadError` for loads, `actionErrorMessage` for toasts), `test/loadError.test.ts`, `npm test`.
+**Added:** `ui/empty-state.tsx`, `ui/error-banner.tsx`, `lib/loadError.ts` (`friendlyLoadError` for loads, `actionErrorMessage` for toasts), `src/lib/loadError.test.ts`.
 
 **Deviation from the plan:** the plan said toasts would never show raw text. Several action toasts (create team, invite, schedule, save profile, send request) show the server's own 4xx message, which tells the user what to fix ("already in a team"). `actionErrorMessage` keeps a short, plain 4xx message and replaces 5xx, network errors, Axios text ("Request failed with status code 500") and stack-trace-like text with the fallback. Ticket owner: say if you would rather drop server messages entirely.
 
@@ -101,7 +101,7 @@ Vitest is on `origin/task/075-frontend-vitest` (PR #70, open), not on `main`. Se
 
 | Check | Result |
 |---|---|
-| `npm test` (`GG/Frontend`) | 10 pass, 0 fail |
+| `npm test` (`GG/Frontend`, Vitest) | 91 pass (3 files; 10 are `loadError`) |
 | `npm run lint` | passes, no new warnings |
 | `npm run build` | passes |
 | `npx tsc --noEmit` | 75 lines of output both before and after my changes (pre-existing errors in `src/api/*` and a few components; none in files I added). So `npm run verify` as a whole still fails on `main`'s existing type errors, not on this branch |

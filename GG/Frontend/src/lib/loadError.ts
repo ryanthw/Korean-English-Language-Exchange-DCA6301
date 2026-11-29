@@ -1,4 +1,4 @@
-import { dailyLimitMessage, dailyLimitRetrySeconds } from "../app/utils/aiLimit.ts";
+import { dailyLimitMessage, dailyLimitRetrySeconds } from "../app/utils/aiLimit";
 
 // Turns a rejected request into text that is safe to show (task 056). It NEVER returns
 // `err.message` or the server's `error` string: those can be raw SQL, stack traces or English-only.

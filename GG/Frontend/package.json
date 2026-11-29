@@ -12,7 +12,6 @@
     "test": "vitest run",
     "verify": "npm run build && npm run test && npm run typecheck",
     "lint": "eslint .",
-    "test": "node --test test/*.test.ts",
     "check:contrast": "node scripts/check-contrast.mjs"
   },
   "dependencies": {
