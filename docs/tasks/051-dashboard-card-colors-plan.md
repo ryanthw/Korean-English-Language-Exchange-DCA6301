@@ -1,6 +1,6 @@
 # Plan: Task 051, color the Home Dashboard cards (D6KELE-87)
 
-**Status:** agent-proposed, **waiting for team review**. No code has been changed. Open questions are in "Decisions needed".
+**Status:** approved; implemented in PR #67. The team's answers are in "Decisions (recorded in review)" at the end.
 
 ## Findings
 
@@ -88,3 +88,10 @@ No test runner exists for the frontend (finding 8), so:
 ## Git
 
 Branch `task/051-dashboard-card-colors` (created locally, not pushed). The working tree also has an unrelated modified `GG/Backend/src/Service/gameConfig.js` and untracked `docs/qa/`; I will not commit those. Task number 051 is already assigned to this ticket in `docs/tasks/`, and no `task/051-*` branch exists on origin as of 2026-11-27.
+
+## Decisions (recorded in review, 2026-11-29)
+
+- **D1:** a) orange. The meeting-soon card is orange, and `ui-spec.md` says orange also means "needs attention soon".
+- **D2:** a) Profile blue, For you neutral header (its cards carry their own accents).
+- **D3:** a) Activities green, XP gold.
+- **D4:** verified rather than added to the script. `muted-foreground` on the light blue, purple and info soft backgrounds is 4.39 / 4.36 / 4.39 (re-checked in review with a scratch copy of `check-contrast.mjs`; dark mode and the other families pass). Adding those pairs to the script would make it exit 1, so instead toned `StatTile`s use `text-foreground` for labels and notes, and the rule is in `ui-spec.md` → "Color tokens".

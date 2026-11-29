@@ -22,7 +22,8 @@ interface StatTileProps {
 // min-h fits a two-line label (narrow screens, Korean); keep it equal to the skeleton tile height.
 // A value too long for the tile wraps inside it instead of spilling out.
 // With a tone, label and note use the full foreground color: muted-foreground on the blue and purple
-// soft backgrounds is under 4.5:1 in light mode (npm run check:contrast).
+// soft backgrounds is under 4.5:1 in light mode (docs/design/ui-spec.md → "Color tokens"; check:contrast
+// doesn't test muted-foreground on soft).
 export function StatTile({ icon: Icon, label, note, tone, className, children }: StatTileProps) {
   const subtle = tone ? 'text-foreground' : 'text-muted-foreground';
   return (
