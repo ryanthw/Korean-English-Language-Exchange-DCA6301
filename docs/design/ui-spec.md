@@ -81,6 +81,7 @@ Follow this mapping so every v5 page changes the same way.
 - **The UI language follows the signed-in user's profile `native_language`** (`Korean` → Korean UI, anything else → English). There is no user-facing language toggle (task 073, D6KELE-95, removed at the professor's request). Before login or before a profile exists, the browser locale decides (`navigator.language` starting with `ko` → Korean, otherwise English). Saving a new native language in Create / Edit Profile switches the UI right away. `lm_lang` in `localStorage` is only a first-paint cache of the derived value and is cleared on logout. Don't add a way for users to pick the UI language separately.
 - Korean copy for new screens: developers write drafts. **Dr. Kim (client) reviews** all Korean UI text before release (team decision 2026-10-11).
 - The *target* language of practice (tutor, voice) is data (`targetLanguage`), separate from the *UI* language (`language` in `LanguageContext`). Never assume target = Korean.
+- **Chat messages between users are shown exactly as sent**, never translated automatically in either direction: chat is language practice, and each translation is a call from the user's daily AI allowance. Users who get stuck use the Translator in the header (team decision 2026-11-29, D6KELE-95 review; removed v5's automatic chat translation).
 
 ## Responsiveness and accessibility
 
