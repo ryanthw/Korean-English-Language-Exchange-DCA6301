@@ -13,6 +13,7 @@ import {
   UserCircle,
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import { ThemeSwitcher } from './ThemeSwitcher';
 import { useTranslator } from '../context/TranslatorContext';
 import { useAIAssistant } from '../context/AIAssistantContext';
 import { useAuth } from '../context/AuthContext';
@@ -258,6 +259,7 @@ export function AppShell() {
             >
               <Languages className="w-5 h-5 text-foreground" />
             </button>
+            <ThemeSwitcher />
             <button
               type="button"
               onClick={() => {

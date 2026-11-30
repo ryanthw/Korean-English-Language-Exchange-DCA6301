@@ -7,6 +7,14 @@
       <title>LangMatch — Language Exchange</title>
       <style>html, body { height: 100%; margin: 0; } #root { height: 100%; }</style>
       <script src="/config.js"></script>
+      <script>
+        // Pre-paint theme (task 057): avoids a light flash. Keep key/class in sync with src/lib/theme.ts.
+        try {
+          var t = localStorage.getItem('lm_theme');
+          var dark = t === 'dark' || (t !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          if (dark) { document.documentElement.classList.add('dark'); document.documentElement.style.colorScheme = 'dark'; }
+        } catch (e) {}
+      </script>
     </head>
 
     <body>
