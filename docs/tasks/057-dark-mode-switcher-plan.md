@@ -1,6 +1,6 @@
 # Plan: Task 057, dark mode theme switcher (D6KELE-93)
 
-**Status:** draft, waiting for team review. No code has been changed. Task file: [`057-dark-mode-switcher.md`](057-dark-mode-switcher.md). Branch: `task/057-dark-mode-switcher` (from `origin/main` at c273ff0).
+**Status:** approved by Brock Stoller, including the decisions below (recorded 2026-11-30), and implemented. See "Code review follow-ups" for later changes. Task file: [`057-dark-mode-switcher.md`](057-dark-mode-switcher.md). Branch: `task/057-dark-mode-switcher` (from `origin/main` at c273ff0).
 
 ## Findings (checked against current main)
 
@@ -13,9 +13,9 @@
 - `ui/chart.tsx` already keys its theme map on `.dark`, so charts should follow once the class is set; verify on screen.
 - Frontend tests now exist (Vitest, task 075; `npm test`).
 
-## Open decisions (need a team answer)
+## Decisions (approved as recommended)
 
-1. **Control shape.** Recommended: one icon button opening a `dropdown-menu` with Light / Dark / System radio items (current choice checked; trigger icon shows the resolved theme). Alternative: a 3-button `toggle-group` (about 110 px, too wide for a 360 px header that already holds several icon buttons).
+1. **Control shape.** Chosen: one icon button opening a `dropdown-menu` with Light / Dark / System radio items (current choice checked; trigger icon shows the resolved theme). Alternative: a 3-button `toggle-group` (about 110 px, too wide for a 360 px header that already holds several icon buttons).
 2. **Placement.** Header icon group in `AppShell`, before the Profile button (no language switch exists to sit next to). On Login/Register: a small top-right control, theme only (adding a language switch there would be a new feature, not in this ticket).
 3. **Storage key.** `lm_theme`, to match `lm_lang`. (`next-themes` default is `theme`.)
 
@@ -46,6 +46,13 @@ No backend, migration, model or API changes.
 - Header space at 360 px: one more icon button may overflow. Check first; if it does, that is a design call for the team.
 - `localStorage` blocked (private window): inline script and provider both swallow the error and fall back to the system theme.
 - Two sources of truth for first paint (inline script and `next-themes`) must use the same key and class.
+
+## Code review follow-ups (PR #85, 2026-11-30)
+
+- **Header at 360 px.** The new button cut the app name to "LangMatch ..." in English and Korean (124 px available, 161 px needed). Decision (Brock Stoller): tighten the header below 640 px (side padding, no icon gap, 32 px tap targets) and keep the button where it is. The name now fits in both languages. The English tagline still truncates at 360 px.
+- **AI Tutor screens** moved to theme tokens (`ui-spec.md` → Color tokens), so they follow dark mode. `tutorThemeTokens.test.ts` keeps fixed palette classes out of them.
+- **Pre-paint script:** blocked storage now falls back to the system theme, and an unknown saved value is removed before `next-themes` reads it. `theme.test.ts` runs the script from `index.html`; the unused `resolveTheme` helper is gone.
+- **`/dev/colors`:** `theme.css` applies the light tokens to `.light` too, so the "Light" panel stays light inside a dark page.
 
 ## Notes outside this ticket
 

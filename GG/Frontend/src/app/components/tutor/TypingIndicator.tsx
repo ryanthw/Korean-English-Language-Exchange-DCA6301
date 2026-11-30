@@ -20,13 +20,13 @@ export function TypingIndicator() {
       transition={transition({ duration: DURATION_BASE, ease: EASE_OUT })}
     >
       <TutorAvatar size={28} />
-      <div className="rounded-2xl rounded-bl-md bg-neutral-100 px-4 py-3">
+      <div className="rounded-2xl rounded-bl-md bg-muted px-4 py-3">
         <span className="sr-only">{t(`${name} is typing…`, `${name}가 입력 중이에요…`)}</span>
         <span aria-hidden="true" className="flex gap-1">
           {[0, 1, 2].map((i) => (
             <span
               key={i}
-              className="h-2 w-2 rounded-full bg-neutral-400 animate-bounce motion-reduce:animate-none"
+              className="h-2 w-2 rounded-full bg-muted-foreground animate-bounce motion-reduce:animate-none"
               style={{ animationDelay: `${i * 150}ms` }}
             />
           ))}

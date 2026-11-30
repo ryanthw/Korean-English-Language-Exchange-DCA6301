@@ -10,6 +10,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from './ui/dropdown-menu';
+import { cn } from './ui/utils';
 
 /** Light / Dark / System picker. Preference is saved per browser by next-themes (task 057). */
 export function ThemeSwitcher({ className = '' }: { className?: string }) {
@@ -27,7 +28,7 @@ export function ThemeSwitcher({ className = '' }: { className?: string }) {
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          className={`p-2 rounded-lg hover:bg-muted transition-colors ${className}`}
+          className={cn('p-2 rounded-lg hover:bg-muted transition-colors', className)}
           aria-label={label}
           title={label}
         >

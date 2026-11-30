@@ -241,7 +241,8 @@ export function AppShell() {
   return (
     <div className="h-full min-h-0 flex flex-col bg-muted/30">
       <header className="shrink-0 border-b border-border bg-card">
-        <div className="px-4 sm:px-6 py-3 sm:py-4 flex items-center justify-between gap-2">
+        {/* Phone spacing is tight so the app name still fits at 360 px with five icon buttons. */}
+        <div className="px-3 sm:px-6 py-3 sm:py-4 flex items-center justify-between gap-2">
           <div className="min-w-0">
             <h1 className="text-lg sm:text-xl font-semibold text-foreground truncate">
               LangMatch <span className="text-accent-blue">언어교환</span>
@@ -250,16 +251,16 @@ export function AppShell() {
               {t('Find your perfect study partner', '완벽한 스터디 파트너 찾기')}
             </p>
           </div>
-          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+          <div className="flex items-center sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setIsTranslatorOpen(true)}
-              className="p-2 rounded-lg hover:bg-muted transition-colors"
+              className="p-1.5 sm:p-2 rounded-lg hover:bg-muted transition-colors"
               title={t('Translator', '번역기')}
             >
               <Languages className="w-5 h-5 text-foreground" />
             </button>
-            <ThemeSwitcher />
+            <ThemeSwitcher className="p-1.5 sm:p-2" />
             <button
               type="button"
               onClick={() => {
@@ -269,7 +270,7 @@ export function AppShell() {
                   navigate('/view-profile');
                 }
               }}
-              className="p-2 rounded-lg hover:bg-muted transition-colors"
+              className="p-1.5 sm:p-2 rounded-lg hover:bg-muted transition-colors"
               title={t('My profile', '내 프로필')}
             >
               <UserCircle className="w-5 h-5 text-foreground" />
@@ -277,7 +278,7 @@ export function AppShell() {
             <button
               type="button"
               onClick={() => setIsAssistantOpen(true)}
-              className="p-2 rounded-lg hover:bg-muted transition-colors"
+              className="p-1.5 sm:p-2 rounded-lg hover:bg-muted transition-colors"
               title={t('AI Assistant', 'AI 도우미')}
             >
               <Bot className="w-5 h-5 text-foreground" />
@@ -285,7 +286,7 @@ export function AppShell() {
             <button
               type="button"
               onClick={() => setShowLogoutModal(true)}
-              className="p-2 rounded-lg hover:bg-muted transition-colors"
+              className="p-1.5 sm:p-2 rounded-lg hover:bg-muted transition-colors"
               title={t('Log out', '로그아웃')}
             >
               <LogOut className="w-5 h-5 text-foreground" />

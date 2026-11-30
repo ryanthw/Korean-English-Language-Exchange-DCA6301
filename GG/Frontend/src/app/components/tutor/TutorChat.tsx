@@ -193,7 +193,7 @@ export function TutorChat() {
   if (loadState === 'loading') {
     return (
       <div className="flex justify-center py-16" role="status">
-        <Loader2 className="h-6 w-6 animate-spin text-violet-600" aria-hidden />
+        <Loader2 className="h-6 w-6 animate-spin text-accent-purple" aria-hidden />
         <span className="sr-only">{t('Loading…', '불러오는 중…')}</span>
       </div>
     );
@@ -202,7 +202,7 @@ export function TutorChat() {
   if (loadState !== 'ready' || !session) {
     return (
       <div className="mx-auto max-w-md space-y-3 p-6 text-center">
-        <p className="text-sm text-neutral-700">
+        <p className="text-sm text-foreground">
           {loadState === 'not-found'
             ? t("We couldn't find that session.", '해당 세션을 찾을 수 없어요.')
             : t("We couldn't load this session.", '이 세션을 불러오지 못했어요.')}
@@ -225,20 +225,20 @@ export function TutorChat() {
   const switchId = 'tutor-save-history';
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-white">
-      <div className="shrink-0 border-b border-neutral-200 p-3">
+    <div className="flex h-full min-h-0 flex-col bg-card">
+      <div className="shrink-0 border-b border-border p-3">
         <div className="flex items-center gap-2">
           <Link
             to="/tutor"
             aria-label={t('Back to AI Tutor', 'AI 튜터로 돌아가기')}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue"
           >
             <ArrowLeft className="h-5 w-5" aria-hidden />
           </Link>
           <TutorAvatar size={32} />
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-sm font-semibold text-neutral-900">{t(...TUTOR_PERSONA.name)}</h1>
-            <p className="truncate text-xs text-neutral-500">{title}</p>
+            <h1 className="truncate text-sm font-semibold text-foreground">{t(...TUTOR_PERSONA.name)}</h1>
+            <p className="truncate text-xs text-muted-foreground">{title}</p>
           </div>
         </div>
         {active ? (
@@ -250,7 +250,7 @@ export function TutorChat() {
                 disabled={savingHistory}
                 onCheckedChange={(v) => void toggleSaveHistory(v)}
               />
-              <label htmlFor={switchId} className="text-xs text-neutral-700">
+              <label htmlFor={switchId} className="text-xs text-foreground">
                 {t('Save history', '기록 저장')}
               </label>
               {slots.headerControls}
@@ -270,7 +270,7 @@ export function TutorChat() {
       </div>
 
       {noticeShown && active ? (
-        <div className="shrink-0 border-b border-blue-100 bg-blue-50 p-3 text-xs text-blue-900" role="note">
+        <div className="shrink-0 border-b border-accent-blue/20 bg-accent-blue-soft p-3 text-xs text-foreground" role="note">
           <p className="break-keep">{t(...TUTOR_NOTICE)}</p>
           <Button
             type="button"
@@ -322,8 +322,8 @@ export function TutorChat() {
             disabledReason={limitReached ? t("You've reached today's practice limit.", '오늘의 연습 한도에 도달했어요.') : undefined}
           />
         ) : (
-          <div className="border-t border-neutral-200 bg-neutral-50 p-4 text-center">
-            <p className="text-sm text-neutral-700">{t('This session has ended.', '이 세션은 종료되었어요.')}</p>
+          <div className="border-t border-border bg-muted/30 p-4 text-center">
+            <p className="text-sm text-foreground">{t('This session has ended.', '이 세션은 종료되었어요.')}</p>
             <Button asChild size="sm" className="mt-2">
               <Link to={`/tutor/${session.id}/summary`}>{t('View summary', '요약 보기')}</Link>
             </Button>
