@@ -3,8 +3,9 @@ import { useLanguage } from '../../context/LanguageContext';
 import { Button } from '../ui/button';
 
 // Dev-only swatch page for the task 050 color tokens (registered in routes.tsx only when
-// import.meta.env.DEV). The right panel has class="dark", so both themes show side by side
-// without the theme switcher. Class names are written out in full so Tailwind generates them.
+// import.meta.env.DEV). Each panel sets its own class ("light" or "dark"), so both themes show
+// side by side whatever the app theme is. Class names are written out in full so Tailwind
+// generates them.
 
 interface Swatch {
   token: string;
@@ -30,7 +31,7 @@ const SWATCHES: Swatch[] = [
 function Panel({ dark }: { dark: boolean }) {
   const { t } = useLanguage();
   return (
-    <section className={`${dark ? 'dark ' : ''}min-w-0 flex-1 rounded-xl border bg-background p-4 text-foreground`}>
+    <section className={`${dark ? 'dark' : 'light'} min-w-0 flex-1 rounded-xl border bg-background p-4 text-foreground`}>
       <h2 className="mb-3">{dark ? t('Dark', '다크') : t('Light', '라이트')}</h2>
       <ul className="space-y-3">
         {SWATCHES.map(({ token, icon: Icon, en, ko, soft, strong, solid }) => (

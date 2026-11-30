@@ -6,6 +6,7 @@ import axios from 'axios';
 import { registerApi } from '@/api/authApi';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import { ThemeSwitcher } from './ThemeSwitcher';
 
 export function Register() {
   const { t } = useLanguage();
@@ -75,7 +76,8 @@ export function Register() {
   };
 
   return (
-    <div className="size-full flex overflow-y-auto p-6 bg-gradient-to-br from-accent-purple-soft via-accent-gold-soft to-accent-blue-soft">
+    <div className="relative size-full flex overflow-y-auto p-6 bg-gradient-to-br from-accent-purple-soft via-accent-gold-soft to-accent-blue-soft">
+      <ThemeSwitcher className="absolute top-3 right-3 z-10" />
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}

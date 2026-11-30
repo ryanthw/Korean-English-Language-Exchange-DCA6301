@@ -1,6 +1,8 @@
 @custom-variant dark (&:is(.dark *));
 
-:root {
+/* `.light` lets a nested element show the light values inside a dark page (used by /dev/colors). */
+:root,
+.light {
   --font-size: 16px;
   --background: #ffffff;
   --foreground: oklch(0.145 0 0);
@@ -115,10 +117,11 @@
   --accent-gold-foreground: oklch(0.145 0 0);
 }
 
-/* Status aliases (task 050). Declared on both selectors because a var() in a custom property is
-   resolved where it's declared: on :root alone they would keep the light values inside a nested
-   .dark element. Errors use --destructive. */
+/* Status aliases (task 050). Declared on every theme selector because a var() in a custom property
+   is resolved where it's declared: on :root alone they would keep the outer values inside a nested
+   .dark or .light element. Errors use --destructive. */
 :root,
+.light,
 .dark {
   --success: var(--accent-green);
   --success-soft: var(--accent-green-soft);

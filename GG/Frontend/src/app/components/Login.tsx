@@ -8,6 +8,7 @@ import { loginApi } from '@/api/authApi';
 import { fetchUserProfilePayload } from '@/api/profileApi';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import { ThemeSwitcher } from './ThemeSwitcher';
 
 function hasExistingProfile(profile: Awaited<ReturnType<typeof fetchUserProfilePayload>>) {
   return Boolean(profile?.id);
@@ -69,7 +70,8 @@ export function Login() {
   };
 
   return (
-    <div className="size-full flex overflow-y-auto p-6 bg-gradient-to-br from-accent-blue-soft via-accent-purple-soft to-accent-gold-soft">
+    <div className="relative size-full flex overflow-y-auto p-6 bg-gradient-to-br from-accent-blue-soft via-accent-purple-soft to-accent-gold-soft">
+      <ThemeSwitcher className="absolute top-3 right-3 z-10" />
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
