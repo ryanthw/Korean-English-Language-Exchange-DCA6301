@@ -22,6 +22,8 @@ import { TutorChat } from './components/tutor/TutorChat';
 import { TutorSummary } from './components/tutor/TutorSummary';
 import { TutorVocabulary } from './components/tutor/TutorVocabulary';
 import { JournalPage } from './components/journal/JournalPage';
+import { JournalHistory } from './components/journal/JournalHistory';
+import { JournalEntryView } from './components/journal/JournalEntryView';
 
 export const router = createBrowserRouter([
   {
@@ -65,6 +67,8 @@ export const router = createBrowserRouter([
               { path: 'tutor/vocabulary', Component: TutorVocabulary },
               { path: 'tutor/:sessionId/summary', Component: TutorSummary },
               { path: 'journal', Component: JournalPage },
+              { path: 'journal/history', Component: JournalHistory },
+              { path: 'journal/:id', Component: JournalEntryView },
             ],
           },
         ],
