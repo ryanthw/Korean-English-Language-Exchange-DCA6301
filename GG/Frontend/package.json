@@ -12,7 +12,8 @@
     "test": "vitest run",
     "verify": "npm run build && npm run test && npm run typecheck",
     "lint": "eslint .",
-    "check:contrast": "node scripts/check-contrast.mjs"
+    "check:contrast": "node scripts/check-contrast.mjs",
+    "check:starters": "node scripts/check-starters.mjs"
   },
   "dependencies": {
     "@emotion/react": "11.14.0",
