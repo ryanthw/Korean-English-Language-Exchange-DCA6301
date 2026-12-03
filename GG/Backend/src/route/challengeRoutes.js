@@ -4,8 +4,9 @@ import { CHALLENGE_XP_BONUS, xpForLevel } from '../Service/gameConfig.js';
 import { recordActivity } from '../Service/dailyActivityService.js';
 import { recordEvent } from '../Service/activityFeedService.js';
 import { self } from '../middleware/auth.js';
+import { wrapAsyncRouter } from '../middleware/asyncErrors.js';
 
-const router = express.Router();
+const router = wrapAsyncRouter(express.Router());
 
 async function awardXp(userId, xpAmount) {
   const user = await db.UserAccount.findByPk(userId);

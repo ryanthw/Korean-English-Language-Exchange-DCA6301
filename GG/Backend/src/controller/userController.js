@@ -259,6 +259,8 @@ let handleDataPopulation = async (req, res) => {
         let proficiency = proficiencies[Math.floor(Math.random() * 5)];
         await userService.handleDataPopulation(fName, lName, email, pass, native, target, age, gender, proficiency, profession, mbti, zodiac, default_time_zone, visibility)
     }
+    // It used to never respond (task 082). A failure reaches the router's error handler.
+    return res.status(201).json({ message: 'Sample users created', created: 100 });
 }
 
 // GET /api/getUser/:userId. The owner gets their account row (no password); anyone else only the

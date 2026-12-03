@@ -18,8 +18,9 @@ import fs from 'fs';
 import { fileURLToPath } from 'url';
 import db from '../models/index.js';
 import { self } from '../middleware/auth.js';
+import { wrapAsyncRouter } from '../middleware/asyncErrors.js';
 
-const router = express.Router();
+const router = wrapAsyncRouter(express.Router());
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname  = path.dirname(__filename);

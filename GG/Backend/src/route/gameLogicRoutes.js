@@ -13,8 +13,9 @@ import { recordActivity } from '../Service/dailyActivityService.js';
 import { recordTeamQuestCompleted } from '../Service/activityFeedService.js';
 import { advanceIndividualQuests, questNeedsReset } from '../Service/questService.js';
 import { self } from '../middleware/auth.js';
+import { wrapAsyncRouter } from '../middleware/asyncErrors.js';
 
-const router = express.Router();
+const router = wrapAsyncRouter(express.Router());
 
 const activeSessions = new Map();
 

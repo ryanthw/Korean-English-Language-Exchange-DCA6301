@@ -1,4 +1,5 @@
 import express from 'express';
+import { wrapAsyncRouter } from '../middleware/asyncErrors.js';
 import {
   createSession,
   deleteSession,
@@ -13,7 +14,7 @@ import {
 
 // AI Tutor API, mounted at /api/tutor (api.md → "New endpoints — AI Tutor").
 // app.js already applies requireAuth to /api and the origin (CSRF) check to every write.
-const router = express.Router();
+const router = wrapAsyncRouter(express.Router());
 
 router.get('/scenarios', getScenarios);
 router.get('/vocabulary', getVocabulary);
