@@ -1,5 +1,5 @@
-import ChatModel from '../models/ChatModel.js';
 import chatService from '../Service/chatService.js';
+import { assertParticipant } from '../Service/privacyService.js';
 
 // Express 4 doesn't catch errors from async handlers, so an uncaught one ends the process.
 // Logs err.message only: Sequelize errors carry the SQL.
@@ -53,30 +53,31 @@ let findChat = async (req, res) => {
 };
 
 
+// assertParticipant throws 404 (no chat) or 403 (not a participant) with a status; anything else is a 500.
+const participantError = (res, handler, err) => {
+  if (err?.status === 404 || err?.status === 403) {
+    return res.status(err.status).json({ message: err.message });
+  }
+  return serverError(res, handler, err);
+};
+
+// Identity comes from the session (D6KELE-75, D1). A userId in the body is optional; the route's
+// self('body.userId') guard still rejects another user's id.
 let updatePrivacy = async (req, res) => {
   try {
     const chatId = Number(req.params.chatId);
-    const { userId, aiAccessAllowed } = req.body;
+    const { aiAccessAllowed } = req.body ?? {};
 
     if (Number.isNaN(chatId)) {
       return res.status(400).json({ message: 'Invalid chatId' });
     }
-    if (userId == null || typeof aiAccessAllowed === 'undefined') {
-      return res.status(400).json({ message: 'userId and aiAccessAllowed are required' });
+    // A consent flag: only a real boolean, so the string "false" can't turn AI access on (D2).
+    if (typeof aiAccessAllowed !== 'boolean') {
+      return res.status(400).json({ message: 'aiAccessAllowed must be true or false' });
     }
 
-    const chat = await ChatModel.findByPk(chatId);
-    if (!chat) {
-      return res.status(404).json({ message: 'Chat not found' });
-    }
-
-    // Only participants can change the setting
-    const isParticipant = [String(chat.senderId), String(chat.receiverId)].includes(String(userId));
-    if (!isParticipant) {
-      return res.status(403).json({ message: 'Forbidden: not a participant of this chat' });
-    }
-
-    chat.aiAccessAllowed = !!aiAccessAllowed;
+    const chat = await assertParticipant(chatId, req.user.id);
+    chat.aiAccessAllowed = aiAccessAllowed;
     await chat.save();
 
     return res.status(200).json({
@@ -84,18 +85,22 @@ let updatePrivacy = async (req, res) => {
       data: { chatId: chat.id, aiAccessAllowed: chat.aiAccessAllowed }
     });
   } catch (e) {
-    return serverError(res, 'updatePrivacy', e);
+    return participantError(res, 'updatePrivacy', e);
   }
 };
 
-// toggle to fetch one chat by id
+// One chat by id, for its participants only (D3). No route uses it yet.
 let getChatById = async (req, res) => {
   try {
-    const chat = await ChatModel.findByPk(Number(req.params.chatId));
-    if (!chat) return res.status(404).json({ message: 'Chat not found' });
+    const chatId = Number(req.params.chatId);
+    if (Number.isNaN(chatId)) {
+      return res.status(400).json({ message: 'Invalid chatId' });
+    }
+    // No session (it has no route yet) is treated as a non-participant: 403.
+    const chat = await assertParticipant(chatId, req.user?.id);
     return res.status(200).json({ message: 'OK', data: chat });
   } catch (e) {
-    return serverError(res, 'getChatById', e);
+    return participantError(res, 'getChatById', e);
   }
 };
 
