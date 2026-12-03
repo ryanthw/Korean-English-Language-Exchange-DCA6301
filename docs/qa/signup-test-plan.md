@@ -44,7 +44,7 @@ Mark each step **P** (pass), **F** (fail, with a note), or **–** (not run).
 |---|---|---|
 | B1 | Log out, log in with the A1 account before finishing the profile | Lands on `/create-profile` |
 | B2 | Log in with a completed account | Lands on `/home` |
-| B3 | Wrong password; unknown email | "Email or password is incorrect." in the current UI language, the same for both (F8 notes the API still differs) |
+| B3 | Wrong password; unknown email | "Email or password is incorrect." in the current UI language, the same for both (the API response is identical too since F8 was fixed) |
 | B4 | Open `/login?expired=1` | Toast "Your session expired…" in the current UI language |
 
 ## C. Create profile (`/create-profile`)
@@ -116,7 +116,7 @@ These are what the code suggested would fail. "Small" = fixable in this ticket (
 | F5 | `Register.tsx`, `Login.tsx` | No "submitting" state; a double click could send two requests | small | **Fixed:** the button is disabled and says "Creating account…" while the request runs |
 | F6 | `Register.tsx` | Terms of Service / Privacy Policy links go nowhere (`href="#"`) | big (needs the documents) | **Bug D6KELE-82**, flagged for the demo |
 | F7 | `Register.tsx`, `Login.tsx` | Labels weren't linked to their inputs, the eye buttons had no accessible name, no `autoComplete` hints, the error box wasn't announced | small | **Fixed:** `htmlFor`/`id`, bilingual `aria-label` + `aria-pressed` on the eye buttons, `autoComplete`, `role="alert"` on the error |
-| F8 | `userService.handleUserLogin` | The login message is the same for an unknown email and a wrong password, but `errorCode` differs (1 vs 3), so the response still reveals which emails have accounts | small, but security behavior | **Filed:** [D6KELE-118](https://dca-6301.atlassian.net/browse/D6KELE-118); the frontend no longer shows either code |
+| F8 | `userService.handleUserLogin` | The login message is the same for an unknown email and a wrong password, but `errorCode` differs (1 vs 3), so the response still reveals which emails have accounts | small, but security behavior | **Fixed** in task 085 ([D6KELE-118](https://dca-6301.atlassian.net/browse/D6KELE-118)): every failed login now returns `errorCode` 1. Response timing and registration's "User already exists" still reveal it |
 | F9 | `Login.tsx` | "Forgot password?" is `href="#"` and "Remember me" does nothing | big (no reset flow exists) | **Open:** noted on Bug D6KELE-82 |
 
 ## H. Results
