@@ -1,6 +1,6 @@
-# Plan: Task 081, chat privacy can't be changed: updatePrivacy and getChatById always fail (D6KELE-75)
+# Plan: Task 083, chat privacy can't be changed: updatePrivacy and getChatById always fail (D6KELE-75)
 
-**Status:** decisions made by the ticket owner (Ryan Walker), 2026-12-02. Branch `task/081-chat-privacy-model` (081 was free on origin and in open PRs on 2026-12-02).
+**Status:** decisions made by the ticket owner (Ryan Walker), 2026-12-02. Branch `task/081-chat-privacy-model`. The task was first numbered 081, which collided with teammate PR #88 (`task/081-tutor-qa`), so the ticket owner renumbered it to 083 on 2026-12-02. The branch keeps its name so PR #87 stays open.
 
 **Ticket:** [D6KELE-75](https://dca-6301.atlassian.net/browse/D6KELE-75) (Bug, Sprint 3). Found during D6KELE-60 / PR #40. **Refs:** `docs/security.md` → "Identity" and "Consent flags", `src/Service/privacyService.js`, `test/chatErrors.http.test.js`.
 

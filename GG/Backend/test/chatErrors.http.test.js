@@ -193,7 +193,7 @@ describe('message and chat endpoints when the database fails', () => {
   });
 });
 
-// Task 081 (D6KELE-75): the controller used the model's factory, so these always returned 500.
+// Task 083 (D6KELE-75): the controller used the model's factory, so these always returned 500.
 describe('chat privacy and getChatById', () => {
   const ME = 910021;
   const OTHER = 910022;
@@ -465,7 +465,7 @@ describe('message and chat endpoints on a real database', { skip: !hasDb && 'DB_
     const { me, other, cookie } = await setup();
     await assertGeneric500(await send('POST', '/Chat', cookie, { senderId: me.id, receiverId: other.id }));
   });
-  test('a participant saves aiAccessAllowed through the route (task 081, AC1)', async () => {
+  test('a participant saves aiAccessAllowed through the route (task 083, AC1)', async () => {
     const { chat, cookie } = await setup();
     const res = await send('PUT', `/api/v1/chats/${chat.id}/privacy`, cookie, { aiAccessAllowed: false });
     assert.equal(res.status, 200);
