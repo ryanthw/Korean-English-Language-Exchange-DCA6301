@@ -17,6 +17,7 @@ import { feedbackLanguage, normalizeLanguage, normalizeLevel } from './tutorProm
 import { AI_LIMIT_COUNTERS, checkAiAllowance, readAiLimits } from './tutorLimits.js';
 import { recordActivity } from './dailyActivityService.js';
 import { localDateFor } from './localDate.js';
+import { addXpToLevel } from './gameConfig.js';
 
 export const MAX_JOURNAL_CHARS = 1000;
 export const PREVIEW_CHARS = 120;
@@ -24,6 +25,8 @@ export const JOURNAL_PAGE_DEFAULT = 20;
 export const JOURNAL_PAGE_MAX = 50;
 /** The level used when the profile has none (task 062, P1). */
 export const DEFAULT_JOURNAL_LEVEL = 'Beginner';
+/** XP for the day's first successful check (task 063); env JOURNAL_DAILY_XP. */
+export const DEFAULT_JOURNAL_DAILY_XP = 10;
 
 export class JournalError extends Error {
   /**
@@ -160,14 +163,43 @@ async function upsertToday(userId, content, profile, today) {
   }
 }
 
+/** JOURNAL_DAILY_XP: a whole number ≥ 0; anything else uses the default. */
+export function readJournalDailyXp(env = process.env) {
+  const raw = env?.JOURNAL_DAILY_XP;
+  if (raw === undefined || raw === null || String(raw).trim() === '') return DEFAULT_JOURNAL_DAILY_XP;
+  const value = Number(raw);
+  return Number.isInteger(value) && value >= 0 ? value : DEFAULT_JOURNAL_DAILY_XP;
+}
+
 /**
- * The task 063 hook: the day's first successful check counts as practice and gives the daily
- * journal XP. Called inside the check transaction, after today's activity row is locked.
- * Task 062 only reserves the call: it awards nothing and returns 0.
+ * The day's first successful check counts as practice (journalEntries +1: streak and trends) and
+ * gives JOURNAL_DAILY_XP once (task 063). The guard is today's UserDailyActivity.journalEntries, not
+ * the entry (task 059, J2): re-checks, and a new entry after deleting today's, give nothing.
+ * Runs inside the check transaction. The caller has already locked the account and then today's
+ * activity row (review R1 order), so the locks taken here are re-entrant and can't deadlock.
+ * @param {import('sequelize').Model} entry today's entry, locked in `transaction`
  * @returns {Promise<number>} the XP this check earned
  */
-export async function applyJournalReward(/* { userId, entry, activityDate, transaction, at } */) {
-  return 0;
+export async function awardFirstCheck(entry, userId, { transaction, env = process.env, at = new Date() }) {
+  const today = await db.UserDailyActivity.findOne({
+    where: { userId, activityDate: entry.entryDate },
+    attributes: ['journalEntries'],
+    transaction,
+    lock: transaction.LOCK.UPDATE,
+  });
+  if ((Number(today?.journalEntries) || 0) > 0) return 0;
+
+  const amount = readJournalDailyXp(env);
+  if (amount > 0) {
+    const account = await db.UserAccount.findByPk(userId, { attributes: ['id', 'xp', 'level'], transaction, lock: transaction.LOCK.UPDATE });
+    if (account) {
+      const { xp, level } = addXpToLevel(account.xp, account.level, amount);
+      await account.update({ xp, level }, { transaction });
+    }
+  }
+  await recordActivity(userId, { journalEntries: 1, xpEarned: amount }, { transaction, at });
+  if (amount > 0) await entry.update({ xpAwarded: true }, { transaction });
+  return amount;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -250,7 +282,7 @@ export async function checkToday(userId, { content } = {}, {
       model: result.model,
     }, { transaction });
     await recordActivity(userId, { [AI_LIMIT_COUNTERS.journal]: 1 }, { transaction, at });
-    const xpAwarded = await applyJournalReward({ userId, entry: locked, activityDate: today, transaction, at });
+    const xpAwarded = await awardFirstCheck(locked, userId, { transaction, env, at });
 
     const used = (Number(usedBefore?.[AI_LIMIT_COUNTERS.journal] ?? 0) || 0) + 1;
     return {

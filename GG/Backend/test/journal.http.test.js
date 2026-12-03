@@ -16,6 +16,9 @@ const { default: db } = await import('../src/models/index.js');
 const { pool } = await import('../src/config/connectDB.js');
 const { default: llmGateway, LlmError } = await import('../src/Service/llmGateway.js');
 const { localDateFor, addDays } = await import('../src/Service/localDate.js');
+const { addXpToLevel, xpForLevel } = await import('../src/Service/gameConfig.js');
+const journalService = await import('../src/Service/journalService.js');
+const { DEFAULT_JOURNAL_DAILY_XP } = journalService;
 
 const TIME_ZONE = 'Asia/Seoul';
 const FORBIDDEN_KEYS = ['userId', 'checkedContent', 'tokenCount', '"model"', 'fake-model'];
@@ -41,11 +44,11 @@ describe('Writing Journal API', () => {
   };
 
   /** Calls the API; returns { status, body, text, headers }. */
-  const api = async (method, path, { as, body } = {}) => {
+  const api = async (method, path, { as, body, prefix = '/api/journal' } = {}) => {
     const headers = {};
     if (as) headers.Cookie = users[as].cookie;
     if (body !== undefined) headers['Content-Type'] = 'application/json';
-    const res = await fetch(`${baseUrl}/api/journal${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    const res = await fetch(`${baseUrl}${prefix}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
     const text = await res.text();
     return { status: res.status, body: text ? JSON.parse(text) : null, text, headers: res.headers };
   };
@@ -61,6 +64,8 @@ describe('Writing Journal API', () => {
     tokenCount: 321,
     model: 'fake-model',
   });
+
+  const account = async (name) => db.UserAccount.findByPk(id(name), { attributes: ['xp', 'level'], raw: true });
 
   const todayActivity = async (userId) =>
     db.UserDailyActivity.findOne({ where: { userId, activityDate: today() }, raw: true });
@@ -99,6 +104,8 @@ describe('Writing Journal API', () => {
     await makeUser('history', KO);
     await makeUser('other', KO);
     await makeUser('parallel', KO);
+    await makeUser('levelUp', KO);
+    await makeUser('zeroXp', KO);
   });
 
   beforeEach(() => {
@@ -171,7 +178,7 @@ describe('Writing Journal API', () => {
       assert.equal(res.status, 200);
       assert.deepEqual(gatewayCalls, [{ text: '오늘 친구하고 카페에 갔어요.', targetLanguage: 'Korean', nativeLanguage: 'English', level: 'Intermediate' }]);
       assert.equal(res.body.checksRemaining, 2);
-      assert.equal(res.body.xpAwarded, 0); // task 063 fills in the reward
+      assert.equal(res.body.xpAwarded, DEFAULT_JOURNAL_DAILY_XP, 'the day\'s first check earns the daily XP (task 063)');
       const { entry } = res.body;
       assert.equal(entry.correctedText, '오늘 친구하고 카페에 갔어요. (corrected)');
       assert.equal(entry.feedback.length, 1);
@@ -185,7 +192,12 @@ describe('Writing Journal API', () => {
       assert.equal(row.checkedContent, '오늘 친구하고 카페에 갔어요.');
       assert.equal(row.tokenCount, 321);
       assert.equal(row.model, 'fake-model');
-      assert.equal((await todayActivity(id('ko'))).journalChecks, 1);
+      assert.equal(Boolean(row.xpAwarded), true); // raw BOOLEAN is 1/0
+      const activity = await todayActivity(id('ko'));
+      assert.equal(activity.journalChecks, 1);
+      assert.equal(activity.journalEntries, 1);
+      assert.equal(activity.xpEarned, DEFAULT_JOURNAL_DAILY_XP);
+      assert.deepEqual(await account('ko'), (({ xp, level }) => ({ xp, level }))(addXpToLevel(0, 1, DEFAULT_JOURNAL_DAILY_XP)));
     });
 
     it('editing after a check makes the feedback stale; a check with content saves it first and re-checks in place', async () => {
@@ -200,6 +212,9 @@ describe('Writing Journal API', () => {
       assert.equal(res.body.entry.checkCount, 2);
       assert.equal(res.body.entry.feedbackStale, false);
       assert.equal(res.body.checksRemaining, 1);
+      assert.equal(res.body.xpAwarded, 0, 're-checks give nothing (task 063)');
+      assert.equal((await todayActivity(id('ko'))).journalEntries, 1);
+      assert.equal((await todayActivity(id('ko'))).xpEarned, DEFAULT_JOURNAL_DAILY_XP);
       assert.equal(await db.JournalEntry.count({ where: { userId: id('ko') } }), 1);
     });
 
@@ -238,6 +253,10 @@ describe('Writing Journal API', () => {
       assert.deepEqual(results.map((r) => r.body.checksRemaining).sort(), [1, 2]);
       assert.equal((await todayActivity(id('parallel'))).journalChecks, 2);
       assert.equal((await db.JournalEntry.findOne({ where: { userId: id('parallel') }, raw: true })).checkCount, 2);
+      // Only one of the two first checks earns the daily XP (task 063).
+      assert.deepEqual(results.map((r) => r.body.xpAwarded).sort((a, b) => a - b), [0, DEFAULT_JOURNAL_DAILY_XP]);
+      assert.equal((await todayActivity(id('parallel'))).journalEntries, 1);
+      assert.equal((await account('parallel')).xp, DEFAULT_JOURNAL_DAILY_XP);
     });
 
     it('a failed AI call stores and counts nothing: 503, and 429 scope "service"', async () => {
@@ -344,6 +363,47 @@ describe('Writing Journal API', () => {
       const again = await api('PUT', '/today', { as: 'ko', body: { content: '다시 써요.' } });
       assert.equal(again.status, 200);
       assert.notEqual(again.body.entry.id, mine.id);
+
+      // J2: the once-a-day guard is the day, not the entry.
+      const xpBefore = await account('ko');
+      const check = await api('POST', '/today/check', { as: 'ko' });
+      assert.equal(check.status, 200);
+      assert.equal(check.body.xpAwarded, 0);
+      assert.deepEqual(await account('ko'), xpBefore);
+      assert.equal((await todayActivity(id('ko'))).journalEntries, 1);
+      assert.equal(Boolean((await db.JournalEntry.findByPk(again.body.entry.id, { raw: true })).xpAwarded), false);
+    });
+
+    it('a day with only a checked journal entry is a practice day with one activity (task 063, AC1)', async () => {
+      // 'en' checked one entry today and did nothing else.
+      const res = await api('GET', '/summary?range=7d', { as: 'en', prefix: '/api/dashboard' });
+      assert.equal(res.status, 200);
+      assert.equal(res.body.streak.practicedToday, true);
+      assert.equal(res.body.streak.days, 1);
+      const point = res.body.trends.points.at(-1);
+      assert.equal(point.date, today());
+      assert.equal(point.activities, 1);
+      assert.equal(point.xpEarned, DEFAULT_JOURNAL_DAILY_XP);
+    });
+
+    it('the daily XP uses the level-up rule (task 063, AC2)', async () => {
+      const almost = xpForLevel(1) - 3;
+      await db.UserAccount.update({ xp: almost, level: 1 }, { where: { id: id('levelUp') } });
+      const res = await api('POST', '/today/check', { as: 'levelUp', body: { content: 'Entry' } });
+      assert.equal(res.body.xpAwarded, DEFAULT_JOURNAL_DAILY_XP);
+      assert.deepEqual(await account('levelUp'), { xp: DEFAULT_JOURNAL_DAILY_XP - 3, level: 2 });
+    });
+
+    it('JOURNAL_DAILY_XP=0: the first check still counts as practice, with no XP', async () => {
+      await api('PUT', '/today', { as: 'zeroXp', body: { content: 'Entry' } });
+      const fakeGateway = { generateJournalFeedback: async (input) => defaultFeedback(input) };
+      const result = await journalService.checkToday(id('zeroXp'), {}, { env: { JOURNAL_DAILY_XP: '0' }, gateway: fakeGateway });
+      assert.equal(result.xpAwarded, 0);
+      assert.equal(result.checksRemaining, 2);
+      const activity = await todayActivity(id('zeroXp'));
+      assert.equal(activity.journalEntries, 1);
+      assert.equal(activity.xpEarned, 0);
+      assert.deepEqual(await account('zeroXp'), { xp: 0, level: 1 });
     });
   });
 });

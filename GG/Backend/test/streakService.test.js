@@ -83,13 +83,14 @@ describe('computeStreak across time zones (AC2)', () => {
 
 describe('isPracticeDay', () => {
   test('any practice counter > 0 counts', () => {
-    for (const name of ['gamesCompleted', 'tutorSessions', 'callsCompleted', 'chatMessages', 'tutorMessages']) {
+    for (const name of ['gamesCompleted', 'tutorSessions', 'callsCompleted', 'chatMessages', 'tutorMessages', 'journalEntries']) {
       assert.equal(isPracticeDay({ [name]: 1 }), true, name);
     }
   });
 
   test('XP, speaking seconds or call minutes alone do not count', () => {
     assert.equal(isPracticeDay({ xpEarned: 50, speakingSeconds: 30, callMinutes: 5 }), false);
+    assert.equal(isPracticeDay({ journalChecks: 3 }), false, 'journal checks are the limit counter, not practice');
     assert.equal(isPracticeDay({}), false);
     assert.equal(isPracticeDay(null), false);
   });

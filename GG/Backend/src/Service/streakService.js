@@ -11,7 +11,8 @@ import { addDays, localDateFor } from './localDate.js';
 export const STREAK_WINDOW_DAYS = 366;
 
 // The counters that make a day a practice day (plan D4). XP alone doesn't: the game that earned it counts.
-const PRACTICE_COUNTERS = ['gamesCompleted', 'tutorSessions', 'callsCompleted', 'chatMessages', 'tutorMessages'];
+// journalEntries: the day's first successful journal check (task 063).
+const PRACTICE_COUNTERS = ['gamesCompleted', 'tutorSessions', 'callsCompleted', 'chatMessages', 'tutorMessages', 'journalEntries'];
 const PRACTICE_SQL = `(${PRACTICE_COUNTERS.join(' + ')}) > 0`;
 
 /** True if a UserDailyActivity row counts as practice. */
