@@ -39,6 +39,10 @@ export default (sequelize, DataTypes) => {
     // AI Tutor (migration 29add-tutor-counters-to-UserDailyActivity): per-user AI limit and tutor XP cap.
     aiOtherCalls: counter(),
     tutorXpEarned: counter(),
+    // Writing Journal (migration 36add-journal-counters-to-UserDailyActivity): the daily check limit,
+    // and the day's first successful check (practice + the once-a-day XP guard).
+    journalChecks: { ...counter(), type: DataTypes.INTEGER.UNSIGNED },
+    journalEntries: { ...counter(), type: DataTypes.INTEGER.UNSIGNED },
   }, {
     sequelize,
     modelName: 'UserDailyActivity',

@@ -521,10 +521,38 @@ CREATE TABLE `UserDailyActivity` (
   `callsCompleted` INT NOT NULL DEFAULT 0,
   `aiOtherCalls` INT NOT NULL DEFAULT 0,   -- migration 29: AI Tutor start/end calls (per-user limit)
   `tutorXpEarned` INT NOT NULL DEFAULT 0,  -- migration 29: tutor XP today (daily cap)
+  `journalChecks` INT UNSIGNED NOT NULL DEFAULT 0,   -- migration 36: journal checks today (daily limit)
+  `journalEntries` INT UNSIGNED NOT NULL DEFAULT 0,  -- migration 36: first journal check today (practice, XP guard)
   `createdAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updatedAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`userId`, `activityDate`),
   CONSTRAINT `UserDailyActivity_userId_useraccount_fk`
+    FOREIGN KEY (`userId`) REFERENCES `useraccount` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Writing Journal: one entry per user per local day (migration 35create-JournalEntry).
+-- The unique key also serves the history list (ORDER BY entryDate DESC).
+DROP TABLE IF EXISTS `JournalEntry`;
+CREATE TABLE `JournalEntry` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `userId` INT NOT NULL,
+  `entryDate` DATE NOT NULL,
+  `targetLanguage` VARCHAR(20) NOT NULL,
+  `content` TEXT NOT NULL,
+  `checkedContent` TEXT DEFAULT NULL,
+  `correctedText` TEXT DEFAULT NULL,
+  `feedback` JSON DEFAULT NULL,
+  `overallComment` TEXT DEFAULT NULL,
+  `checkCount` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  `checkedAt` DATETIME DEFAULT NULL,
+  `xpAwarded` TINYINT(1) NOT NULL DEFAULT 0,
+  `tokenCount` INT DEFAULT NULL,
+  `model` VARCHAR(64) DEFAULT NULL,
+  `createdAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updatedAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `JournalEntry_userId_entryDate` (`userId`, `entryDate`),
+  CONSTRAINT `JournalEntry_userId_useraccount_fk`
     FOREIGN KEY (`userId`) REFERENCES `useraccount` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

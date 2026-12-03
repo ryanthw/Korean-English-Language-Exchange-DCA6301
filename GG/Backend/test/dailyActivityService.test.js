@@ -25,6 +25,11 @@ describe('cleanDeltas', () => {
     assert.deepEqual(cleanDeltas({ xpEarned: 0.4 }), {});
   });
 
+  test('accepts the Writing Journal counters (task 060)', () => {
+    assert.deepEqual(cleanDeltas({ journalChecks: 1, journalEntries: 1 }), { journalChecks: 1, journalEntries: 1 });
+    assert.deepEqual(cleanDeltas({ journalChecks: 0, journalEntries: -1 }), {});
+  });
+
   test('handles missing input', () => {
     assert.deepEqual(cleanDeltas(undefined), {});
     assert.deepEqual(cleanDeltas(null), {});
