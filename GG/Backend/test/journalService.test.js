@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 
 import {
   journalDateFor,
+  readJournalDailyXp,
+  DEFAULT_JOURNAL_DAILY_XP,
   previewOf,
   toEntryDto,
   toSummary,
@@ -108,5 +110,24 @@ describe('toSummary and previewOf', () => {
     const checked = toSummary(row({ checkedAt: new Date(), feedback: JSON.stringify([ITEM, ITEM]) }));
     assert.equal(checked.checked, true);
     assert.equal(checked.correctionCount, 2);
+  });
+});
+
+describe('readJournalDailyXp (task 063)', () => {
+  it('defaults to 10', () => {
+    assert.equal(DEFAULT_JOURNAL_DAILY_XP, 10);
+    assert.equal(readJournalDailyXp({}), 10);
+    assert.equal(readJournalDailyXp(undefined), 10);
+  });
+
+  it('accepts a whole number ≥ 0, including 0', () => {
+    assert.equal(readJournalDailyXp({ JOURNAL_DAILY_XP: '25' }), 25);
+    assert.equal(readJournalDailyXp({ JOURNAL_DAILY_XP: '0' }), 0);
+  });
+
+  it('falls back to the default for invalid values', () => {
+    for (const value of ['', '  ', '-5', '2.5', 'lots', 'NaN', 'Infinity']) {
+      assert.equal(readJournalDailyXp({ JOURNAL_DAILY_XP: value }), 10, value);
+    }
   });
 });

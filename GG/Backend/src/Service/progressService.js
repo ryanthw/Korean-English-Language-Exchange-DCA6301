@@ -52,14 +52,16 @@ export function shapeLearning(account, aggregates = {}, vocabCount = 0) {
 
 /**
  * Practice activities in one UserDailyActivity row (task 003, D6): one per game, tutor
- * session and connected call, plus one if the user chatted with friends that day.
+ * session and connected call, plus one if the user chatted with friends that day, plus one
+ * for a checked journal entry (journalEntries is at most 1 a day; task 063).
  */
 export function countActivities(row) {
   if (!row) return 0;
   return toCount(row.gamesCompleted)
     + toCount(row.tutorSessions)
     + toCount(row.callsCompleted)
-    + (toCount(row.chatMessages) > 0 ? 1 : 0);
+    + (toCount(row.chatMessages) > 0 ? 1 : 0)
+    + toCount(row.journalEntries);
 }
 
 const dateOf = (value) => (value instanceof Date ? value.toISOString() : String(value)).slice(0, 10);
@@ -135,7 +137,7 @@ export async function getTrends(userId, range, { at = new Date() } = {}) {
   }
   const rows = await db.UserDailyActivity.findAll({
     where,
-    attributes: ['activityDate', 'xpEarned', 'gamesCompleted', 'tutorSessions', 'callsCompleted', 'chatMessages'],
+    attributes: ['activityDate', 'xpEarned', 'gamesCompleted', 'tutorSessions', 'callsCompleted', 'chatMessages', 'journalEntries'],
     raw: true,
   });
   return buildTrendPoints(rows, r, today);
