@@ -7,6 +7,7 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { createAgoraTokenApi, reportMeetingConnectedApi } from '@/api/meetingsApi';
 import { cancelCallInvite } from '@/api/callInviteApi';
+import { ConversationStarterButton } from './call/ConversationStarterButton';
 
 export function AgoraCall() {
   const { t } = useLanguage();
@@ -370,6 +371,7 @@ export function AgoraCall() {
                 <RefreshCw className="w-4 h-4" />
                 {t('Restart camera', '카메라 재시작')}
               </button>
+              <ConversationStarterButton />
               <button
                 type="button"
                 onClick={() => void hangUp()}

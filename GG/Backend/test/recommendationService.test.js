@@ -159,7 +159,7 @@ describe('rule 7: weak pronunciation', () => {
 describe('rule 8: active quest', () => {
   test('fires for the first open quest', () => {
     const c = find(quiet({ quests: [{ questId: 4, title: 'Play 3 games', progress: 2, goal: 3 }, { questId: 5, title: 'X', progress: 0, goal: 1 }] }), 'questActive');
-    assert.deepEqual(c, { key: 'quest:4', priority: 8, reasonKey: 'questActive', params: { quest: 'Play 3 games', progress: 2, goal: 3 }, action: { route: '/games' } });
+    assert.deepEqual(c, { key: 'quest:4', priority: 8, reasonKey: 'questActive', params: { quest: 'Play 3 games', progress: 2, goal: 3 }, action: { route: '/games?view=quests&quest=4' } });
   });
 
   test('does not fire without open quests', () => {

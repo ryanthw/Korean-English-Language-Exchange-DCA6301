@@ -13,20 +13,22 @@ import { TUTOR_NOTICE } from './privacyNotice';
 // First-visit notice (security.md → Notices). Opens before the first session starts; "I understand"
 // records the acknowledgement and continues. Escape/overlay can't dismiss it without answering,
 // so closing is not "accepted"; use the Cancel route (onCancel) instead.
+// `notice` lets the journal (task 064) show its own wording; it defaults to the tutor's.
 interface Props {
   open: boolean;
   onAccept: () => void;
   onCancel: () => void;
+  notice?: [string, string];
 }
 
-export function PrivacyNoticeDialog({ open, onAccept, onCancel }: Props) {
+export function PrivacyNoticeDialog({ open, onAccept, onCancel, notice = TUTOR_NOTICE }: Props) {
   const { t } = useLanguage();
   return (
     <AlertDialog open={open} onOpenChange={(next) => { if (!next) onCancel(); }}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{t('Before you start', '시작하기 전에')}</AlertDialogTitle>
-          <AlertDialogDescription>{t(...TUTOR_NOTICE)}</AlertDialogDescription>
+          <AlertDialogDescription>{t(...notice)}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <button

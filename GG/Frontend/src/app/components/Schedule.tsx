@@ -257,9 +257,7 @@ export function Schedule() {
           Number(row.user1_id) === Number(userId) ? String(row.user2_id) : String(row.user1_id);
         const friend = friends.find((f) => String(f.id) === partnerId);
         const partnerName =
-          [friend?.firstName, friend?.lastName].filter(Boolean).join(' ') ||
-          friend?.email ||
-          `User ${partnerId}`;
+          [friend?.firstName, friend?.lastName].filter(Boolean).join(' ') || `User ${partnerId}`;
         return {
           id: String(row.id),
           partnerId,
@@ -361,7 +359,7 @@ export function Schedule() {
   const modalPartnerLabel = useMemo(() => {
     const f = friends.find((x) => String(x.id) === modalPartnerId);
     if (!f) return '';
-    return [f.firstName, f.lastName].filter(Boolean).join(' ') || f.email || '';
+    return [f.firstName, f.lastName].filter(Boolean).join(' ');
   }, [friends, modalPartnerId]);
 
   useEffect(() => {
@@ -1085,7 +1083,7 @@ export function Schedule() {
                     <option value="">{t('— Select friend —', '— 친구 선택 —')}</option>
                     {friends.map((f) => (
                       <option key={f.id} value={String(f.id)}>
-                        {[f.firstName, f.lastName].filter(Boolean).join(' ') || f.email || `User ${f.id}`}
+                        {[f.firstName, f.lastName].filter(Boolean).join(' ') || `User ${f.id}`}
                       </option>
                     ))}
                   </select>

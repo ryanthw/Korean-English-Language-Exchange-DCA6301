@@ -39,7 +39,7 @@ export function TutorComposer({ draft, onDraftChange, onSend, leadingControls, d
   const near = draft.length >= TUTOR_MAX_CHARS * 0.9;
 
   return (
-    <div className="border-t border-neutral-200 bg-white p-3 sm:p-4">
+    <div className="border-t border-border bg-card p-3 sm:p-4">
       <div className="flex items-end gap-2">
         {leadingControls}
         <div className="relative min-w-0 flex-1">
@@ -55,22 +55,22 @@ export function TutorComposer({ draft, onDraftChange, onSend, leadingControls, d
             aria-label={t('Message to the tutor', '튜터에게 보낼 메시지')}
             aria-describedby={disabledReason ? 'tutor-composer-reason' : undefined}
             placeholder={t('Type a message...', '메시지를 입력하세요...')}
-            className="max-h-32 min-h-11 w-full resize-none rounded-2xl border border-neutral-300 py-3 pl-4 pr-14 text-sm focus:border-transparent focus:outline-none focus:ring-2 focus:ring-blue-500 read-only:bg-neutral-50"
+            className="max-h-32 min-h-11 w-full resize-none rounded-2xl border border-border py-3 pl-4 pr-14 text-sm text-foreground placeholder:text-muted-foreground focus:border-transparent focus:outline-none focus:ring-2 focus:ring-accent-blue read-only:bg-muted/30"
           />
           <button
             type="button"
             onClick={submit}
             disabled={!canSend}
-            className="absolute bottom-1 right-1.5 flex h-9 w-9 items-center justify-center rounded-full bg-blue-600 text-white transition-colors hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-neutral-300"
+            className="absolute bottom-1 right-1.5 flex h-9 w-9 items-center justify-center rounded-full bg-accent-blue text-accent-blue-foreground transition-colors hover:bg-accent-blue/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:cursor-not-allowed disabled:bg-muted-foreground/50"
             aria-label={t('Send', '보내기')}
           >
             <Send className="h-[18px] w-[18px]" aria-hidden />
           </button>
         </div>
       </div>
-      <div className="mt-1 flex items-center justify-between gap-2 px-1 text-[11px] text-neutral-500">
+      <div className="mt-1 flex items-center justify-between gap-2 px-1 text-[11px] text-muted-foreground">
         <span id="tutor-composer-reason">{disabledReason ?? t("Don't share personal information.", '개인정보는 공유하지 마세요.')}</span>
-        <span className={near ? 'font-medium text-amber-700' : ''} aria-label={t(`${draft.length} of ${TUTOR_MAX_CHARS} characters`, `${TUTOR_MAX_CHARS}자 중 ${draft.length}자`)}>
+        <span className={near ? 'font-medium text-accent-gold' : ''} aria-label={t(`${draft.length} of ${TUTOR_MAX_CHARS} characters`, `${TUTOR_MAX_CHARS}자 중 ${draft.length}자`)}>
           {draft.length}/{TUTOR_MAX_CHARS}
         </span>
       </div>

@@ -2,6 +2,9 @@ import userService from '../Service/userService.js';
 import { validateProfileCustomizationFields, validatePreferredPartnerGender } from '../Service/profileValidation.js';
 import { startUserSession, endUserSession } from '../config/session.js';
 
+/** UserAccount.firstName / lastName are VARCHAR(255). */
+const MAX_NAME_LENGTH = 255;
+
 let handleLogin = async (req, res) => {
     try {
         let email = req.body.email;
@@ -44,17 +47,21 @@ let handleRegister = async (req, res) => {
                 message: "Missing username or/and password",
             });
         }
-        if (
-            firstName === undefined ||
-            firstName === null ||
-            String(firstName).trim() === "" ||
-            lastName === undefined ||
-            lastName === null ||
-            String(lastName).trim() === ""
-        ) {
+        // One-word names are allowed (most Korean names are typed without a space, and the
+        // profile form already accepts them), so only the first name is required (D6KELE-34).
+        firstName = firstName == null ? "" : String(firstName).trim();
+        lastName = lastName == null ? "" : String(lastName).trim();
+        if (firstName === "") {
             return res.status(400).json({
                 errorCode: 1,
-                message: "First name and last name are required.",
+                message: "First name is required.",
+            });
+        }
+        // Longer values would hit the VARCHAR(255) columns and fail as a database error.
+        if (firstName.length > MAX_NAME_LENGTH || lastName.length > MAX_NAME_LENGTH) {
+            return res.status(400).json({
+                errorCode: 1,
+                message: `Names can be at most ${MAX_NAME_LENGTH} characters.`,
             });
         }
         let save = true;
@@ -254,15 +261,22 @@ let handleDataPopulation = async (req, res) => {
     }
 }
 
+// GET /api/getUser/:userId. The owner gets their account row (no password); anyone else only the
+// public fields, never the email. A hidden profile is 404 for others (task 077, D6KELE-77).
 let handleGetUser = async (req, res) => {
-    console.log("Second Check")
-    const userId = req.params.userId
-    if (userId) {
-        let userData = await userService.getUserInfoById(userId)
-        return res.send(userData)
-
-    }else {
-        return res.send("User not found !");
+    const userId = Number(req.params.userId);
+    if (!Number.isInteger(userId) || userId <= 0) {
+        return res.status(400).json({ message: 'Missing or invalid userId parameter', code: 'VALIDATION_ERROR' });
+    }
+    try {
+        const result = await userService.getUserAccountForViewer(userId, req.user?.id);
+        if (result.status !== 'ok') {
+            return res.status(404).json({ message: 'User not found', code: 'NOT_FOUND' });
+        }
+        return res.status(200).json(result.account);
+    } catch (err) {
+        console.error('Error retrieving user account:', err);
+        return res.status(500).json({ message: 'Internal server error' });
     }
 }
 

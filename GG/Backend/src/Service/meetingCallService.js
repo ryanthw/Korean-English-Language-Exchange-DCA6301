@@ -19,9 +19,10 @@ export async function recordMeetingConnected(userId, meetingId, { at = new Date(
   try {
     const profile = await db.UserProfile.findByPk(userId, { attributes: ['default_time_zone'], transaction });
     const activityDate = localDateFor(at, profile?.default_time_zone);
+    // Bind, not replacements: Date replacements are formatted in the server's local zone (D6KELE-78).
     const [, meta] = await db.sequelize.query(
-      'INSERT IGNORE INTO MeetingCallActivity (userId, meetingId, activityDate, createdAt) VALUES (?, ?, ?, ?)',
-      { replacements: [userId, meetingId, activityDate, new Date()], transaction }
+      'INSERT IGNORE INTO MeetingCallActivity (userId, meetingId, activityDate, createdAt) VALUES ($userId, $meetingId, $activityDate, $now)',
+      { bind: { userId, meetingId, activityDate, now: new Date() }, transaction }
     );
     const inserted = (meta?.affectedRows ?? meta) > 0;
     if (inserted) await recordActivity(userId, { callsCompleted: 1 }, { transaction, at });

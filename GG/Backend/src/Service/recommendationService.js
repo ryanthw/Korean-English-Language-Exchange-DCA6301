@@ -5,6 +5,7 @@ import db from '../models/index.js';
 import { DASHBOARD } from './gameConfig.js';
 import { localDateFor } from './localDate.js';
 import { findMatches, languageFitGroups } from './matchingService.js';
+import { questNeedsReset } from './questService.js';
 
 const HOUR_MS = 60 * 60 * 1000;
 export const MAX_CARDS = 5;
@@ -82,7 +83,7 @@ const RULES = [
 
   // 8. An active quest that isn't completed (closest to done first).
   (f) => (f.quests ?? []).map((q) =>
-    card(`quest:${q.questId}`, 8, 'questActive', { quest: q.title, progress: q.progress, goal: q.goal }, '/games')),
+    card(`quest:${q.questId}`, 8, 'questActive', { quest: q.title, progress: q.progress, goal: q.goal }, `/games?view=quests&quest=${q.questId}`)),
 
   // 9. No game played today.
   (f) => (!(f.today?.gamesCompleted > 0) ? [card('play-today', 9, 'playGameToday', {}, '/games')] : []),
@@ -121,20 +122,14 @@ export function buildRecommendations(facts, config, now = new Date()) {
   return cards.sort((a, b) => a.priority - b.priority).slice(0, MAX_CARDS);
 }
 
-/** v5's quest reset rule (questRoutes.js → shouldReset), read-only, so this agrees with the quests page. */
-export function questNeedsReset(resetType, lastResetAt, now = new Date()) {
-  if (resetType === 'permanent' || !lastResetAt) return false;
-  const last = new Date(lastResetAt);
-  if (resetType === 'daily') return now.toDateString() !== last.toDateString();
-  if (resetType === 'weekly') return now - last >= 7 * 24 * HOUR_MS;
-  return false;
-}
+// The one quest reset rule lives in questService (task 076, D7); re-exported for this file's tests.
+export { questNeedsReset };
 
 /**
  * Active quests the user hasn't completed, closest to done first. `rows` join each active
  * individual quest with the user's progress (null columns when they have no row yet).
- * The daily reset uses the server's local date, like v5's quests page, while rule 9 uses
- * the user's time zone. Keep this in step with questRoutes.js; don't change one alone.
+ * The daily reset uses the server's local date (questService.questNeedsReset, the same rule
+ * the quests page and game submits apply), while rule 9 uses the user's time zone.
  */
 export function openQuests(rows, now = new Date()) {
   return (rows ?? [])

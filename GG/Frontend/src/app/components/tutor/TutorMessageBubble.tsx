@@ -50,7 +50,7 @@ export function TutorMessageBubble({ message, actions, vocabulary, sending, anim
       <motion.div className="flex items-end gap-2" {...enter}>
         <TutorAvatar size={28} />
         <div className="flex min-w-0 max-w-[78%] flex-col items-start gap-1">
-          <div className="rounded-2xl rounded-bl-md bg-neutral-100 px-4 py-3 text-neutral-900">
+          <div className="rounded-2xl rounded-bl-md bg-muted px-4 py-3 text-foreground">
             <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{message.content}</p>
           </div>
           {actions ? <div className="flex items-center gap-1 px-1">{actions}</div> : null}
@@ -59,10 +59,10 @@ export function TutorMessageBubble({ message, actions, vocabulary, sending, anim
               {vocabulary.map((w) => (
                 <li
                   key={w.term}
-                  className="rounded-full border border-violet-200 bg-violet-50 px-2.5 py-0.5 text-xs text-violet-900"
+                  className="rounded-full border border-accent-purple/20 bg-accent-purple-soft px-2.5 py-0.5 text-xs text-foreground"
                 >
                   <span className="font-medium">{w.term}</span>
-                  <span className="text-violet-700"> · {w.translation}</span>
+                  <span className="text-accent-purple"> · {w.translation}</span>
                 </li>
               ))}
             </ul>
@@ -76,9 +76,9 @@ export function TutorMessageBubble({ message, actions, vocabulary, sending, anim
     <motion.div className="flex flex-col items-end" {...enter}>
       {/* The "sending" dim sits on the inner bubble: the enter animation writes an inline opacity on
           the motion.div, which would override an opacity class there. */}
-      <div className={`max-w-[78%] rounded-2xl rounded-br-md bg-blue-600 px-4 py-3 text-white ${sending ? 'opacity-70' : ''}`}>
+      <div className={`max-w-[78%] rounded-2xl rounded-br-md bg-accent-blue px-4 py-3 text-accent-blue-foreground ${sending ? 'opacity-70' : ''}`}>
         {corrected ? (
-          <p className="mb-1 flex items-center gap-1 text-xs font-semibold text-blue-100">
+          <p className="mb-1 flex items-center gap-1 text-xs font-semibold">
             <PencilLine className="h-3.5 w-3.5" aria-hidden />
             {t('Correction', '교정')}
           </p>
@@ -91,29 +91,29 @@ export function TutorMessageBubble({ message, actions, vocabulary, sending, anim
               onClick={() => setOpen((v) => !v)}
               aria-expanded={open}
               aria-controls={panelId}
-              className="mt-2 flex items-center gap-1 rounded text-xs text-blue-100 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              className="mt-2 flex items-center gap-1 rounded text-xs underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue-foreground"
             >
               <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
               {t(`Feedback (${feedback.length})`, `피드백 (${feedback.length})`)}
             </button>
             {open ? (
-              <div id={panelId} className="mt-2 space-y-2 rounded-lg bg-white p-3 text-neutral-900">
+              <div id={panelId} className="mt-2 space-y-2 rounded-lg bg-card p-3 text-card-foreground">
                 {corrected ? (
-                  <p className="text-xs text-neutral-600">
+                  <p className="text-xs text-muted-foreground">
                     <span className="font-medium">{t('You wrote:', '입력한 문장:')}</span>{' '}
                     <span className="break-words">{message.content}</span>
                   </p>
                 ) : null}
                 {feedback.map((f, i) => (
                   <div key={i} className="text-xs">
-                    <p className="font-semibold text-neutral-700">{t(...TYPE_LABEL[f.type] ?? [f.type, f.type])}</p>
+                    <p className="font-semibold text-foreground">{t(...TYPE_LABEL[f.type] ?? [f.type, f.type])}</p>
                     <p className="break-words">
-                      <span className="text-neutral-500 line-through">{f.original}</span>
+                      <span className="text-muted-foreground line-through">{f.original}</span>
                       <span aria-hidden> → </span>
                       <span className="sr-only">{t(' becomes ', ' → ')}</span>
                       <span className="font-medium">{f.suggestion}</span>
                     </p>
-                    {f.note ? <p className="mt-0.5 break-words text-neutral-600">{f.note}</p> : null}
+                    {f.note ? <p className="mt-0.5 break-words text-muted-foreground">{f.note}</p> : null}
                   </div>
                 ))}
               </div>
@@ -122,7 +122,7 @@ export function TutorMessageBubble({ message, actions, vocabulary, sending, anim
         ) : null}
       </div>
       {sending ? (
-        <p className="mt-1 px-1 text-[11px] text-neutral-400">{t('Sending…', '보내는 중…')}</p>
+        <p className="mt-1 px-1 text-[11px] text-muted-foreground">{t('Sending…', '보내는 중…')}</p>
       ) : null}
     </motion.div>
   );

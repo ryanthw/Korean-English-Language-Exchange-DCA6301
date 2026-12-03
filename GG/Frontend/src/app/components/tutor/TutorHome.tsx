@@ -155,14 +155,14 @@ export function TutorHome() {
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-6 p-4 pb-8">
-      <section className="flex items-start gap-3 rounded-2xl border border-neutral-200 bg-white p-4">
+      <section className="flex items-start gap-3 rounded-2xl border border-border bg-card p-4">
         <TutorAvatar size={56} />
         <div className="min-w-0">
-          <h1 className="text-lg font-semibold text-neutral-900">
+          <h1 className="text-lg font-semibold text-foreground">
             {t(...TUTOR_PERSONA.name)} · {t('AI Tutor', 'AI 튜터')}
           </h1>
-          <p className="mt-1 break-keep text-sm text-neutral-700">{t(...TUTOR_PERSONA.greeting)}</p>
-          <p className="mt-1 break-keep text-xs text-neutral-500">{t(...TUTOR_PERSONA.personality)}</p>
+          <p className="mt-1 break-keep text-sm text-foreground">{t(...TUTOR_PERSONA.greeting)}</p>
+          <p className="mt-1 break-keep text-xs text-muted-foreground">{t(...TUTOR_PERSONA.personality)}</p>
         </div>
       </section>
 
@@ -176,11 +176,11 @@ export function TutorHome() {
 
       {loading ? (
         <div className="flex justify-center py-10" role="status">
-          <Loader2 className="h-6 w-6 animate-spin text-violet-600" aria-hidden />
+          <Loader2 className="h-6 w-6 animate-spin text-accent-purple" aria-hidden />
           <span className="sr-only">{t('Loading…', '불러오는 중…')}</span>
         </div>
       ) : loadFailed ? (
-        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900">
+        <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
           <p>{t("We couldn't load the tutor.", '튜터를 불러오지 못했어요.')}</p>
           <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => void load()}>
             {t('Try again', '다시 시도')}
@@ -189,12 +189,12 @@ export function TutorHome() {
       ) : (
         <>
           {profileIncomplete ? (
-            <section className="rounded-xl border border-amber-200 bg-amber-50 p-4">
-              <h2 className="flex items-center gap-2 text-sm font-semibold text-amber-900">
-                <UserRoundCog className="h-4 w-4" aria-hidden />
+            <section className="rounded-xl border border-accent-gold/30 bg-accent-gold-soft p-4">
+              <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                <UserRoundCog className="h-4 w-4 text-accent-gold" aria-hidden />
                 {t('Complete your profile', '프로필을 완성해 주세요')}
               </h2>
-              <p className="mt-1 break-keep text-sm text-amber-900">
+              <p className="mt-1 break-keep text-sm text-foreground">
                 {t(
                   'Choose the language you want to practice and your level, so the tutor can match you.',
                   '연습하고 싶은 언어와 수준을 선택하면 튜터가 맞춰 드려요.',
@@ -239,7 +239,7 @@ export function TutorHome() {
                 const label = DIFFICULTY_LABEL[group.difficulty] ?? [group.difficulty, group.difficulty];
                 return (
                   <section key={group.difficulty} aria-label={t(...label)}>
-                    <h2 className="mb-2 text-sm font-semibold text-neutral-700">{t(...label)}</h2>
+                    <h2 className="mb-2 text-sm font-semibold text-foreground">{t(...label)}</h2>
                     <ul className="grid gap-2 sm:grid-cols-2">
                       {group.items.map((sc) => {
                         const isStarting = starting?.scenarioId === sc.id;
@@ -249,10 +249,10 @@ export function TutorHome() {
                               type="button"
                               disabled={busy}
                               onClick={() => requestStart({ scenarioId: sc.id })}
-                              className={`flex h-full w-full flex-col gap-1 rounded-xl border border-neutral-200 bg-white p-3 text-left hover:border-blue-300 hover:bg-blue-50/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:pointer-events-none disabled:opacity-60 ${LIFT_CLASS}`}
+                              className={`flex h-full w-full flex-col gap-1 rounded-xl border border-border bg-card p-3 text-left hover:border-accent-blue hover:bg-accent-blue-soft/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue disabled:pointer-events-none disabled:opacity-60 ${LIFT_CLASS}`}
                             >
                               <span className="flex items-start justify-between gap-2">
-                                <span className="min-w-0 break-keep text-sm font-semibold text-neutral-900">
+                                <span className="min-w-0 break-keep text-sm font-semibold text-foreground">
                                   {language === 'ko' ? sc.titleKo : sc.titleEn}
                                 </span>
                                 {isStarting ? (
@@ -261,7 +261,7 @@ export function TutorHome() {
                                   <Badge variant="secondary" className="shrink-0">{t(...label)}</Badge>
                                 )}
                               </span>
-                              <span className="break-keep text-xs text-neutral-600">
+                              <span className="break-keep text-xs text-muted-foreground">
                                 {language === 'ko' ? sc.descriptionKo : sc.descriptionEn}
                               </span>
                             </button>
@@ -276,23 +276,23 @@ export function TutorHome() {
           )}
 
           <section aria-labelledby="tutor-history">
-            <h2 id="tutor-history" className="mb-2 text-sm font-semibold text-neutral-700">
+            <h2 id="tutor-history" className="mb-2 text-sm font-semibold text-foreground">
               {t('Your sessions', '내 세션')}
             </h2>
             {sessions.length === 0 ? (
-              <p className="rounded-xl border border-dashed border-neutral-300 p-4 text-sm text-neutral-600">
+              <p className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">
                 {t('No sessions yet. Start one above!', '아직 세션이 없어요. 위에서 시작해 보세요!')}
               </p>
             ) : (
               <ul className="space-y-2">
                 {sessions.map((s) => (
-                  <li key={s.id} className="flex items-stretch gap-1 rounded-xl border border-neutral-200 bg-white">
+                  <li key={s.id} className="flex items-stretch gap-1 rounded-xl border border-border bg-card">
                     <Link
                       to={sessionLink(s)}
-                      className="min-w-0 flex-1 rounded-l-xl p-3 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                      className="min-w-0 flex-1 rounded-l-xl p-3 hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue"
                     >
-                      <span className="block truncate text-sm font-medium text-neutral-900">{sessionTitle(s, language)}</span>
-                      <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-neutral-500">
+                      <span className="block truncate text-sm font-medium text-foreground">{sessionTitle(s, language)}</span>
+                      <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                         <span>{formatDate(s.startedAt)}</span>
                         <Badge variant={s.status === 'active' ? 'default' : 'outline'}>{t(...STATUS_LABEL[s.status])}</Badge>
                         <span>{t(`${s.messageCount} messages`, `메시지 ${s.messageCount}개`)}</span>
@@ -302,7 +302,7 @@ export function TutorHome() {
                       type="button"
                       onClick={() => setToDelete(s)}
                       aria-label={t(`Delete session: ${sessionTitle(s, language)}`, `세션 삭제: ${sessionTitle(s, language)}`)}
-                      className="flex w-11 shrink-0 items-center justify-center rounded-r-xl text-neutral-500 hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                      className="flex w-11 shrink-0 items-center justify-center rounded-r-xl text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue"
                     >
                       <Trash2 className="h-4 w-4" aria-hidden />
                     </button>

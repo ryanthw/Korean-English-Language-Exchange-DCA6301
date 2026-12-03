@@ -82,6 +82,12 @@ describe('countActivities (D6)', () => {
     assert.equal(countActivities({ chatMessages: 40, gamesCompleted: 1 }), 2);
   });
 
+  test('a checked journal entry is one activity (task 063)', () => {
+    assert.equal(countActivities({ journalEntries: 1 }), 1);
+    assert.equal(countActivities({ journalEntries: 1, gamesCompleted: 2, chatMessages: 5 }), 4);
+    assert.equal(countActivities({ journalChecks: 3 }), 0, 're-checks are not activities');
+  });
+
   test('XP, tutor messages, speaking time and call minutes are not activities', () => {
     assert.equal(countActivities({ xpEarned: 500, tutorMessages: 12, speakingSeconds: 300, callMinutes: 25 }), 0);
     assert.equal(countActivities(null), 0);

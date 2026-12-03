@@ -1,5 +1,7 @@
 import { RouterProvider } from 'react-router';
-import { Toaster } from 'sonner';
+import { ThemeProvider } from 'next-themes';
+import { Toaster } from './components/ui/sonner';
+import { THEME_STORAGE_KEY } from '@/lib/theme';
 import { router } from './routes';
 import { AuthProvider } from './context/AuthContext';
 import { LanguageProvider } from './context/LanguageContext';
@@ -8,15 +10,17 @@ import { AIAssistantProvider } from './context/AIAssistantContext';
 
 export default function App() {
   return (
-    <AuthProvider>
-      <LanguageProvider>
-        <TranslatorProvider>
-          <AIAssistantProvider>
-            <RouterProvider router={router} />
-            <Toaster richColors position="top-center" />
-          </AIAssistantProvider>
-        </TranslatorProvider>
-      </LanguageProvider>
-    </AuthProvider>
+    <ThemeProvider attribute="class" defaultTheme="system" enableSystem storageKey={THEME_STORAGE_KEY}>
+      <AuthProvider>
+        <LanguageProvider>
+          <TranslatorProvider>
+            <AIAssistantProvider>
+              <RouterProvider router={router} />
+              <Toaster richColors position="top-center" />
+            </AIAssistantProvider>
+          </TranslatorProvider>
+        </LanguageProvider>
+      </AuthProvider>
+    </ThemeProvider>
   );
 }

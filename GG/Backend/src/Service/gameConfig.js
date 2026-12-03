@@ -91,3 +91,20 @@ export function addXpToLevel(xp, level, amount) {
   }
   return { xp: newXp, level: newLevel, leveledUp };
 }
+
+/**
+ * The level an account at (`xp`, `level`) had before it gained its last `amount` XP: the inverse of
+ * addXpToLevel, never below level 1. The tutor's /end uses it to report a level-up across the whole
+ * session (task 072). Pure.
+ */
+export function levelBeforeXp(xp, level, amount) {
+  let remaining = Math.max(0, Number(amount) || 0);
+  let curXp = Math.max(0, Number(xp) || 0);
+  let curLevel = Math.max(1, Math.floor(Number(level)) || 1);
+  while (remaining > curXp && curLevel > 1) {
+    remaining -= curXp;
+    curLevel -= 1;
+    curXp = xpForLevel(curLevel);
+  }
+  return curLevel;
+}
