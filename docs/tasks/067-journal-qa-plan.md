@@ -4,18 +4,18 @@
 
 **Sources:** [features/writing-journal.md](../features/writing-journal.md) and the `api.md` → "New endpoints — Writing Journal" contract (task 059, PR #75), plus task files [063](063-journal-streak-xp.md), [064](064-journal-page.md), [065](065-journal-history.md) and [066](066-journal-entry-points.md). If the spec and the shipped code disagree, the spec is expected and the difference is a bug (or a spec change the team accepts).
 
-## Readiness (2026-11-29)
+## Readiness (2026-12-03)
 
 | Task | Jira | What QA needs from it | State |
 |---|---|---|---|
-| 059 spec | D6KELE-98 | The contract the cases are written against | PR #75 open |
-| 060 schema | D6KELE-99 | `JournalEntry`, `UserDailyActivity.journalChecks/journalEntries` | To Do |
-| 061 gateway | D6KELE-100 | `generateJournalFeedback` (privacy check, 503) | To Do |
-| 062 API | D6KELE-101 | `/api/journal/*`, 3-a-day limit | To Do |
-| 063 streak/XP | D6KELE-102 | XP once a day, streak and trend | To Do |
-| 064 page | D6KELE-103 | `/journal` | PR #66 open (frontend only) |
-| 065 history | D6KELE-104 | `/journal/history`, `/journal/:id`, delete | To Do |
-| 066 entry points | D6KELE-105 | Quick link, recommendation, tutor link | To Do |
+| 059 spec | D6KELE-98 | The contract the cases are written against | PR #75 merged (2026-11-29) |
+| 060 schema | D6KELE-99 | `JournalEntry`, `UserDailyActivity.journalChecks/journalEntries` | PR #90 open |
+| 061 gateway | D6KELE-100 | `generateJournalFeedback` (privacy check, 503) | PR #91 open |
+| 062 API | D6KELE-101 | `/api/journal/*`, 3-a-day limit | PR #92 open |
+| 063 streak/XP | D6KELE-102 | XP once a day, streak and trend | PR #93 open |
+| 064 page | D6KELE-103 | `/journal` | PR #66 merged (2026-12-01, frontend only) |
+| 065 history | D6KELE-104 | `/journal/history`, `/journal/:id`, delete | PR #78 merged (2026-12-01, frontend only) |
+| 066 entry points | D6KELE-105 | Quick link, recommendation, tutor link | PR #79 open |
 
 The pass runs on `main` (or a local merge of the open journal branches if `main` isn't ready near the deploy) once all eight are in.
 
@@ -175,11 +175,11 @@ SELECT @u, CURDATE() - INTERVAL i DAY, 'English',
 FROM n;
 ```
 
-If task 060's column list differs, adjust the insert to the shipped model; the point is 25 dated rows.
+Checked on 2026-12-03 against task 060's migration in PR #90 (`35create-JournalEntry.cjs`): every column above exists with a matching type, `targetLanguage` takes `English` / `Korean`, and the columns left out (`id`, `tokenCount`, `model`) are auto-increment or nullable. If #90 changes before it merges, adjust the insert to the shipped model; the point is 25 dated rows.
 
 ## Korean copy review (AC3)
 
-Every journal string, to be sent to Dr. Kim. From PR #66 (task 064) and task 066; task 065's strings get added when it lands. Only the Korean column needs his review.
+Every journal string, to be sent to Dr. Kim. From PR #66 (task 064), PR #78 (task 065) and PR #79 (task 066). Only the Korean column needs his review.
 
 | Where | English | Korean |
 |---|---|---|
@@ -204,7 +204,13 @@ Every journal string, to be sent to Dr. Kim. From PR #66 (task 064) and task 066
 | Length (400) | Write between 1 and 1000 characters, then check again. | 1자에서 1000자 사이로 작성한 뒤 다시 검사해 주세요. |
 | Other error | Something went wrong. Your writing is kept here, so you can try again. | 문제가 생겼어요. 작성한 글은 그대로 있으니 다시 시도해 주세요. |
 | Dashboard (task 066) | Journal · Write today's journal entry · Write | 일기 · 오늘의 일기를 써 보세요 · 쓰기 |
-| History (task 065) | No entries yet. Write your first one today. · Checked · {n} corrections · Not checked · Load more · Delete this entry? This can't be undone. · Entry not found | *(Korean not written yet; add when task 065 lands)* |
+| AI Tutor link (task 066) | Daily journal | 오늘의 일기 |
+| History title / links (task 065) | Past entries · Today's journal · Write today's entry | 지난 일기 · 오늘의 일기 · 오늘의 일기 쓰기 |
+| History list (task 065) | No entries yet. Write your first one today. · Checked · 1 correction · Checked · {n} corrections · Not checked · Load more | 아직 일기가 없어요. 오늘 첫 일기를 써 보세요. · 검사 완료 · 교정 1개 · 검사 완료 · 교정 {n}개 · 검사 안 함 · 더 보기 |
+| History errors (task 065) | We couldn't load your entries. · Couldn't load more entries. | 일기 목록을 불러오지 못했어요. · 일기를 더 불러오지 못했어요. |
+| Entry view (task 065) | Your entry · Edit today's entry · Not checked yet. This entry has no feedback. · We couldn't load this entry. | 내 일기 · 오늘의 일기 수정 · 아직 검사하지 않았어요. 이 일기에는 피드백이 없어요. · 일기를 불러오지 못했어요. |
+| Entry not found (task 065) | Entry not found · It may have been deleted, or the link is wrong. · Go to past entries | 일기를 찾을 수 없어요 · 삭제되었거나 잘못된 링크일 수 있어요. · 지난 일기 보기 |
+| Delete (task 065) | Delete · Delete this entry? This can't be undone. · The text and its feedback are deleted for good. · Cancel · Entry deleted. · Couldn't delete that entry. Please try again. | 삭제 · 이 일기를 삭제할까요? 되돌릴 수 없어요. · 글과 피드백이 완전히 삭제돼요. · 취소 · 일기를 삭제했어요. · 일기를 삭제하지 못했어요. 다시 시도해 주세요. |
 
 | Sent | By | Response | Changes made |
 |---|---|---|---|
