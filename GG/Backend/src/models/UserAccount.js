@@ -8,8 +8,8 @@ export default (sequelize, DataTypes) => {
      * The `models/index` file will call this method automatically.
      */
     static associate(models) {
-      // define association here
-      
+      // Writing Journal (task 060). Other tables define their side only (belongsTo).
+      if (models.JournalEntry) UserAccount.hasMany(models.JournalEntry, { foreignKey: 'userId', as: 'journalEntries' });
     }
   };
   UserAccount.init({
