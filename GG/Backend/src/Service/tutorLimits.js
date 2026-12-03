@@ -2,15 +2,16 @@
 // Counted per local day in UserDailyActivity (MySQL), so they survive restarts and work across
 // Passenger processes:
 //   - "tutor": tutor messages (tutorMessages), AI_DAILY_TUTOR_MESSAGES, default 50;
-//   - "other": other AI calls such as tutor session start/end (aiOtherCalls), AI_DAILY_OTHER_CALLS, default 20.
+//   - "other": other AI calls such as tutor session start/end (aiOtherCalls), AI_DAILY_OTHER_CALLS, default 20;
+//   - "journal": Writing Journal checks (journalChecks), AI_DAILY_JOURNAL_CHECKS, default 3 (task 062).
 // The check happens before the AI call; the counter goes up when the result is saved (D9).
 import db from '../models/index.js';
 import { localDateFor, secondsUntilMidnight } from './localDate.js';
 import { recordActivity } from './dailyActivityService.js';
 
-export const AI_LIMIT_COUNTERS = Object.freeze({ tutor: 'tutorMessages', other: 'aiOtherCalls' });
-const DEFAULT_LIMITS = Object.freeze({ tutor: 50, other: 20 });
-const ENV_KEYS = Object.freeze({ tutor: 'AI_DAILY_TUTOR_MESSAGES', other: 'AI_DAILY_OTHER_CALLS' });
+export const AI_LIMIT_COUNTERS = Object.freeze({ tutor: 'tutorMessages', other: 'aiOtherCalls', journal: 'journalChecks' });
+const DEFAULT_LIMITS = Object.freeze({ tutor: 50, other: 20, journal: 3 });
+const ENV_KEYS = Object.freeze({ tutor: 'AI_DAILY_TUTOR_MESSAGES', other: 'AI_DAILY_OTHER_CALLS', journal: 'AI_DAILY_JOURNAL_CHECKS' });
 
 /** The daily limits from the environment; a missing or invalid value (not a whole number ≥ 1) uses the default. */
 export function readAiLimits(env = process.env) {
@@ -30,7 +31,7 @@ export function isWithinLimit(row, kind, limits) {
 }
 
 /**
- * Checks the caller's allowance for one more AI call of `kind` ('tutor' | 'other') today.
+ * Checks the caller's allowance for one more AI call of `kind` ('tutor' | 'other' | 'journal') today.
  * @returns {Promise<null | { retryAfterSeconds: number, limit: number }>} null when allowed.
  */
 export async function checkAiAllowance(userId, kind, { at = new Date(), env = process.env } = {}) {
