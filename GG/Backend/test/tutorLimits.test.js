@@ -6,21 +6,24 @@ import { isWithinLimit, readAiLimits } from '../src/Service/tutorLimits.js';
 
 describe('readAiLimits', () => {
   it('defaults to 50 tutor messages and 20 other calls (api.md)', () => {
-    assert.deepEqual(readAiLimits({}), { tutor: 50, other: 20 });
+    assert.deepEqual(readAiLimits({}), { tutor: 50, other: 20, journal: 3 });
   });
 
   it('reads AI_DAILY_TUTOR_MESSAGES and AI_DAILY_OTHER_CALLS', () => {
-    assert.deepEqual(readAiLimits({ AI_DAILY_TUTOR_MESSAGES: '30', AI_DAILY_OTHER_CALLS: '10' }), { tutor: 30, other: 10 });
+    assert.deepEqual(
+      readAiLimits({ AI_DAILY_TUTOR_MESSAGES: '30', AI_DAILY_OTHER_CALLS: '10', AI_DAILY_JOURNAL_CHECKS: '5' }),
+      { tutor: 30, other: 10, journal: 5 },
+    );
   });
 
   it('ignores invalid values', () => {
-    assert.deepEqual(readAiLimits({ AI_DAILY_TUTOR_MESSAGES: '0', AI_DAILY_OTHER_CALLS: 'lots' }), { tutor: 50, other: 20 });
-    assert.deepEqual(readAiLimits({ AI_DAILY_TUTOR_MESSAGES: '-5', AI_DAILY_OTHER_CALLS: '2.5' }), { tutor: 50, other: 20 });
+    assert.deepEqual(readAiLimits({ AI_DAILY_TUTOR_MESSAGES: '0', AI_DAILY_OTHER_CALLS: 'lots' }), { tutor: 50, other: 20, journal: 3 });
+    assert.deepEqual(readAiLimits({ AI_DAILY_TUTOR_MESSAGES: '-5', AI_DAILY_OTHER_CALLS: '2.5' }), { tutor: 50, other: 20, journal: 3 });
   });
 });
 
 describe('isWithinLimit', () => {
-  const limits = { tutor: 50, other: 20 };
+  const limits = { tutor: 50, other: 20, journal: 3 };
 
   it('allows a user with no row today', () => {
     assert.equal(isWithinLimit(null, 'tutor', limits), true);
