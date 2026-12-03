@@ -240,12 +240,14 @@ export async function checkToday(userId, { content } = {}, {
   const level = normalizeLevel(profile?.target_language_proficiency) ?? DEFAULT_JOURNAL_LEVEL;
   const today = journalDateFor(profile?.default_time_zone, at);
 
+  // Save first (api.md: "if given: save it, then check"), so a 429 never loses the learner's text:
+  // the page sends its latest text with the check instead of a separate PUT.
+  let entry = content !== undefined ? await upsertToday(userId, content, profile, today) : null;
+
   const limited = await check(userId, 'journal', { at, env });
   if (limited) throw rateLimited(limited);
 
-  const entry = content !== undefined
-    ? await upsertToday(userId, content, profile, today)
-    : await db.JournalEntry.findOne({ where: { userId, entryDate: today } });
+  entry ??= await db.JournalEntry.findOne({ where: { userId, entryDate: today } });
   if (!entry) throw notFound('Today\'s journal entry');
 
   const text = entry.content;

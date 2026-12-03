@@ -218,7 +218,7 @@ describe('Writing Journal API', () => {
       assert.equal(await db.JournalEntry.count({ where: { userId: id('ko') } }), 1);
     });
 
-    it('the 3rd check is allowed, the 4th gets 429 scope "user" without calling the AI', async () => {
+    it('the 3rd check is allowed, the 4th gets 429 scope "user" without calling the AI, and still saves its content', async () => {
       await api('PUT', '/today', { as: 'limit', body: { content: 'Entry' } });
       for (let n = 1; n <= 3; n += 1) {
         const res = await api('POST', '/today/check', { as: 'limit' });
@@ -226,7 +226,9 @@ describe('Writing Journal API', () => {
         assert.equal(res.body.checksRemaining, 3 - n);
       }
       gatewayCalls = [];
-      const fourth = await api('POST', '/today/check', { as: 'limit' });
+      // The page sends the latest text with the check instead of a separate PUT ("save it, then
+      // check", api.md), so a 429 must not lose it (D6KELE-101 review).
+      const fourth = await api('POST', '/today/check', { as: 'limit', body: { content: 'Typed after the limit' } });
       assert.equal(fourth.status, 429);
       assert.equal(fourth.body.code, 'RATE_LIMITED');
       assert.equal(fourth.body.scope, 'user');
@@ -234,7 +236,10 @@ describe('Writing Journal API', () => {
       assert.equal(fourth.headers.get('retry-after'), String(fourth.body.retryAfterSeconds));
       assert.equal(gatewayCalls.length, 0);
       assert.equal((await todayActivity(id('limit'))).journalChecks, 3);
-      assert.equal((await api('GET', '/today', { as: 'limit' })).body.checksRemaining, 0);
+      const after = await api('GET', '/today', { as: 'limit' });
+      assert.equal(after.body.checksRemaining, 0);
+      assert.equal(after.body.entry.content, 'Typed after the limit');
+      assert.equal(after.body.entry.feedbackStale, true);
     });
 
     it('two checks at once with no activity row yet: no deadlock, both counted (lock order, review R1)', async () => {

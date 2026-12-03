@@ -26,8 +26,8 @@ Contract: `docs/api.md` → "New endpoints — Writing Journal" and `docs/featur
 ## Check flow (`POST /today/check`)
 
 1. Load the profile. No target language → 409. Level: `normalizeLevel(...) ?? 'Beginner'` (P1).
-2. `checkAiAllowance(userId, 'journal')`. Over the limit → 429 `RATE_LIMITED`, `scope: 'user'`, with `retryAfterSeconds` (until local midnight) and `Retry-After`.
-3. If `content` was given, save it first (same rules as `PUT`). Then load today's entry; none → 404.
+2. If `content` was given, save it first (same rules as `PUT`), **before** the limit check, so a 429 never loses it (review fix, below).
+3. `checkAiAllowance(userId, 'journal')`. Over the limit → 429 `RATE_LIMITED`, `scope: 'user'`, with `retryAfterSeconds` (until local midnight) and `Retry-After`. Then, if no `content` was given, load today's entry; none → 404.
 4. `generateJournalFeedback({ text: entry.content, targetLanguage: entry.targetLanguage, nativeLanguage: feedbackLanguage(...), level })`, **outside** any transaction. An `LlmError` maps to its status, and nothing is stored or counted.
 5. One transaction, with locks in the order **entry → account → today's activity**. That's the tutor's account-before-activity order (review R1: no gap-lock deadlock).
    - If the entry was deleted meanwhile → 404.
@@ -88,3 +88,9 @@ Like the tutor, the limit is checked before the AI call and counted after. So tw
 - `npm run verify`: 704 pass, 0 fail. `npm run lint`: clean.
 - Full `TZ=UTC DB_HOST=127.0.0.1 DB_NAME=lm_fresh_060 npm test` (scratch DB with migrations 35 and 36): 976 pass, 0 fail, 0 skipped. That includes `journal.http.test.js` (14 tests).
 - Not run: the frontend. PRs #77 and #79 (journal UI) still call a mocked API; integrating them with this API is their follow-up.
+
+## Review fix (2026-12-03, D6KELE-101 review)
+
+- **Bug:** the limit check ran before `content` was saved, so `POST /today/check` with `content` over the daily limit returned 429 and dropped the text. The page sends its latest text with the check instead of a separate `PUT` and shows "Your writing is saved" on that 429 (`api.md`: "if given: save it, then check").
+- **Fix:** `checkToday` saves `content` before the limit check (step 2 above). Nothing else changes: 409 still comes first, a check without `content` still answers 429 before 404, and the 429 body is unchanged.
+- **Test:** the "3rd allowed, 4th 429" case now sends `content` with the 4th check and asserts it's saved (and stale), with no AI call and the count still 3. It failed before the fix.
