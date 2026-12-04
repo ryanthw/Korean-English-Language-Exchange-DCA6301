@@ -47,7 +47,7 @@ The ticket's 48 came from the Plesk install on 2026-11-04; that list has grown a
 | `express`, `body-parser`, `qs`, `path-to-regexp` | direct | Yes: every request | **Fixed** (4.22.3 / 1.20.9) |
 | `ws`, `lodash`, `validator`, `braces`, `brace-expansion`, `minimatch`, `picomatch`, `browserslist`, `fast-uri` | transitive | Partly (ws through @google/genai, validator through sequelize) | **Fixed** (in range) |
 | `mysql2` 2.3.0 (critical: RCE, code injection, prototype pollution, auth downgrade) | direct | Not by users. Each one needs a malicious or impersonated MySQL server, or attacker-controlled connection options. Our DB is the trusted one on the same host, and the options come from the panel env | **Accepted** (fix is 3.x, a major; A1) |
-| `multer` 1.4.3, `busboy`, `dicer` (DoS on multipart parsing) | direct | Logged-in users only: every upload route is behind `requireAuth` | **Accepted** (fix is multer 2.x, a major; A1) |
+| `multer` 1.4.3, `busboy`, `dicer` (DoS on multipart parsing) | direct | Any registered user (registration is public): every upload route is behind `requireAuth`, which runs before multer | **Accepted** (fix is multer 2.x, a major; A1) |
 | `zod` 3.x (memory exhaustion on oversized constrained collections) | direct | Bounded: JSON bodies are capped at Express's default 100 KB before zod sees them, and the gateway's LLM output is size-limited | **Accepted** (fix is zod 4, which breaks the API and drops zod-to-json-schema support; A2) |
 | `nodemon`, `semver`, `simple-update-notifier` | `nodemon` (listed in `dependencies`) | No. Only `npm start` uses it | **Accepted** (fix is nodemon 3, a major; A1) |
 
