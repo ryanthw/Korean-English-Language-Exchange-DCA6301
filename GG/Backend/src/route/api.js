@@ -31,12 +31,13 @@ import tutorRoutes from './tutorRoutes.js';
 import journalRoutes from './journalRoutes.js';
 import { devOnly, self, selfAny } from '../middleware/auth.js';
 import { requireAiAllowance } from '../middleware/aiLimit.js';
+import { wrapAsyncRouter } from '../middleware/asyncErrors.js';
 
 // ES module equivalent of __dirname
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-let router = express.Router();
+let router = wrapAsyncRouter(express.Router());
 
 const uploadPath = path.join(__dirname, '../uploads/recordings');
 

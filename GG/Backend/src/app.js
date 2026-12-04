@@ -10,6 +10,7 @@ import fs from "fs";
 import { createSessionMiddleware } from './config/session.js';
 import { requireAuthExceptPublic } from './middleware/auth.js';
 import { requireTrustedOrigin } from './middleware/origin.js';
+import { errorHandler } from './middleware/asyncErrors.js';
 
 const defaultOrigins = [
     "http://localhost:3000",
@@ -140,6 +141,9 @@ export function createApp({ sessionStore } = {}) {
         }
         next();
     });
+
+    // Last: any error a handler passed on (or threw) becomes a generic 500 (task 082, D6KELE-74).
+    app.use(errorHandler);
 
     return app;
 }

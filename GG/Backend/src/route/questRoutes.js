@@ -9,8 +9,9 @@ import db from '../models/index.js';
 import { recordTeamQuestCompleted } from '../Service/activityFeedService.js';
 import { advanceIndividualQuests, listUserQuests, questNeedsReset } from '../Service/questService.js';
 import { devOnly, self } from '../middleware/auth.js';
+import { wrapAsyncRouter } from '../middleware/asyncErrors.js';
 
-const router = express.Router();
+const router = wrapAsyncRouter(express.Router());
 
 const TEAM_BATTLE_QUEST_TEMPLATES = [
   {

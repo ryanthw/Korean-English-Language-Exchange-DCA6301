@@ -15,6 +15,11 @@ export async function parseConversation(req, res) {
     // ... call AI here ...
     return res.status(200).json({ message: 'OK', data: { /* aiResult */ } });
   } catch (e) {
-    return res.status(e.status || 500).json({ message: e.message || 'Internal error' });
+    // privacyService's 403/404 messages are safe to show; anything else is a generic 500 (task 082).
+    if (e?.status === 403 || e?.status === 404) {
+      return res.status(e.status).json({ message: e.message });
+    }
+    console.error('[assistant] parseConversation failed:', e?.message || e);
+    return res.status(500).json({ message: 'Internal server error' });
   }
 }

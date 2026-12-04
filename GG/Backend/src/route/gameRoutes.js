@@ -6,8 +6,9 @@ import { parseSoloGameResult, soloGameXp, saveSoloGameSession } from '../Service
 import { recordActivity } from '../Service/dailyActivityService.js';
 import { advanceIndividualQuests } from '../Service/questService.js';
 import { self } from '../middleware/auth.js';
+import { wrapAsyncRouter } from '../middleware/asyncErrors.js';
  
-const router = express.Router();
+const router = wrapAsyncRouter(express.Router());
  
 // GET /api/games/user-stats/:userId
 router.get('/user-stats/:userId', async (req, res) => {
