@@ -287,6 +287,19 @@ describe('with MySQL (register, login, /me, delete)', { skip: hasDb ? false : 'D
     assert.equal(saved.lastName, '');
   });
 
+  test('a wrong password and an unknown email get identical responses (D6KELE-118)', async () => {
+    const attempt = async (email, pw) => {
+      const res = await callApi('POST', '/api/login', { body: { email, password: pw } });
+      return { status: res.status, body: await res.json(), cookie: cookieFrom(res) };
+    };
+    const wrongPassword = await attempt(users.A.email, 'Wrong-password-1');
+    const unknownEmail = await attempt(`auth-test-nobody-${stamp}@example.test`, password);
+    assert.deepEqual(wrongPassword, unknownEmail);
+    assert.equal(wrongPassword.status, 200);
+    assert.equal(wrongPassword.body.errorCode, 1);
+    assert.equal(wrongPassword.cookie, null);
+  });
+
   test('login sets the cookie; /me returns the user without a password', async () => {
     const login = await callApi('POST', '/api/login', { body: { email: users.A.email, password } });
     assert.equal(login.status, 200);

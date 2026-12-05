@@ -46,6 +46,12 @@ async function userProfileBioColumnExists() {
         return false;
     }
 }
+// Every failed login (unknown email, wrong password, row deleted mid-login) gets the same
+// errCode and message, so the response doesn't reveal which emails have accounts (D6KELE-118).
+// Response time still differs, because bcrypt only runs for a known email; registration's
+// "User already exists" also reveals it. Both stay as they are (task 085 decision).
+const loginFailure = () => ({ errCode: 1, errMessage: errorMessage });
+
 let handleUserLogin = async (email, password) => {
     let userData = {};
     let isExist = await checkUserEmail(email);
@@ -70,16 +76,13 @@ let handleUserLogin = async (email, password) => {
                 userData.loggedIn = true;
                 console.log(user_id)
             } else {
-                userData.errCode = 3;
-                userData.errMessage = errorMessage;
+                Object.assign(userData, loginFailure());
             }
         }else {
-            userData.errCode = 2;
-            userData.errMessage = errorMessage;
+            Object.assign(userData, loginFailure());
         }
     }else {
-        userData.errCode = 1;
-        userData.errMessage = errorMessage;
+        Object.assign(userData, loginFailure());
     }
     return userData;
 }
