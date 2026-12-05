@@ -322,6 +322,8 @@ function formatHistory(messages) {
     }));
 }
 
+// Logs carry ids only: no message text, no request body and no tool results, which hold other
+// users' names and profiles (security.md; D6KELE-122 logging slice, task 091).
 export async function chatWithAssistant(req, res) {
   try {
     if (!GEMINI_KEY || GEMINI_KEY === "your_gemini_api_key_here") {
@@ -334,7 +336,6 @@ export async function chatWithAssistant(req, res) {
       return res.status(503).json({ code: "AI_UNAVAILABLE", error: UNAVAILABLE_ERROR });
     }
     const { message, userId, chatId } = req.body;
-    console.log(req.body);
     const audioFile = req.file;
     if ((!message && !audioFile) || !userId) {
       return res.status(400).json({ error: "Missing message/audio or userId" });
@@ -351,7 +352,6 @@ export async function chatWithAssistant(req, res) {
 
     let userMessage = message || "[Audio Message]"; // Use placeholder if only audio is sent
     
-    console.log(`[AI Assistant] User ${numericUserId} sent message: "${userMessage}"`);
 
     // Initialize conversation store for user if not exists
     let conversation = conversationStore.get(numericUserId);
@@ -396,15 +396,13 @@ export async function chatWithAssistant(req, res) {
             const targetUserName = intentTargetName || (await extractTargetUserName(userMessage));
             if (targetUserName) {
                 toolUsed = "scheduleMeeting";
-                console.log(`[AI Assistant] Calling scheduleMeeting for user ${numericUserId} with target: ${targetUserName}`);
+                console.log(`[AI Assistant] Calling scheduleMeeting for user ${numericUserId}`);
                 toolResult = await callScheduleMeeting(numericUserId, targetUserName);
-                console.log(`[AI Assistant] scheduleMeeting result:`, toolResult);
                 reply = formatToolResponse("scheduleMeeting", toolResult);
             } else {
                 reply = "I'd be happy to schedule a meeting for you! Could you please tell me the name of the user you'd like to schedule a meeting with?";
             }
         } else if (wantsSummarize) {
-            console.log(chatId);
             if (chatId) {
                 try {
 
@@ -432,9 +430,8 @@ export async function chatWithAssistant(req, res) {
               intentZodiac || intentMbti
                 ? { zodiac: intentZodiac, mbti: intentMbti }
                 : await extractCriteria(userMessage);
-            console.log(`[AI Assistant] Calling partnerMatching for user ${numericUserId} with criteria:`, criteria);
+            console.log(`[AI Assistant] Calling partnerMatching for user ${numericUserId}`);
             toolResult = await callPartnerMatching(numericUserId, criteria);
-            console.log(`[AI Assistant] partnerMatching result:`, toolResult);
             reply = formatToolResponse("partnerMatching", toolResult);
         } else if (wantsPronunciation) {
             toolUsed = "pronunciationHelp";
