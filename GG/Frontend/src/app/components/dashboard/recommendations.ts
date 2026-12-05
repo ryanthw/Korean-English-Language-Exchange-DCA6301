@@ -1,3 +1,4 @@
+import type { Tone } from '../ui/tone';
 import type { Recommendation, RecommendationReason } from './types';
 
 // Copy for the "For you" cards (features/home-dashboard.md → Recommendation keys and params, task 018).
@@ -24,6 +25,23 @@ const ACTIVITY_NOUNS: Record<string, { one: string; many: string; ko: (n: number
   level_reached: { one: 'level', many: 'levels', ko: (n) => `${n}레벨` },
   friends_count: { one: 'friend', many: 'friends', ko: (n) => `친구 ${n}명` },
   quests_completed: { one: 'quest', many: 'quests', ko: (n) => `퀘스트 ${n}개` },
+};
+
+/**
+ * Accent of a card's icon chip (task 051). Orange = needs attention soon (streak, the call about to
+ * start), blue = social, green = practice, gold = achievements, purple = AI Tutor. Exhaustive on purpose.
+ */
+export const RECOMMENDATION_TONE: Record<RecommendationReason, Tone> = {
+  meetingSoon: 'orange',
+  streakAtRisk: 'orange',
+  sayHi: 'blue',
+  findPartner: 'blue',
+  tryTutor: 'purple',
+  badgeClose: 'gold',
+  questActive: 'gold',
+  playGameToday: 'green',
+  weakPronunciation: 'green',
+  journalToday: 'green', // a checked journal entry is practice (task 063)
 };
 
 const str = (v: string | number | undefined): string | null => (v === undefined || v === '' ? null : String(v));
@@ -105,6 +123,8 @@ export function buildCardCopy(rec: Recommendation, t: Translate): CardCopy | nul
     }
     case 'playGameToday':
       return { text: t('Play a game today', '오늘 게임 한 판 해 보세요'), buttonLabel: t('Play a game', '게임하기') };
+    case 'journalToday':
+      return { text: t("Write today's journal entry", '오늘의 일기를 써 보세요'), buttonLabel: t('Write', '쓰기') };
     default:
       return null;
   }

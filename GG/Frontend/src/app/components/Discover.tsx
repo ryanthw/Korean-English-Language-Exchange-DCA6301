@@ -13,14 +13,15 @@ import { UserAvatar } from './UserAvatar';
 import { Skeleton } from './ui/skeleton';
 import { EmptyState } from './ui/empty-state';
 import { ErrorBanner } from './ui/error-banner';
-import { actionErrorMessage, friendlyLoadError } from '@/lib/loadError';
+import { friendlyLoadError } from '@/lib/loadError';
 
 export function Discover() {
   const { t, language } = useLanguage();
   const { userId } = useAuth();
   const [partners, setPartners] = useState<User[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [matches, setMatches] = useState<User[]>([]);
+  /** Friend requests that went through during this visit. */
+  const [requestsSent, setRequestsSent] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [profileGate, setProfileGate] = useState(false);
@@ -47,6 +48,8 @@ export function Discover() {
       setPartners(rows);
       setCurrentIndex(0);
     } catch (e: unknown) {
+      // The server's text is English and can be technical: show our own message, log the detail.
+      console.error('discover failed:', e);
       const err = e as Error & { code?: string };
       if (err.code === 'PROFILE_INCOMPLETE') {
         setProfileGate(true);
@@ -65,17 +68,49 @@ export function Discover() {
 
   const currentPartner = partners[currentIndex];
 
+  /** A learner-facing message for a failed friend request (the server's own text is English). */
+  const friendRequestError = (e: unknown) => {
+    const err = e as { response?: { status?: number; data?: { code?: string } } };
+    const status = err.response?.status;
+    const code = err.response?.data?.code;
+    if (!err.response) {
+      return t("Can't reach the server. Check your connection and try again.", '서버에 연결할 수 없어요. 인터넷 연결을 확인하고 다시 시도해 주세요.');
+    }
+    if (code === 'PROFILE_INCOMPLETE') {
+      return t('Complete your profile before sending friend requests.', '친구 요청을 보내려면 먼저 프로필을 완성하세요.');
+    }
+    if (status === 429) {
+      return t(
+        "You can't send this person a request right now. Try again in 24 hours.",
+        '지금은 이 사용자에게 요청을 보낼 수 없어요. 24시간 후에 다시 시도해 주세요.'
+      );
+    }
+    if (status === 409) {
+      return t(
+        "You're already connected with this person or a request is waiting. Check My Partners.",
+        '이미 연결되어 있거나 대기 중인 요청이 있어요. 내 파트너에서 확인하세요.'
+      );
+    }
+    return t('Could not send request', '요청을 보내지 못했습니다');
+  };
+
+  const levelLabel = (level: User['level']) =>
+    level === 'Beginner' ? t('Beginner', '초급')
+      : level === 'Advanced' ? t('Advanced', '고급')
+        : t('Intermediate', '중급');
+
   const handleSwipe = async (liked: boolean) => {
     if (!currentPartner) return;
     if (liked) {
-      setMatches((prev) => [...prev, currentPartner]);
       if (userId) {
         setSendingRequest(true);
         try {
           await sendFriendRequest(userId, currentPartner.id);
+          setRequestsSent((n) => n + 1);
           toast.success(t('Friend request sent', '친구 요청을 보냈습니다'));
         } catch (e: unknown) {
-          toast.error(actionErrorMessage(e, t, t('Could not send request', '요청을 보내지 못했습니다')));
+          console.error('friend request failed:', e);
+          toast.error(friendRequestError(e));
         } finally {
           setSendingRequest(false);
         }
@@ -196,7 +231,7 @@ export function Discover() {
           <span className="inline-flex items-center gap-1.5">
             <Sparkles className="w-4 h-4 text-accent-purple shrink-0" />
             <span>
-              {matches.length} {t('matches today', '오늘의 매치')}
+              {t(`Requests sent: ${requestsSent}`, `보낸 요청: ${requestsSent}개`)}
             </span>
           </span>
         </p>
@@ -225,7 +260,7 @@ export function Discover() {
               </div>
               <h3 className="text-lg font-bold text-accent-blue-foreground mb-0.5">{currentPartner.name}</h3>
               <p className="text-accent-blue-foreground/85 text-xs font-medium mb-0.5">
-                {t('Level', '레벨')}: {currentPartner.gameLevel ?? '—'}
+                {t('Game level', '게임 레벨')}: {currentPartner.gameLevel ?? '—'}
               </p>
               <div className="flex items-center justify-center gap-2 text-accent-blue-foreground/90 text-xs">
                 <span>{currentPartner.nativeLanguage}</span>
@@ -236,8 +271,8 @@ export function Discover() {
 
             <div className="p-4 space-y-3">
               <div>
-                <div className="text-xs font-medium text-muted-foreground mb-1">{t('LEVEL', '레벨')}</div>
-                <div className="text-sm text-foreground">{currentPartner.level}</div>
+                <div className="text-xs font-medium text-muted-foreground mb-1 uppercase">{t('Language level', '언어 레벨')}</div>
+                <div className="text-sm text-foreground">{levelLabel(currentPartner.level)}</div>
               </div>
 
               <div>
@@ -268,7 +303,7 @@ export function Discover() {
               </div>
 
               <div>
-                <div className="text-xs font-medium text-muted-foreground mb-2">{t('INTERESTS', '관심사')}</div>
+                <div className="text-xs font-medium text-muted-foreground mb-2 uppercase">{t('Interests', '관심사')}</div>
                 <div className="flex flex-wrap gap-2">
                   {currentPartner.interests.length ? (
                     currentPartner.interests.map((interest) => (
@@ -291,7 +326,7 @@ export function Discover() {
               </div>
 
               <div>
-                <div className="text-xs font-medium text-muted-foreground mb-2">{t('BIO', '자기소개')}</div>
+                <div className="text-xs font-medium text-muted-foreground mb-2 uppercase">{t('Bio', '자기소개')}</div>
                 <p className="text-sm text-foreground whitespace-pre-wrap">{currentPartner.bio}</p>
               </div>
 
@@ -332,7 +367,9 @@ export function Discover() {
           whileTap={{ scale: 0.9 }}
           onClick={() => void handleSwipe(false)}
           disabled={sendingRequest}
-          className="w-16 h-16 rounded-full bg-card border-2 border-border flex items-center justify-center shadow-lg hover:border-destructive transition-colors"
+          aria-label={t('Skip', '건너뛰기')}
+          title={t('Skip', '건너뛰기')}
+          className="w-16 h-16 rounded-full bg-card border-2 border-border flex items-center justify-center shadow-lg hover:border-destructive transition-colors disabled:opacity-60"
         >
           <X className="w-8 h-8 text-muted-foreground" />
         </motion.button>
@@ -343,6 +380,8 @@ export function Discover() {
           whileTap={{ scale: 0.9 }}
           onClick={() => void handleSwipe(true)}
           disabled={sendingRequest}
+          aria-label={t('Send friend request', '친구 요청 보내기')}
+          title={t('Send friend request', '친구 요청 보내기')}
           className="w-16 h-16 rounded-full bg-gradient-to-br from-destructive/70 to-destructive flex items-center justify-center shadow-lg disabled:opacity-60"
         >
           <Heart className="w-8 h-8 text-destructive-foreground fill-destructive-foreground" />

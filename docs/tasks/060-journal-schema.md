@@ -1,6 +1,6 @@
 # Task 060: JournalEntry table and journal counters on UserDailyActivity (D6KELE-99)
 
-**Jira:** [D6KELE-99](https://dca-6301.atlassian.net/browse/D6KELE-99) (Task, 2 pts) · **Epic:** [D6KELE-96](https://dca-6301.atlassian.net/browse/D6KELE-96) Writing Journal · **Sprint:** 3 · **Owner:** unassigned · **Depends on:** task 059 (spec)
+**Jira:** [D6KELE-99](https://dca-6301.atlassian.net/browse/D6KELE-99) (Task, 2 pts) · **Epic:** [D6KELE-96](https://dca-6301.atlassian.net/browse/D6KELE-96) Writing Journal · **Sprint:** 3 · **Owner:** Ryan Walker · **Depends on:** task 059 (spec)
 
 ## Goal
 
@@ -25,12 +25,12 @@ Use the next number in sequence; check open PRs first. Its `down` drops the tabl
 | `overallComment` | TEXT NULL | |
 | `checkCount` | TINYINT UNSIGNED NOT NULL DEFAULT 0 | |
 | `checkedAt` | DATETIME NULL | |
-| `xpAwarded` | BOOLEAN NOT NULL DEFAULT false | the once-per-day XP guard (task 063) |
+| `xpAwarded` | BOOLEAN NOT NULL DEFAULT false | this entry's check earned the day's XP (display). The once-per-day guard is `UserDailyActivity.journalEntries` (task 059, J2) |
 | `tokenCount` | INT NULL | the last check, for quota measurement (as in `TutorMessage`) |
 | `model` | VARCHAR(64) NULL | |
 | `createdAt`, `updatedAt` | DATETIME NOT NULL | |
 
-Indexes: **UNIQUE (`userId`, `entryDate`)** (one entry per day) and (`userId`, `entryDate` DESC) for the history list.
+Indexes: **UNIQUE (`userId`, `entryDate`)** (one entry per day). It also serves the history list, so no second (`userId`, `entryDate` DESC) index ([plan](060-journal-schema-plan.md), D1).
 
 ### Migration `36add-journal-counters-to-UserDailyActivity.cjs`
 

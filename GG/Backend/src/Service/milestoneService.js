@@ -148,23 +148,28 @@ export async function checkAndAwardBadges(userId, { criteriaTypes } = {}) {
 /**
  * Runs `award` for each user at once, for actions whose main write must not fail because of
  * badges. Errors are logged with their stack, never thrown. `award` is injectable for tests.
+ * Returns a Map of userId (number) → the badges `award` returned for that user, or [] when it
+ * threw or returned nothing (task 071).
  */
 export async function awardBadgesSafely(userIds, award = checkAndAwardBadges) {
-  await Promise.all(
+  const results = await Promise.all(
     userIds.map(async (userId) => {
       try {
-        await award(userId);
+        const badges = await award(userId);
+        return [Number(userId), Array.isArray(badges) ? badges : []];
       } catch (err) {
         console.warn(`awardBadgesSafely(${userId}) failed:`, err);
+        return [Number(userId), []];
       }
     })
   );
+  return new Map(results);
 }
 
 /**
  * After a friend request is accepted: awards only the friends badges, to both users (task 037,
  * D3 and review). Other met badges keep waiting for their own trigger, such as a game. Never
- * throws.
+ * throws. Returns each user's new badges, as `awardBadgesSafely` does (task 071).
  */
 export function awardFriendsBadges(userIds) {
   return awardBadgesSafely(userIds, (userId) =>

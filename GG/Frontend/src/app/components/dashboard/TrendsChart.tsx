@@ -6,6 +6,7 @@ import { Skeleton } from '../ui/skeleton';
 import { FadeIn } from '../motion/FadeIn';
 import { ToggleGroup, ToggleGroupItem } from '../ui/toggle-group';
 import { useIsMobile } from '../ui/use-mobile';
+import { CardIconBadge } from './CardIconBadge';
 import { DashboardEmptyState } from './DashboardEmptyState';
 import { useEmptyStateCopy } from './emptyStates';
 import { formatNumber } from './learningStats';
@@ -89,7 +90,10 @@ export function TrendsChart({ data, loading, range, onRangeChange }: TrendsChart
   return (
     <Card className="min-w-0 gap-4">
       <CardHeader className="flex flex-wrap items-center justify-between gap-2 pt-5">
-        <CardTitle className="font-semibold">{t('Trends', '학습 추이')}</CardTitle>
+        <div className="flex min-w-0 items-center gap-2">
+          <CardIconBadge icon={TrendingUp} tone="green" />
+          <CardTitle className="font-semibold">{t('Trends', '학습 추이')}</CardTitle>
+        </div>
         <ToggleGroup
           type="single"
           variant="outline"

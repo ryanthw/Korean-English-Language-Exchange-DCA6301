@@ -3,8 +3,9 @@ import { useLanguage } from '../../context/LanguageContext';
 import { Button } from '../ui/button';
 
 // Dev-only swatch page for the task 050 color tokens (registered in routes.tsx only when
-// import.meta.env.DEV). The right panel has class="dark", so both themes show side by side
-// without the theme switcher. Class names are written out in full so Tailwind generates them.
+// import.meta.env.DEV). Each panel sets its own class ("light" or "dark"), so both themes show
+// side by side whatever the app theme is. Class names are written out in full so Tailwind
+// generates them.
 
 interface Swatch {
   token: string;
@@ -30,7 +31,7 @@ const SWATCHES: Swatch[] = [
 function Panel({ dark }: { dark: boolean }) {
   const { t } = useLanguage();
   return (
-    <section className={`${dark ? 'dark ' : ''}min-w-0 flex-1 rounded-xl border bg-background p-4 text-foreground`}>
+    <section className={`${dark ? 'dark' : 'light'} min-w-0 flex-1 rounded-xl border bg-background p-4 text-foreground`}>
       <h2 className="mb-3">{dark ? t('Dark', '다크') : t('Light', '라이트')}</h2>
       <ul className="space-y-3">
         {SWATCHES.map(({ token, icon: Icon, en, ko, soft, strong, solid }) => (
@@ -59,14 +60,20 @@ function Panel({ dark }: { dark: boolean }) {
 }
 
 export function ColorSwatches() {
-  const { language, setLanguage, t } = useLanguage();
+  const { language, setDevLanguageOverride, t } = useLanguage();
   return (
     <main className="min-h-full overflow-y-auto bg-background p-4 text-foreground">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <h1>{t('Color tokens (dev only)', '색상 토큰 (개발용)')}</h1>
-        <Button variant="outline" size="sm" onClick={() => setLanguage(language === 'en' ? 'ko' : 'en')}>
-          {language === 'en' ? '한국어' : 'English'}
-        </Button>
+        <div className="flex gap-2">
+          {/* Dev-only override over the profile language (task 073, D4). */}
+          <Button variant="outline" size="sm" onClick={() => setDevLanguageOverride(language === 'en' ? 'ko' : 'en')}>
+            {language === 'en' ? '한국어' : 'English'}
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => setDevLanguageOverride(null)}>
+            {t('Use profile language', '프로필 언어 사용')}
+          </Button>
+        </div>
       </div>
       <div className="flex flex-col gap-4 md:flex-row">
         <Panel dark={false} />

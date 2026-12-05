@@ -10,10 +10,12 @@ import {
 import { xpForLevel, CHALLENGE_ACTIVE_STATUSES } from '../Service/gameConfig.js';
 import { incrementGameStat, checkAndAwardBadges } from '../Service/milestoneService.js';
 import { recordActivity } from '../Service/dailyActivityService.js';
-import { recordQuestCompleted, recordTeamQuestCompleted } from '../Service/activityFeedService.js';
+import { recordTeamQuestCompleted } from '../Service/activityFeedService.js';
+import { advanceIndividualQuests, questNeedsReset } from '../Service/questService.js';
 import { self } from '../middleware/auth.js';
+import { wrapAsyncRouter } from '../middleware/asyncErrors.js';
 
-const router = express.Router();
+const router = wrapAsyncRouter(express.Router());
 
 const activeSessions = new Map();
 
@@ -49,46 +51,12 @@ async function awardXp(userId, xpAmount, { recordXp = true } = {}) {
   return { xp: newXp, level: newLevel, xpToNext: xpForLevel(newLevel), leveledUp };
 }
 
+// Individual quests go through the shared service (task 076, plan D5a), which also applies the
+// daily/weekly reset this copy used to skip.
 async function incrementQuests(userId, gameType) {
   try {
-    if (!db.Quest || !db.UserQuestProgress) return [];
-    const { Op } = await import('sequelize');
-    const quests = await db.Quest.findAll({
-      where: {
-        isActive: true,
-        type: 'individual',
-        gameType: { [Op.or]: [gameType, null] },
-      },
-    });
-
-    const updated = [];
-    for (const quest of quests) {
-      const [progress] = await db.UserQuestProgress.findOrCreate({
-        where: { userId, questId: quest.id },
-        defaults: { progress: 0, completed: false, lastResetAt: new Date() },
-      });
-
-      if (progress.completed && quest.resetType === 'permanent') continue;
-
-      const newProgress = progress.progress + 1;
-      const nowComplete = newProgress >= quest.goal;
-      const wasCompleted = progress.completed; // update() below overwrites it
-
-      await progress.update({
-        progress: newProgress,
-        completed: nowComplete,
-        completedAt: nowComplete && !wasCompleted ? new Date() : progress.completedAt,
-      });
-
-      if (nowComplete && !wasCompleted) {
-        await awardXp(userId, quest.xpReward);
-        await recordQuestCompleted(userId, quest); // activity feed (task 022), never throws
-      }
-
-      updated.push({ questId: quest.id, progress: newProgress, completed: nowComplete });
-    }
-
-    return updated;
+    const { quests } = await advanceIndividualQuests(Number(userId), gameType);
+    return quests.map(({ questId, progress, completed }) => ({ questId, progress, completed }));
   } catch (err) {
     console.warn('incrementQuests failed (non-fatal):', err.message);
     return [];
@@ -120,15 +88,7 @@ async function incrementTeamQuests(userId, gameType) {
 
       if (progress.completed && quest.resetType === 'permanent') continue;
 
-      const shouldReset = (p, resetType) => {
-        if (resetType === 'permanent' || !p.lastResetAt) return false;
-        const now = new Date();
-        const last = new Date(p.lastResetAt);
-        if (resetType === 'daily') return now.toDateString() !== last.toDateString();
-        if (resetType === 'weekly') return (now - last) >= 7 * 24 * 60 * 60 * 1000;
-        return false;
-      };
-      if (shouldReset(progress, quest.resetType)) {
+      if (questNeedsReset(quest.resetType, progress.lastResetAt)) {
         await progress.update({ progress: 0, completed: false, lastResetAt: new Date() });
       }
 

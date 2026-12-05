@@ -4,9 +4,11 @@ import { xpForLevel } from '../Service/gameConfig.js';
 import { checkAndAwardBadges } from '../Service/milestoneService.js';
 import { parseSoloGameResult, soloGameXp, saveSoloGameSession } from '../Service/gameSessionService.js';
 import { recordActivity } from '../Service/dailyActivityService.js';
+import { advanceIndividualQuests } from '../Service/questService.js';
 import { self } from '../middleware/auth.js';
+import { wrapAsyncRouter } from '../middleware/asyncErrors.js';
  
-const router = express.Router();
+const router = wrapAsyncRouter(express.Router());
  
 // GET /api/games/user-stats/:userId
 router.get('/user-stats/:userId', async (req, res) => {
@@ -101,6 +103,7 @@ router.post('/award-xp', self('body.userId'), async (req, res) => {
 // POST /api/games/submit
 // Body: { userId, gameType, score, totalQuestions }
 // gameType: 'term-matching' | 'grammar-quiz' | 'pronunciation-drill'
+// Response: api.md → POST /api/games/submit (quests advance here, task 076).
 router.post('/submit', self('body.userId'), async (req, res) => {
   try {
     const { userId, gameType, score, totalQuestions } = req.body;
@@ -168,7 +171,21 @@ router.post('/submit', self('body.userId'), async (req, res) => {
     const saved = await saveSoloGameSession({ userId, gameType, score, totalQuestions, xpAwarded });
     if (saved) await recordActivity(userId, { xpEarned: xpAwarded, gamesCompleted: 1 });
 
-    // ── 6. Check for newly earned badges (non-fatal) ──────────────────────
+    // ── 6. Advance individual quests for this game type (task 076; non-fatal) ─
+    // After the game is saved and before badges, so level badges see quest XP (plan D4).
+    let questResult = { quests: [], xpAwarded: 0, account: null };
+    try {
+      questResult = await advanceIndividualQuests(Number(userId), gameType);
+    } catch (questErr) {
+      console.error('Quest progress failed (non-fatal):', questErr);
+    }
+    if (questResult.account) {
+      newXp = questResult.account.xp;
+      newLevel = questResult.account.level;
+      leveledUp = leveledUp || questResult.account.leveledUp;
+    }
+
+    // ── 7. Check for newly earned badges (non-fatal) ──────────────────────
     let newBadges = [];
     try {
       newBadges = await checkAndAwardBadges(userId);
@@ -184,6 +201,9 @@ router.post('/submit', self('body.userId'), async (req, res) => {
       xpToNext: xpForLevel(newLevel),
       leveledUp,
       newBadges,
+      // Quests this game advanced (plan D3). xpAwarded stays the game's XP; totalXp/level include quest XP.
+      quests: questResult.quests,
+      questXpAwarded: questResult.xpAwarded,
     });
   } catch (err) {
     console.error('Error submitting game result:', err);

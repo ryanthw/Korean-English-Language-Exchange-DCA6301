@@ -1,5 +1,6 @@
 import express from 'express';
 import { devOnly, self } from '../middleware/auth.js';
+import { wrapAsyncRouter } from '../middleware/asyncErrors.js';
 import {
   syncBadgeDefinitions,
   checkAndAwardBadges,
@@ -7,7 +8,7 @@ import {
   getAllBadgesWithProgress,
 } from '../Service/milestoneService.js';
 
-const router = express.Router();
+const router = wrapAsyncRouter(express.Router());
 
 router.post('/sync', devOnly, async (_req, res) => {
   try {

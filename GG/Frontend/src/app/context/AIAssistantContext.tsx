@@ -9,7 +9,7 @@ import {
 import { toast } from 'sonner';
 import { useAuth } from './AuthContext';
 import { useLanguage } from './LanguageContext';
-import { friendlyLoadError } from '@/lib/loadError';
+import { assistantErrorText } from '../utils/aiErrors';
 import {
   postAssistantChatJson,
   postAssistantChatAudio,
@@ -38,15 +38,6 @@ function normalizeServerConversation(raw: unknown): AIMessage[] {
     content: m.content ?? '',
     timestamp: new Date(),
   }));
-}
-
-// Friendly bilingual text only: never the server's error string or an Axios message (task 056).
-function errorToAssistantText(err: unknown, t: (en: string, ko: string) => string): string {
-  return friendlyLoadError(
-    err,
-    t,
-    t('Sorry, something went wrong. Please try again.', '죄송해요, 문제가 생겼어요. 다시 시도해 주세요.'),
-  );
 }
 
 interface AIAssistantContextType {
@@ -139,7 +130,7 @@ export function AIAssistantProvider({ children }: { children: ReactNode }) {
           {
             id: `a-${Date.now()}`,
             role: 'assistant',
-            content: errorToAssistantText(err, tRef.current),
+            content: assistantErrorText(err, tRef.current),
             timestamp: new Date(),
             retryText: trimmed,
           },
@@ -199,7 +190,7 @@ export function AIAssistantProvider({ children }: { children: ReactNode }) {
           {
             id: `a-${Date.now()}`,
             role: 'assistant',
-            content: errorToAssistantText(err, tRef.current),
+            content: assistantErrorText(err, tRef.current),
             timestamp: new Date(),
           },
         ]);

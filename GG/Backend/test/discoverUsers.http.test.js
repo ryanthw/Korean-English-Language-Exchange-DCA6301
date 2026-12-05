@@ -155,4 +155,48 @@ describe('GET /api/v1/discover-users with MySQL', { skip: hasDb ? false : 'DB_HO
     const res = await callApi('GET', `/api/v1/discover-users?requesterId=${users.swap.id}`, { cookie: users.viewer.cookie });
     assert.equal(res.status, 403);
   });
+
+  // Last in this block: it adds two users that match `ours`.
+  test('a declined request starts a 24 h cooldown: hidden both ways, no re-send; visible again after (D6KELE-37)', async () => {
+    for (const label of ['asker', 'decliner']) await register(label);
+    await createProfile('asker', { native_language: 'Korean', target_language: 'English' });
+    await createProfile('decliner', { native_language: 'English', target_language: 'Korean' });
+    const ids = (await discover('asker', ours))[1].data.map((row) => row.id);
+    assert.ok(ids.includes(users.decliner.id), 'visible before the request');
+
+    const send = () => callApi('POST', '/api/v1/addTrueFriend', {
+      cookie: users.asker.cookie, body: { userId1: users.asker.id, userId2: users.decliner.id },
+    });
+    assert.equal((await send()).status, 201);
+    const request = await db.FriendRequest.findOne({
+      where: { requesterId: users.asker.id, recipientId: users.decliner.id },
+    });
+    try {
+      const declined = await callApi('PUT', `/api/v1/friendRequests/${request.id}/reject`, {
+        cookie: users.decliner.cookie, body: { userId: users.decliner.id },
+      });
+      assert.equal(declined.status, 200);
+      await request.reload();
+      assert.equal(request.status, 'rejected');
+      assert.ok(request.blockedUntil, 'blockedUntil is set');
+
+      const askerSees = (await discover('asker', ours))[1].data.map((row) => row.id);
+      const declinerSees = (await discover('decliner', ours))[1].data.map((row) => row.id);
+      assert.ok(!askerSees.includes(users.decliner.id), 'the decliner is hidden from the asker');
+      assert.ok(!declinerSees.includes(users.asker.id), 'the asker is hidden from the decliner');
+
+      const again = await send();
+      assert.equal(again.status, 429);
+      assert.equal((await again.json()).code, 'DECLINE_COOLDOWN');
+
+      // Once the cooldown is over, both see each other and a new request goes through.
+      await db.sequelize.query('UPDATE FriendRequest SET blockedUntil = DATE_SUB(NOW(), INTERVAL 1 MINUTE) WHERE id = ?', {
+        replacements: [request.id],
+      });
+      assert.ok((await discover('asker', ours))[1].data.some((row) => row.id === users.decliner.id));
+      assert.equal((await send()).status, 201);
+    } finally {
+      await db.FriendRequest.destroy({ where: { id: request.id } });
+    }
+  });
 });

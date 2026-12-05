@@ -19,7 +19,7 @@ export function LevelProgressBar({ level, xpIntoLevel, xpPerLevel }: LevelProgre
         {t('Level', '레벨')} {level}
         <span className="text-muted-foreground"> · {xpText}</span>
       </p>
-      <AnimatedProgress value={percent} aria-label={t('Level progress', '레벨 진행도')} />
+      <AnimatedProgress tone="green" value={percent} aria-label={t('Level progress', '레벨 진행도')} />
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { motion } from 'motion/react';
 import { MessageSquare, Swords, Calendar, Loader2, Trophy, Stamp, Users } from 'lucide-react';
@@ -22,6 +22,8 @@ import { Button } from './ui/button';
 import { EmptyState } from './ui/empty-state';
 import { ErrorBanner } from './ui/error-banner';
 import { friendlyLoadError } from '@/lib/loadError';
+import { NewBadgesDialog } from './badges/NewBadgesDialog';
+import type { EarnedBadge } from '@/api/friendsApi';
 
 export function MyPartners() {
   const { t } = useLanguage();
@@ -32,6 +34,10 @@ export function MyPartners() {
   const [incoming, setIncoming] = useState<FriendRequestIncomingRow[]>([]);
   const [outgoing, setOutgoing] = useState<FriendRequestOutgoingRow[]>([]);
   const [actingRequestId, setActingRequestId] = useState<number | null>(null);
+  // Badges the accept just earned, shown in a pop-up (task 071).
+  const [newBadges, setNewBadges] = useState<EarnedBadge[]>([]);
+  // Focus lands here when the badge pop-up closes; the Accept button is gone by then.
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const [unreadPartnerIds, setUnreadPartnerIds] = useState<Set<string>>(new Set());
   const [chatIdByPartner, setChatIdByPartner] = useState<Record<string, number>>({});
   const [latestMessageAtByPartner, setLatestMessageAtByPartner] = useState<Record<string, number>>({});
@@ -178,8 +184,9 @@ export function MyPartners() {
     if (!userId) return;
     setActingRequestId(requestId);
     try {
-      await acceptFriendRequest(requestId, userId);
+      const res = await acceptFriendRequest(requestId, userId);
       toast.success(t('Request accepted', '요청을 수락했습니다'));
+      if (res?.newBadges?.length) setNewBadges(res.newBadges);
       await load();
     } catch {
       toast.error(t('Could not accept request', '요청을 수락하지 못했습니다'));
@@ -272,7 +279,7 @@ export function MyPartners() {
     <div className="size-full overflow-y-auto">
       <div className="max-w-2xl mx-auto p-6 space-y-4">
         <div className="mb-6">
-          <h2 className="text-2xl font-bold text-foreground mb-1">
+          <h2 ref={headingRef} tabIndex={-1} className="text-2xl font-bold text-foreground mb-1 focus:outline-none">
             {t('My Study Partners', '내 파트너')}
           </h2>
           <p className="text-muted-foreground">
@@ -294,7 +301,6 @@ export function MyPartners() {
                     <p className="font-medium text-foreground truncate">
                       {displayName(req.requesterFirstName, req.requesterLastName)}
                     </p>
-                    <p className="text-xs text-muted-foreground truncate">{req.requesterEmail || ''}</p>
                   </div>
                   <div className="flex gap-2 shrink-0">
                     <button
@@ -398,6 +404,12 @@ export function MyPartners() {
           </motion.div>
         ))}
       </div>
+      <NewBadgesDialog
+        badges={newBadges}
+        open={newBadges.length > 0}
+        onOpenChange={(open) => { if (!open) setNewBadges([]); }}
+        returnFocusRef={headingRef}
+      />
     </div>
   );
 }

@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { X, ArrowRightLeft, Volume2, Loader2 } from 'lucide-react';
 import { useTranslator } from '../context/TranslatorContext';
 import { useLanguage } from '../context/LanguageContext';
-import { friendlyLoadError } from '@/lib/loadError';
+import { translateErrorText } from '../utils/aiErrors';
 
 export function Translator() {
   const { isTranslatorOpen, setIsTranslatorOpen, translateText } = useTranslator();
@@ -24,7 +24,7 @@ export function Translator() {
       const translated = await translateText(inputText, fromLang, toLang);
       setOutputText(translated);
     } catch (e: unknown) {
-      setErrorMsg(friendlyLoadError(e, t, t("We couldn't translate that. Please try again.", '번역하지 못했어요. 다시 시도해 주세요.')));
+      setErrorMsg(translateErrorText(e, t));
     } finally {
       setTranslating(false);
     }

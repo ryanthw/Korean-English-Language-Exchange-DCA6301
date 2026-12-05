@@ -4,8 +4,11 @@ import { startMCPServer } from './mcp/server.js';
 import { syncBadgeDefinitions } from './Service/milestoneService.js';
 import { sequelize, alignUserProfileBioWithDatabase } from "./models/index.js";
 import { assertSessionSecretConfigured } from './config/session.js';
+import { installProcessHandlers } from './middleware/asyncErrors.js';
 
 dotenv.config();
+// A stray rejection is logged instead of ending the process (task 082, D6KELE-74).
+installProcessHandlers();
 try {
     assertSessionSecretConfigured();
 } catch (err) {

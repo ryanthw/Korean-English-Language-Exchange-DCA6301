@@ -174,20 +174,122 @@ describe('message and chat endpoints when the database fails', () => {
     checkLog();
   });
 
-  // chatController imports the model's factory rather than the initialized model, so ChatModel.findByPk
-  // doesn't exist and these two always fail today. That raw TypeError is what must not reach the client.
-  test('updatePrivacy returns the generic 500, without the raw error', async (t) => {
-    t.mock.method(console, 'error', () => {});
-    const res = await send('PUT', `/api/v1/chats/${CHAT_ID}/privacy`, await seedSession(ME), { userId: ME, aiAccessAllowed: false });
+  test('a failing privacy save returns the generic 500, without the raw error', async (t) => {
+    const checkLog = captureErrorLog(t);
+    t.mock.method(db.ChatModel, 'findByPk', async () => ({ ...chatRow, save: boom }));
+    const res = await send('PUT', `/api/v1/chats/${CHAT_ID}/privacy`, await seedSession(ME), { aiAccessAllowed: false });
     await assertGeneric500(res);
+    checkLog();
   });
 
-  test('getChatById, which no route uses, returns the generic 500, without the raw error', async (t) => {
-    t.mock.method(console, 'error', () => {});
+  test('a failing getChatById returns the generic 500, without the raw error', async (t) => {
+    const checkLog = captureErrorLog(t);
+    t.mock.method(db.ChatModel, 'findByPk', boom);
     const res = fakeRes();
-    await chatController.getChatById({ params: { chatId: CHAT_ID } }, res);
+    await chatController.getChatById({ params: { chatId: CHAT_ID }, user: { id: ME } }, res);
     assert.equal(res.statusCode, 500);
     assert.deepEqual(res.body, GENERIC_500);
+    checkLog();
+  });
+});
+
+// Task 083 (D6KELE-75): the controller used the model's factory, so these always returned 500.
+describe('chat privacy and getChatById', () => {
+  const ME = 910021;
+  const OTHER = 910022;
+  const OUTSIDER = 910023;
+  const CHAT_ID = 910024;
+  const privacyPath = `/api/v1/chats/${CHAT_ID}/privacy`;
+
+  /** A stubbed chat row whose save() records what was saved. */
+  const stubChat = (t, initial = true) => {
+    const saved = [];
+    const row = {
+      id: CHAT_ID, senderId: ME, receiverId: OTHER, aiAccessAllowed: initial,
+      async save() { saved.push(this.aiAccessAllowed); return this; },
+    };
+    t.mock.method(db.ChatModel, 'findByPk', async () => row);
+    return saved;
+  };
+
+  test('a participant can turn AI access off and back on (AC1)', async (t) => {
+    const saved = stubChat(t);
+    const cookie = await seedSession(ME);
+
+    const off = await send('PUT', privacyPath, cookie, { userId: ME, aiAccessAllowed: false });
+    assert.equal(off.status, 200);
+    assert.deepEqual(await off.json(), { message: 'Privacy preferences updated', data: { chatId: CHAT_ID, aiAccessAllowed: false } });
+
+    const on = await send('PUT', privacyPath, cookie, { aiAccessAllowed: true });
+    assert.equal(on.status, 200);
+    assert.equal((await on.json()).data.aiAccessAllowed, true);
+    assert.deepEqual(saved, [false, true]);
+  });
+
+  test('the receiver can change it too, with no userId in the body (D1)', async (t) => {
+    const saved = stubChat(t);
+    const res = await send('PUT', privacyPath, await seedSession(OTHER), { aiAccessAllowed: false });
+    assert.equal(res.status, 200);
+    assert.deepEqual(saved, [false]);
+  });
+
+  test('a missing chat is 404 and a non-participant is 403, with nothing saved (AC2)', async (t) => {
+    const saved = stubChat(t);
+    const forbidden = await send('PUT', privacyPath, await seedSession(OUTSIDER), { aiAccessAllowed: false });
+    assert.equal(forbidden.status, 403);
+    assert.deepEqual(await forbidden.json(), { message: 'Forbidden: not a participant of this chat' });
+
+    db.ChatModel.findByPk.mock.mockImplementation(async () => null);
+    const missing = await send('PUT', privacyPath, await seedSession(ME), { aiAccessAllowed: false });
+    assert.equal(missing.status, 404);
+    assert.deepEqual(await missing.json(), { message: 'Chat not found' });
+    assert.deepEqual(saved, []);
+  });
+
+  test("another user's userId in the body is 403 (self guard)", async (t) => {
+    const saved = stubChat(t);
+    const res = await send('PUT', privacyPath, await seedSession(OUTSIDER), { userId: ME, aiAccessAllowed: false });
+    assert.equal(res.status, 403);
+    assert.deepEqual(saved, []);
+  });
+
+  test('a non-boolean aiAccessAllowed or a bad chatId is 400 (D2)', async (t) => {
+    const saved = stubChat(t);
+    const cookie = await seedSession(ME);
+    for (const body of [{ aiAccessAllowed: 'false' }, { aiAccessAllowed: 0 }, { aiAccessAllowed: null }, {}]) {
+      const res = await send('PUT', privacyPath, cookie, body);
+      assert.equal(res.status, 400, JSON.stringify(body));
+      assert.deepEqual(await res.json(), { message: 'aiAccessAllowed must be true or false' });
+    }
+    const badId = await send('PUT', '/api/v1/chats/abc/privacy', cookie, { aiAccessAllowed: false });
+    assert.equal(badId.status, 400);
+    assert.deepEqual(saved, []);
+  });
+
+  test('logged out is 401', async () => {
+    assert.equal((await send('PUT', privacyPath, null, { aiAccessAllowed: false })).status, 401);
+  });
+
+  test('getChatById returns the chat to a participant, 404 or 403 otherwise (D3)', async (t) => {
+    const row = { id: CHAT_ID, senderId: ME, receiverId: OTHER, aiAccessAllowed: true };
+    const findByPk = t.mock.method(db.ChatModel, 'findByPk', async () => row);
+    const call = async (user) => {
+      const res = fakeRes();
+      await chatController.getChatById({ params: { chatId: String(CHAT_ID) }, user }, res);
+      return res;
+    };
+
+    const ok = await call({ id: OTHER });
+    assert.equal(ok.statusCode, 200);
+    assert.deepEqual(ok.body, { message: 'OK', data: row });
+
+    assert.equal((await call({ id: OUTSIDER })).statusCode, 403);
+    assert.equal((await call(undefined)).statusCode, 403, 'no session is not a participant');
+
+    findByPk.mock.mockImplementation(async () => null);
+    const missing = await call({ id: ME });
+    assert.equal(missing.statusCode, 404);
+    assert.deepEqual(missing.body, { message: 'Chat not found' });
   });
 });
 
@@ -362,5 +464,12 @@ describe('message and chat endpoints on a real database', { skip: !hasDb && 'DB_
     t.mock.method(console, 'log', () => {});
     const { me, other, cookie } = await setup();
     await assertGeneric500(await send('POST', '/Chat', cookie, { senderId: me.id, receiverId: other.id }));
+  });
+  test('a participant saves aiAccessAllowed through the route (task 083, AC1)', async () => {
+    const { chat, cookie } = await setup();
+    const res = await send('PUT', `/api/v1/chats/${chat.id}/privacy`, cookie, { aiAccessAllowed: false });
+    assert.equal(res.status, 200);
+    await chat.reload();
+    assert.equal(chat.aiAccessAllowed, false);
   });
 });

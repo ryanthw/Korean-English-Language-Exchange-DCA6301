@@ -14,10 +14,13 @@ import { GoogleGenAI } from '@google/genai';
 import { z } from 'zod';
 import { zodToJsonSchema } from 'zod-to-json-schema';
 import { secondsUntilMidnight } from './localDate.js';
+import { buildJournalInstruction } from './tutorPrompts.js';
 
 export const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 export const DEFAULT_FALLBACK_MODEL = 'gemini-3.1-flash-lite';
-export const TIMEOUT_MS = 10_000;
+// 20 s, not 10: the fallback model sometimes took about 15 s (2026-11-19), and the fallback is used
+// exactly when the primary is out of quota (D6KELE-124, task 087). The frontend has no timeout of its own.
+export const TIMEOUT_MS = 20_000;
 export const MAX_HISTORY_TURNS = 12;
 /** A per-minute 429 is retried on the same model only if Google asks us to wait at most this long. */
 export const MAX_QUICK_RETRY_SECONDS = 2;
@@ -31,6 +34,7 @@ const MAX_FEEDBACK_ITEMS = 3;
 const MAX_NEW_VOCABULARY = 3;
 const MAX_COMMON_MISTAKES = 3;
 const MAX_TIPS = 2;
+export const MAX_JOURNAL_FEEDBACK_ITEMS = 5;
 
 // Server-written control lines (tutor-scenarios.md 2.5, 2.6, G11, G12). Never learner text.
 export const SUMMARIZE_OLDER_TURNS_LINE =
@@ -102,8 +106,15 @@ export function toGeminiJsonSchema(zodSchema) {
   return schema;
 }
 
+export const journalFeedbackSchema = z.object({
+  correctedText: z.string().nullable(),
+  feedback: z.array(feedbackItemSchema),
+  overallComment: z.string().min(1),
+});
+
 const TUTOR_TURN_JSON_SCHEMA = toGeminiJsonSchema(tutorTurnSchema);
 const SESSION_SUMMARY_JSON_SCHEMA = toGeminiJsonSchema(sessionSummarySchema);
+const JOURNAL_FEEDBACK_JSON_SCHEMA = toGeminiJsonSchema(journalFeedbackSchema);
 
 // ---------------------------------------------------------------------------------------------
 // Pure helpers (exported for tests)
@@ -432,6 +443,31 @@ export function createLlmGateway({
       return {
         commonMistakes: data.commonMistakes.slice(0, MAX_COMMON_MISTAKES),
         tips: data.tips.slice(0, MAX_TIPS),
+        tokenCount,
+        model,
+      };
+    },
+
+    /**
+     * Daily Journal feedback (writing-journal.md → "LLM Gateway contract", task 061). The entry is
+     * sent only as the user turn; the system instruction holds the languages and level, nothing else.
+     * @param {{ text: string, targetLanguage: 'English'|'Korean', nativeLanguage: 'English'|'Korean', level: string }} input
+     * @returns {Promise<{ correctedText: string|null, feedback, overallComment: string, tokenCount: number|null, model: string }>}
+     */
+    async generateJournalFeedback(input) {
+      const { text, targetLanguage, nativeLanguage, level } = input ?? {};
+      requireText(text, 'text');
+      const systemInstruction = buildJournalInstruction({ targetLanguage, nativeLanguage, level });
+      const { data, tokenCount, model } = await run(
+        { systemInstruction, contents: [textContent('user', text)], jsonSchema: JOURNAL_FEEDBACK_JSON_SCHEMA },
+        journalFeedbackSchema,
+      );
+      // "No changes needed" is null, even when the model echoes the entry back.
+      const corrected = data.correctedText?.trim();
+      return {
+        correctedText: corrected && corrected !== text.trim() ? data.correctedText : null,
+        feedback: data.feedback.slice(0, MAX_JOURNAL_FEEDBACK_ITEMS),
+        overallComment: data.overallComment,
         tokenCount,
         model,
       };

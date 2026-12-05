@@ -131,7 +131,17 @@ describe('recommendationService', { skip: !hasDb && 'DB_HOST not set' }, () => {
     assert.ok((await keysFor(users.me, {}, at)).includes('play-today'));
     await recordActivity(users.me.id, { gamesCompleted: 1, xpEarned: 10 }, { at });
     assert.ok(!(await keysFor(users.me, {}, at)).includes('play-today'));
-    assert.deepEqual((await svc.loadFacts(users.me.id, {}, { at })).today, { gamesCompleted: 1, tutorSessions: 0 });
+    assert.deepEqual((await svc.loadFacts(users.me.id, {}, { at })).today, { gamesCompleted: 1, tutorSessions: 0, journalEntries: 0 });
+  });
+
+  // Needs task 060's journalEntries counter (migration 36 + DAILY_ACTIVITY_COUNTERS).
+  test("the day's first checked journal entry removes journal-today, and another user's doesn't (task 066)", async () => {
+    const at = new Date();
+    assert.ok((await keysFor(users.me, {}, at)).includes('journal-today'));
+    await recordActivity(users.other.id, { journalEntries: 1 }, { at });
+    assert.ok((await keysFor(users.me, {}, at)).includes('journal-today'));
+    await recordActivity(users.me.id, { journalEntries: 1 }, { at });
+    assert.ok(!(await keysFor(users.me, {}, at)).includes('journal-today'));
   });
 
   test('pronunciation: the last 5 completed drills, newest first, only this user', async () => {

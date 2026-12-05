@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { getApiBase } from './apiBase';
 import { http } from './http';
+import type { QuestUpdate } from './questsApi';
 
 export type UserAccountRow = {
   id: number;
@@ -164,6 +165,10 @@ export type SubmitGameResultResponse = {
   totalXp?: number;
   level?: number;
   xpToNext?: number;
+  leveledUp?: boolean;
+  /** Quests this game advanced (task 076). `xpAwarded` is the game's XP only. */
+  quests?: QuestUpdate[];
+  questXpAwarded?: number;
   newBadges?: Array<{
     id: number;
     name: string;

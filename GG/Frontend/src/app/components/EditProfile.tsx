@@ -23,104 +23,21 @@ import {
 } from '@/api/matchmakingProfileApi';
 import { PROFILE_INTEREST_OPTIONS } from '../constants/profileInterests';
 import { genderLabel } from '../constants/genderLabels';
+import {
+  NativeLanguageOptions,
+  TargetLanguageOptions,
+  TargetLanguageProficiencyOptions,
+  GenderOptions,
+  ProfessionOptions,
+  ZodiacOptions,
+  TimeZoneOptions,
+  MBTIOptions,
+  VisibilityOptions,
+  LearningGoalOptions,
+  CommunicationStyleOptions,
+  optionLabel,
+} from '../constants/profileOptions';
 import { PreferredPartnerGenderSelect } from './PreferredPartnerGenderSelect';
-
-// ─── Option lists ─────────────────────────────────────────────────────────────
-
-const NativeLanguageOptions = [
-  { value: 'English', label: 'English' },
-  { value: 'Korean', label: 'Korean' },
-];
-
-const TargetLanguageOptions = [
-  { value: 'English', label: 'English' },
-  { value: 'Korean', label: 'Korean' },
-];
-
-const TargetLanguageProficiencyOptions = [
-  { value: 'Beginner', label: 'Beginner' },
-  { value: 'Elementary', label: 'Elementary' },
-  { value: 'Intermediate', label: 'Intermediate' },
-  { value: 'Proficient', label: 'Proficient' },
-  { value: 'Fluent', label: 'Fluent' },
-];
-
-const GenderOptions = [
-  { value: 'Male', label: 'Male' },
-  { value: 'Female', label: 'Female' },
-  { value: 'Other', label: 'Other' },
-];
-
-const ProfessionOptions = [
-  { value: 'Student', label: 'Student' },
-  { value: 'Education', label: 'Education' },
-  { value: 'Engineering', label: 'Engineering' },
-  { value: 'Retail', label: 'Retail' },
-  { value: 'Finance', label: 'Finance' },
-  { value: 'Law', label: 'Law' },
-  { value: 'Medicine', label: 'Medicine' },
-  { value: 'Scientist', label: 'Scientist' },
-];
-
-const ZodiacOptions = [
-  { value: 'Aries', label: 'Aries' },
-  { value: 'Taurus', label: 'Taurus' },
-  { value: 'Gemini', label: 'Gemini' },
-  { value: 'Cancer', label: 'Cancer' },
-  { value: 'Leo', label: 'Leo' },
-  { value: 'Virgo', label: 'Virgo' },
-  { value: 'Libra', label: 'Libra' },
-  { value: 'Scorpio', label: 'Scorpio' },
-  { value: 'Sagittarius', label: 'Sagittarius' },
-  { value: 'Capricorn', label: 'Capricorn' },
-  { value: 'Aquarius', label: 'Aquarius' },
-  { value: 'Pisces', label: 'Pisces' },
-];
-
-const TimeZoneOptions = [
-  { value: 'UTC', label: 'UTC' },
-  { value: 'America/New_York', label: 'Eastern (New York)' },
-  { value: 'America/Chicago', label: 'Central (Chicago)' },
-  { value: 'America/Denver', label: 'Mountain (Denver)' },
-  { value: 'America/Los_Angeles', label: 'Pacific (LA)' },
-  { value: 'Europe/London', label: 'London' },
-  { value: 'Europe/Paris', label: 'Paris' },
-  { value: 'Asia/Seoul', label: 'Seoul' },
-  { value: 'Asia/Tokyo', label: 'Tokyo' },
-];
-
-const MBTIOptions = [
-  { value: 'INTJ', label: 'INTJ' }, { value: 'INTP', label: 'INTP' },
-  { value: 'ENTJ', label: 'ENTJ' }, { value: 'ENTP', label: 'ENTP' },
-  { value: 'INFJ', label: 'INFJ' }, { value: 'INFP', label: 'INFP' },
-  { value: 'ENFJ', label: 'ENFJ' }, { value: 'ENFP', label: 'ENFP' },
-  { value: 'ISTJ', label: 'ISTJ' }, { value: 'ISFJ', label: 'ISFJ' },
-  { value: 'ESTJ', label: 'ESTJ' }, { value: 'ESFJ', label: 'ESFJ' },
-  { value: 'ISTP', label: 'ISTP' }, { value: 'ISFP', label: 'ISFP' },
-  { value: 'ESTP', label: 'ESTP' }, { value: 'ESFP', label: 'ESFP' },
-];
-
-const VisibilityOptions = [
-  { value: 'Show', label: 'Show' },
-  { value: 'Hide', label: 'Hide' },
-];
-
-const LearningGoalOptions = [
-  { value: 'Conversational fluency', label: 'Conversational fluency' },
-  { value: 'Business/Professional', label: 'Business/Professional' },
-  { value: 'Travel preparation', label: 'Travel preparation' },
-  { value: 'Academic study', label: 'Academic study' },
-  { value: 'Cultural appreciation', label: 'Cultural appreciation' },
-  { value: 'K-pop/K-drama fan', label: 'K-pop/K-drama fan' },
-];
-
-const CommunicationStyleOptions = [
-  { value: 'Text-heavy', label: 'Text-heavy' },
-  { value: 'Voice/Video preferred', label: 'Voice/Video preferred' },
-  { value: 'Mixed', label: 'Mixed' },
-  { value: 'Casual/Fun', label: 'Casual/Fun' },
-  { value: 'Structured/Formal', label: 'Structured/Formal' },
-];
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -135,7 +52,7 @@ export function EditProfile() {
   const { userId, logout } = useAuth();
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const { t } = useLanguage();
+  const { t, applyNativeLanguage } = useLanguage();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [hasProfile, setHasProfile] = useState(false);
@@ -284,6 +201,7 @@ export function EditProfile() {
           return;
         }
         setHasProfile(true);
+        applyNativeLanguage(nativeLanguage);
         toast.success(t('Profile created', '프로필이 생성되었습니다'));
       } else {
         const res = await updateProfile({
@@ -301,6 +219,7 @@ export function EditProfile() {
           );
           return;
         }
+        applyNativeLanguage(nativeLanguage);
         toast.success(t('Profile saved', '프로필이 저장되었습니다'));
       }
 
@@ -437,7 +356,7 @@ export function EditProfile() {
                 className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue"
               >
                 {NativeLanguageOptions.map((o) => (
-                  <option key={o.value} value={o.value}>{o.label}</option>
+                  <option key={o.value} value={o.value}>{optionLabel(o, t)}</option>
                 ))}
               </select>
             </div>
@@ -451,7 +370,7 @@ export function EditProfile() {
                 className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue"
               >
                 {TargetLanguageOptions.map((o) => (
-                  <option key={o.value} value={o.value}>{o.label}</option>
+                  <option key={o.value} value={o.value}>{optionLabel(o, t)}</option>
                 ))}
               </select>
             </div>
@@ -468,7 +387,7 @@ export function EditProfile() {
               className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue"
             >
               {TargetLanguageProficiencyOptions.map((o) => (
-                <option key={o.value} value={o.value}>{o.label}</option>
+                <option key={o.value} value={o.value}>{optionLabel(o, t)}</option>
               ))}
             </select>
           </div>
@@ -519,7 +438,7 @@ export function EditProfile() {
               >
                 <option value="" disabled>{t('Select profession', '직업 선택')}</option>
                 {ProfessionOptions.map((o) => (
-                  <option key={o.value} value={o.value}>{o.label}</option>
+                  <option key={o.value} value={o.value}>{optionLabel(o, t)}</option>
                 ))}
               </select>
             </div>
@@ -543,7 +462,7 @@ export function EditProfile() {
               >
                 <option value="" disabled>{t('Select MBTI', 'MBTI 선택')}</option>
                 {MBTIOptions.map((o) => (
-                  <option key={o.value} value={o.value}>{o.label}</option>
+                  <option key={o.value} value={o.value}>{optionLabel(o, t)}</option>
                 ))}
               </select>
             </div>
@@ -558,7 +477,7 @@ export function EditProfile() {
               >
                 <option value="" disabled>{t('Select zodiac', '별자리 선택')}</option>
                 {ZodiacOptions.map((o) => (
-                  <option key={o.value} value={o.value}>{o.label}</option>
+                  <option key={o.value} value={o.value}>{optionLabel(o, t)}</option>
                 ))}
               </select>
             </div>
@@ -576,7 +495,7 @@ export function EditProfile() {
             >
               <option value="" disabled>{t('Select time zone', '시간대 선택')}</option>
               {TimeZoneOptions.map((o) => (
-                <option key={o.value} value={o.value}>{o.label}</option>
+                <option key={o.value} value={o.value}>{optionLabel(o, t)}</option>
               ))}
             </select>
           </div>
@@ -592,7 +511,7 @@ export function EditProfile() {
               className="w-full px-4 py-3 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue"
             >
               {VisibilityOptions.map((o) => (
-                <option key={o.value} value={o.value}>{o.label}</option>
+                <option key={o.value} value={o.value}>{optionLabel(o, t)}</option>
               ))}
             </select>
           </div>
@@ -609,7 +528,7 @@ export function EditProfile() {
             >
               <option value="" disabled>{t('Select learning goal', '학습 목표 선택')}</option>
               {LearningGoalOptions.map((o) => (
-                <option key={o.value} value={o.value}>{o.label}</option>
+                <option key={o.value} value={o.value}>{optionLabel(o, t)}</option>
               ))}
             </select>
           </div>
@@ -626,7 +545,7 @@ export function EditProfile() {
             >
               <option value="" disabled>{t('Select communication style', '소통 방식 선택')}</option>
               {CommunicationStyleOptions.map((o) => (
-                <option key={o.value} value={o.value}>{o.label}</option>
+                <option key={o.value} value={o.value}>{optionLabel(o, t)}</option>
               ))}
             </select>
           </div>

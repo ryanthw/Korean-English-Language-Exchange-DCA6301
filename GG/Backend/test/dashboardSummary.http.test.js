@@ -127,13 +127,15 @@ describe('GET /api/dashboard/summary', () => {
       assert.ok(body.trends.points.every((p) => p.xpEarned === 0 && p.activities === 0));
       // A new user still gets the rule cards (plan D2): the tutor is enabled and unused → tutor
       // (priority 4, ahead of find-partner), no friends → find-partner, no game today → play-today, and a quest card when the DB has an active individual quest (rule 8). With only
-      // two cards, the fill adds the closest badge, Level 2 (task 015).
+      // two cards, the fill adds the closest badge, Level 2 (task 015). No checked journal entry today →
+      // journal-today (priority 8, after a quest card by rule order, before play-today; task 066).
       const keys = body.recommendations.map((r) => r.key);
       const activeQuests = await db.Quest.count({ where: { isActive: true, type: 'individual' } });
       assert.equal(keys[0], 'tutor');
       assert.equal(keys[1], 'find-partner');
+      assert.equal(keys.at(-2), 'journal-today');
       assert.equal(keys.at(-1), 'play-today');
-      assert.deepEqual(keys.filter((k) => !['tutor', 'find-partner', 'play-today'].includes(k)).map((k) => k.split(':')[0]),
+      assert.deepEqual(keys.filter((k) => !['tutor', 'find-partner', 'journal-today', 'play-today'].includes(k)).map((k) => k.split(':')[0]),
         activeQuests > 0 ? ['quest'] : ['badge']);
     });
 
@@ -264,6 +266,32 @@ describe('GET /api/dashboard/summary', () => {
       const today = afterGame.trends.points.at(-1);
       assert.equal(today.date, localDateFor(new Date(), 'America/New_York')); // the user's zone
       assert.ok(today.xpEarned > 0 && today.activities >= 1);
+    });
+
+    test('the quest card opens the Quests view and is gone once its quest is done (task 076, AC2–AC4)', async () => {
+      // Seeded "First Term Match" (goal 1, lowest id) is a new user's first quest card.
+      const ftm = await db.Quest.findOne({ where: { title: 'First Term Match', type: 'individual', isActive: true } });
+      assert.ok(ftm, 'seeded First Term Match quest is missing');
+      const user = await createUser('Quester');
+      await createProfile(user);
+      const cookie = await seedSession(user.id);
+
+      const beforeGame = (await summaryFor(cookie)).body.recommendations;
+      const card = beforeGame.find((r) => r.reasonKey === 'questActive');
+      assert.equal(card?.key, `quest:${ftm.id}`);
+      assert.equal(card.action.route, `/games?view=quests&quest=${ftm.id}`);
+      assert.deepEqual(card.params, { quest: ftm.title, progress: 0, goal: ftm.goal });
+
+      const submit = await request('POST', '/api/games/submit', {
+        cookie, body: { userId: user.id, gameType: 'term-matching', score: 3, totalQuestions: 5 },
+      });
+      assert.equal(submit.status, 200, await submit.clone().text());
+
+      const afterGame = (await summaryFor(cookie)).body.recommendations;
+      assert.ok(!afterGame.some((r) => r.key === `quest:${ftm.id}`));
+      const next = afterGame.find((r) => r.reasonKey === 'questActive');
+      assert.ok(next, 'the next open quest gets the card');
+      assert.notEqual(next.key, card.key);
     });
   });
 });

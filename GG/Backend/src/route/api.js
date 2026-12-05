@@ -28,14 +28,17 @@ import postcardController from '../controller/postcardController.js';
 import callInviteRoutes from './callInviteRoutes.js';
 import dashboardRoutes from './dashboardRoutes.js';
 import tutorRoutes from './tutorRoutes.js';
+import journalRoutes from './journalRoutes.js';
 import { devOnly, self, selfAny } from '../middleware/auth.js';
 import { requireAiAllowance } from '../middleware/aiLimit.js';
+import { assistantAudioUpload } from '../middleware/assistantUpload.js';
+import { wrapAsyncRouter } from '../middleware/asyncErrors.js';
 
 // ES module equivalent of __dirname
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-let router = express.Router();
+let router = wrapAsyncRouter(express.Router());
 
 const uploadPath = path.join(__dirname, '../uploads/recordings');
 
@@ -64,21 +67,6 @@ const upload = multer({
       cb(null, true);
     } else {
       cb(new Error('Invalid file type. Only webm audio files are allowed.'));
-    }
-  }
-});
-
-const memoryStorage = multer.memoryStorage();
-
-// --- 2. Configure Multer Instance ---
-const memoryUpload = multer({ 
-  storage: memoryStorage, // <-- Key Change
-  limits: { fileSize: 100 * 1024 * 1024 }, // 100MB limit
-  fileFilter: (req, file, cb) => {
-    if (file.mimetype.startsWith('audio/') || file.mimetype.startsWith('video/')) {
-      cb(null, true);
-    } else {
-      cb(new Error('Invalid file type. Only audio/video files are allowed for recording.'));
     }
   }
 });
@@ -166,6 +154,7 @@ const initAPIRoute = (app) => {
           discoverUsers: 'GET /api/v1/discover-users?requesterId=',
           dashboard: 'GET /api/dashboard/summary?range=7d|30d|all',
           tutor: 'GET /api/tutor/scenarios, /api/tutor/sessions',
+          journal: 'GET /api/journal/today, /api/journal/entries',
           chats: 'GET /api/v1/chats/:userId',
           conversation: 'GET /api/v1/conversation/:senderId/:receiverId',
           messages: 'GET /api/v1/messages/:chatId',
@@ -183,7 +172,7 @@ const initAPIRoute = (app) => {
 
     // AI routes (chat, history, parse — unified under /ai-assistant)
     router.post('/translate', requireAiAllowance('other'), translate);
-    router.post('/ai-assistant/chat', memoryUpload.single('audioFile'), self('body.userId'), requireAiAllowance('other'), aiAssistantController.chatWithAssistant);
+    router.post('/ai-assistant/chat', assistantAudioUpload(), self('body.userId'), requireAiAllowance('other'), aiAssistantController.chatWithAssistant);
     router.post('/ai-assistant/save', self('body.userId'), aiAssistantController.saveConversation);
     router.post('/ai-assistant/load', self('body.userId'), aiAssistantController.loadConversationFromDB);
     router.post('/ai-assistant/clear', self('body.userId'), aiAssistantController.clearConversation);
@@ -202,6 +191,7 @@ const initAPIRoute = (app) => {
     app.use('/api/upload', uploadRoutes);
     app.use('/api/dashboard', dashboardRoutes);
     app.use('/api/tutor', tutorRoutes);
+    app.use('/api/journal', journalRoutes);
 
     app.use('/api/v1/call-invite', callInviteRoutes);
     return app.use('/api/v1/', router)

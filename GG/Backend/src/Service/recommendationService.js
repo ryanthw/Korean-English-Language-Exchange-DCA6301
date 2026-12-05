@@ -5,13 +5,14 @@ import db from '../models/index.js';
 import { DASHBOARD } from './gameConfig.js';
 import { localDateFor } from './localDate.js';
 import { findMatches, languageFitGroups } from './matchingService.js';
+import { questNeedsReset } from './questService.js';
 
 const HOUR_MS = 60 * 60 * 1000;
 export const MAX_CARDS = 5;
 export const MIN_CARDS = 3;
 export const MAX_KEY_LENGTH = 100;
 // Every key buildRecommendations can produce (home-dashboard.md → Recommendation keys).
-const KEY_PATTERN = /^(?:(?:meeting|say-hi|badge|quest):\d+|streak|tutor|find-partner|weak-pronunciation|play-today)$/;
+const KEY_PATTERN = /^(?:(?:meeting|say-hi|badge|quest):\d+|streak|tutor|find-partner|weak-pronunciation|play-today|journal-today)$/;
 
 const card = (key, priority, reasonKey, params, route) => ({ key, priority, reasonKey, params, action: { route } });
 
@@ -34,7 +35,7 @@ const badgeCard = (b) => card(`badge:${b.badgeId}`, 6, 'badgeClose', {
 const findPartnerCard = (name) => card('find-partner', 5, 'findPartner', name ? { name } : {}, '/discover');
 
 /**
- * The 9 rules in priority order. Each returns its candidate cards, best first;
+ * The 10 rules in priority order. Each returns its candidate cards, best first;
  * at most one per rule is shown (the first one that isn't dismissed).
  */
 const RULES = [
@@ -82,10 +83,13 @@ const RULES = [
 
   // 8. An active quest that isn't completed (closest to done first).
   (f) => (f.quests ?? []).map((q) =>
-    card(`quest:${q.questId}`, 8, 'questActive', { quest: q.title, progress: q.progress, goal: q.goal }, '/games')),
+    card(`quest:${q.questId}`, 8, 'questActive', { quest: q.title, progress: q.progress, goal: q.goal }, `/games?view=quests&quest=${q.questId}`)),
 
   // 9. No game played today.
   (f) => (!(f.today?.gamesCompleted > 0) ? [card('play-today', 9, 'playGameToday', {}, '/games')] : []),
+
+  // 10. No checked journal entry today (Writing Journal, task 066). Priority 8, so it ranks above play-today.
+  (f) => (!(f.today?.journalEntries > 0) ? [card('journal-today', 8, 'journalToday', {}, '/journal')] : []),
 ];
 
 /**
@@ -118,20 +122,14 @@ export function buildRecommendations(facts, config, now = new Date()) {
   return cards.sort((a, b) => a.priority - b.priority).slice(0, MAX_CARDS);
 }
 
-/** v5's quest reset rule (questRoutes.js → shouldReset), read-only, so this agrees with the quests page. */
-export function questNeedsReset(resetType, lastResetAt, now = new Date()) {
-  if (resetType === 'permanent' || !lastResetAt) return false;
-  const last = new Date(lastResetAt);
-  if (resetType === 'daily') return now.toDateString() !== last.toDateString();
-  if (resetType === 'weekly') return now - last >= 7 * 24 * HOUR_MS;
-  return false;
-}
+// The one quest reset rule lives in questService (task 076, D7); re-exported for this file's tests.
+export { questNeedsReset };
 
 /**
  * Active quests the user hasn't completed, closest to done first. `rows` join each active
  * individual quest with the user's progress (null columns when they have no row yet).
- * The daily reset uses the server's local date, like v5's quests page, while rule 9 uses
- * the user's time zone. Keep this in step with questRoutes.js; don't change one alone.
+ * The daily reset uses the server's local date (questService.questNeedsReset, the same rule
+ * the quests page and game submits apply), while rule 9 uses the user's time zone.
  */
 export function openQuests(rows, now = new Date()) {
   return (rows ?? [])
@@ -222,7 +220,7 @@ export async function loadFacts(userId, sections = {}, { at = new Date(), config
   const [todayRow, onlineFriends, drills, questRows, badges, dismissals, topMatchName] = await Promise.all([
     db.UserDailyActivity.findOne({
       where: { userId, activityDate: today },
-      attributes: ['gamesCompleted', 'tutorSessions'],
+      attributes: ['gamesCompleted', 'tutorSessions', 'journalEntries'],
       raw: true,
     }),
     findOnlineFriends(userId, at, config),
@@ -258,7 +256,7 @@ export async function loadFacts(userId, sections = {}, { at = new Date(), config
     friendsCount,
     topMatchName,
     onlineFriends: onlineFriends.map(({ id, firstName }) => ({ id, firstName })),
-    today: todayRow ?? { gamesCompleted: 0, tutorSessions: 0 },
+    today: todayRow ?? { gamesCompleted: 0, tutorSessions: 0, journalEntries: 0 },
     nextBadges: nextBadges.map((b) => ({ ...b, criteriaType: criteria.get(b.badgeId) ?? '' })),
     recentDrillScores: drills.map((d) => d.score),
     quests: openQuests(questRows, at),

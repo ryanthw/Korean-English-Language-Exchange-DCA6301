@@ -4,8 +4,9 @@ import { CHALLENGE_XP_BONUS, xpForLevel } from '../Service/gameConfig.js';
 import { recordActivity } from '../Service/dailyActivityService.js';
 import { recordEvent } from '../Service/activityFeedService.js';
 import { self } from '../middleware/auth.js';
+import { wrapAsyncRouter } from '../middleware/asyncErrors.js';
 
-const router = express.Router();
+const router = wrapAsyncRouter(express.Router());
 
 async function awardXp(userId, xpAmount) {
   const user = await db.UserAccount.findByPk(userId);
@@ -43,7 +44,7 @@ async function getFriendOptions(userId) {
   const { QueryTypes } = db.Sequelize;
   return db.sequelize.query(
     `
-      SELECT DISTINCT u.id, u.firstName, u.lastName, u.email
+      SELECT DISTINCT u.id, u.firstName, u.lastName
       FROM FriendsModel f
       JOIN useraccount u ON (u.id = f.user2_ID AND f.user1_ID = :userId)
                        OR (u.id = f.user1_ID AND f.user2_ID = :userId)
@@ -64,7 +65,6 @@ router.get('/friends/:userId', self('params.userId'), async (req, res) => {
     const options = friends.map((f) => ({
       id: f.id,
       label: `${f.firstName || ''} ${f.lastName || ''}`.trim() || `User #${f.id}`,
-      email: f.email || null,
     }));
 
     return res.status(200).json({ friends: options });

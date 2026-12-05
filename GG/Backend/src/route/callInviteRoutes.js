@@ -3,8 +3,9 @@ import { Op } from 'sequelize';
 import db from '../models/index.js';
 import { self } from '../middleware/auth.js';
 import { recordActivity } from '../Service/dailyActivityService.js';
+import { wrapAsyncRouter } from '../middleware/asyncErrors.js';
 
-const router = express.Router();
+const router = wrapAsyncRouter(express.Router());
 
 // Ringing invites older than this become "missed" so the callee never sees a stale ring.
 const RING_TIMEOUT_MS = 45 * 1000;

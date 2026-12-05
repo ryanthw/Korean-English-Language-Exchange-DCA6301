@@ -34,7 +34,9 @@ import {
   type TeamInviteRow,
   type TeamRow,
 } from '@/api/teamsApi';
-import { getTeamVsBoard, incrementTeamQuestProgress, type TeamVsBoard } from '@/api/questsApi';
+import { getTeamVsBoard, getUserQuests, incrementTeamQuestProgress, type QuestUpdate, type TeamVsBoard } from '@/api/questsApi';
+import { QuestList } from './games/QuestList';
+import { openQuestCount } from './games/questDisplay';
 import { getFriendsList, getFriendsLeaderboard, type FriendRow, type LeaderboardResponse } from '@/api/friendsApi';
 import {
   acceptChallengeApi,
@@ -234,7 +236,12 @@ export function Games() {
   const navigate = useNavigate();
   const { t } = useLanguage();
   const { userId } = useAuth();
-  const [view, setView] = useState<'menu' | 'solo' | 'challenge' | 'teams'>('menu');
+  const [view, setView] = useState<'menu' | 'solo' | 'challenge' | 'teams' | 'quests'>('menu');
+  // Quests view (task 076): the quest to highlight (from ?quest=<id>), the open-quest count for the
+  // menu card, and the quests the last solo game advanced (results screen).
+  const [highlightQuestId, setHighlightQuestId] = useState<number | null>(null);
+  const [openQuests, setOpenQuests] = useState<number | null>(null);
+  const [questUpdates, setQuestUpdates] = useState<QuestUpdate[]>([]);
   const [gameMode, setGameMode] = useState<'menu' | 'vocab' | 'results'>('menu');
   const [soloGameType, setSoloGameType] = useState<'vocab' | 'grammar' | 'pronunciation'>('vocab');
   const [quizTarget, setQuizTarget] = useState<QuizTarget>('Korean');
@@ -398,6 +405,17 @@ export function Games() {
   }, [loadPlayerGamePanel, view]);
 
   useEffect(() => {
+    if (view !== 'menu' || !userId) return;
+    let cancelled = false;
+    void getUserQuests(userId).then((rows) => {
+      if (!cancelled) setOpenQuests(rows === null ? null : openQuestCount(rows));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, view]);
+
+  useEffect(() => {
     const timer = window.setInterval(() => {
       void loadPlayerGamePanel();
     }, 8000);
@@ -521,6 +539,12 @@ export function Games() {
     }
     if (requestedView === 'teams') {
       setView('teams');
+      return;
+    }
+    if (requestedView === 'quests') {
+      const questId = Number(searchParams.get('quest') || 0);
+      setHighlightQuestId(Number.isInteger(questId) && questId > 0 ? questId : null);
+      setView('quests');
       return;
     }
     const openBattle = searchParams.get('teamBattle');
@@ -734,16 +758,23 @@ export function Games() {
           if (result.errorCode === 0) {
             setXpEarned(result.xpAwarded ?? null);
             setNewBadges(result.newBadges ?? []);
+            const touched = result.quests ?? [];
+            setQuestUpdates(touched);
+            for (const q of touched.filter((u) => u.justCompleted)) {
+              toast.success(t(`Quest complete: ${q.title} (+${q.xpReward} XP)`, `퀘스트 완료: ${q.title} (+${q.xpReward} XP)`));
+            }
             // Refresh the sidebar stats so XP bar & badges update immediately
             void loadPlayerGamePanel();
           } else {
             // Non-fatal: still show results even if submit failed
             setXpEarned(null);
             setNewBadges([]);
+            setQuestUpdates([]);
           }
         } catch {
           setXpEarned(null);
           setNewBadges([]);
+          setQuestUpdates([]);
         } finally {
           setSubmittingResult(false);
           setGameMode('results');
@@ -766,6 +797,7 @@ export function Games() {
     setActiveTeamQuestGameType(null);
     setXpEarned(null);
     setNewBadges([]);
+    setQuestUpdates([]);
     setView('menu');
   };
 
@@ -916,6 +948,35 @@ export function Games() {
             <button
               type="button"
               onClick={() => {
+                setHighlightQuestId(null);
+                setView('quests');
+              }}
+              className="relative w-full bg-gradient-to-br from-accent-gold to-accent-gold/80 rounded-2xl p-5 sm:p-6 hover:shadow-lg transition-shadow text-left group"
+            >
+              {openQuests ? (
+                <span className="absolute top-3 right-3 min-w-[1.2rem] h-[1.2rem] px-1 rounded-full bg-card text-accent-gold text-[10px] leading-[1.2rem] text-center font-bold">
+                  {openQuests > 9 ? '9+' : openQuests}
+                </span>
+              ) : null}
+              <div className="flex items-center gap-4">
+                <div className="w-12 h-12 rounded-xl bg-accent-gold-foreground/15 flex items-center justify-center shrink-0">
+                  <Target className="w-6 h-6 text-accent-gold-foreground" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <h3 className="text-lg sm:text-xl font-semibold text-accent-gold-foreground mb-0.5">
+                    {t('Quests', '퀘스트')}
+                  </h3>
+                  <p className="text-sm text-accent-gold-foreground/80">
+                    {t('Complete goals and earn bonus XP', '목표를 달성하고 보너스 XP를 받으세요')}
+                  </p>
+                </div>
+                <ArrowRight className="w-5 h-5 text-accent-gold-foreground/80 group-hover:text-accent-gold-foreground transition-colors shrink-0" />
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
                 setView('solo');
                 setGameMode('menu');
               }}
@@ -1001,6 +1062,20 @@ export function Games() {
           </div>
         </motion.div>
       </div>
+    );
+  }
+
+  if (view === 'quests' && userId) {
+    return (
+      <QuestList
+        userId={userId}
+        highlightQuestId={highlightQuestId}
+        onPlay={(game) => startSoloGame(game)}
+        onBack={() => {
+          setHighlightQuestId(null);
+          setView('menu');
+        }}
+      />
     );
   }
 
@@ -2027,6 +2102,43 @@ export function Games() {
           </motion.div>
         ) : null}
  
+        {/* Quests this game advanced (task 076) */}
+        {questUpdates.length > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.2 }}
+            className="bg-card border border-border rounded-2xl p-4 mb-4 text-left"
+          >
+            <p className="text-sm font-semibold text-foreground mb-2 flex items-center gap-1.5">
+              <Target className="w-4 h-4 text-accent-gold" />
+              {t('Quest progress', '퀘스트 진행도')}
+            </p>
+            <ul className="space-y-1.5">
+              {questUpdates.map((q) => (
+                <li key={q.questId} className="flex items-center justify-between gap-3 text-sm">
+                  <span className="min-w-0 break-words text-foreground">{q.title}</span>
+                  <span className={`shrink-0 font-medium ${q.completed ? 'text-accent-green' : 'text-muted-foreground'}`}>
+                    {Math.min(q.progress, q.goal)}/{q.goal}
+                    {q.justCompleted ? ` ✓ +${q.xpReward} XP` : q.completed ? ' ✓' : ''}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <button
+              type="button"
+              onClick={() => {
+                setGameMode('menu');
+                setHighlightQuestId(null);
+                setView('quests');
+              }}
+              className="mt-3 text-xs font-semibold text-primary hover:text-primary/80"
+            >
+              {t('See all quests', '모든 퀘스트 보기')}
+            </button>
+          </motion.div>
+        )}
+
         {/* New badges */}
         {(newBadges ?? []).length > 0 && (
           <motion.div

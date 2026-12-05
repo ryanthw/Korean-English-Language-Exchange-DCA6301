@@ -1,6 +1,7 @@
 import db, { sequelize } from '../models/index.js';
 import bcrypt from 'bcryptjs';
 import { normalizeCommitmentLevel, normalizePreferredPartnerGender } from './profileValidation.js';
+import { isHidden, publicAccount } from './profilePrivacy.js';
 
 let user_id = null
 const errorMessage = "Invalid username or password!";
@@ -45,6 +46,12 @@ async function userProfileBioColumnExists() {
         return false;
     }
 }
+// Every failed login (unknown email, wrong password, row deleted mid-login) gets the same
+// errCode and message, so the response doesn't reveal which emails have accounts (D6KELE-118).
+// Response time still differs, because bcrypt only runs for a known email; registration's
+// "User already exists" also reveals it. Both stay as they are (task 085 decision).
+const loginFailure = () => ({ errCode: 1, errMessage: errorMessage });
+
 let handleUserLogin = async (email, password) => {
     let userData = {};
     let isExist = await checkUserEmail(email);
@@ -69,16 +76,13 @@ let handleUserLogin = async (email, password) => {
                 userData.loggedIn = true;
                 console.log(user_id)
             } else {
-                userData.errCode = 3;
-                userData.errMessage = errorMessage;
+                Object.assign(userData, loginFailure());
             }
         }else {
-            userData.errCode = 2;
-            userData.errMessage = errorMessage;
+            Object.assign(userData, loginFailure());
         }
     }else {
-        userData.errCode = 1;
-        userData.errMessage = errorMessage;
+        Object.assign(userData, loginFailure());
     }
     return userData;
 }
@@ -330,6 +334,23 @@ let getUserInfoById = async (userId) => {
     }
 }
 
+/**
+ * GET /api/getUser/:userId as `viewerId` may see it (task 077, D6KELE-77): the owner gets their
+ * account row without the password, anyone else only PUBLIC_ACCOUNT_FIELDS. Another user whose
+ * profile is hidden looks missing, as in getUserProfile (task 044). No UserProfile row counts as Show.
+ */
+let getUserAccountForViewer = async (userId, viewerId) => {
+    const account = await db.UserAccount.findOne({
+        where: { id: userId },
+        attributes: { exclude: ['password'] }
+    });
+    if (!account) return { status: 'notFound' };
+    if (viewerId != null && Number(viewerId) === Number(userId)) return { status: 'ok', account };
+    const profile = await db.UserProfile.findByPk(userId, { attributes: ['visibility'], raw: true });
+    if (isHidden(profile)) return { status: 'notFound' };
+    return { status: 'ok', account: publicAccount(account) };
+}
+
 let handleTranslator = async (en, ko) => {
     await db.UserTranslations.create({
         en: en,
@@ -365,6 +386,7 @@ const userService = {
     handleProfileCreation,
     handleProfileUpdate,
     getUserInfoById,
+    getUserAccountForViewer,
     handleTranslator,
     handleDataPopulation,
     handleUserLogout

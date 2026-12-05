@@ -6,12 +6,12 @@
 
 import express from 'express';
 import db from '../models/index.js';
-import { xpForLevel } from '../Service/gameConfig.js';
-import { recordActivity } from '../Service/dailyActivityService.js';
-import { recordQuestCompleted, recordTeamQuestCompleted } from '../Service/activityFeedService.js';
+import { recordTeamQuestCompleted } from '../Service/activityFeedService.js';
+import { advanceIndividualQuests, listUserQuests, questNeedsReset } from '../Service/questService.js';
 import { devOnly, self } from '../middleware/auth.js';
+import { wrapAsyncRouter } from '../middleware/asyncErrors.js';
 
-const router = express.Router();
+const router = wrapAsyncRouter(express.Router());
 
 const TEAM_BATTLE_QUEST_TEMPLATES = [
   {
@@ -52,20 +52,8 @@ async function ensureTeamBattleQuests() {
   }
 }
 
-// ── Helper: check and handle daily/weekly resets ──
-const shouldReset = (progress, resetType) => {
-  if (resetType === 'permanent' || !progress.lastResetAt) return false;
-  const now = new Date();
-  const last = new Date(progress.lastResetAt);
-  if (resetType === 'daily') {
-    return now.toDateString() !== last.toDateString();
-  }
-  if (resetType === 'weekly') {
-    const msPerWeek = 7 * 24 * 60 * 60 * 1000;
-    return (now - last) >= msPerWeek;
-  }
-  return false;
-};
+// ── Helper: check daily/weekly resets (one rule for every quest path: questService, task 076) ──
+const shouldReset = (progress, resetType) => questNeedsReset(resetType, progress.lastResetAt);
 
 // ─────────────────────────────────────────────
 // QUEST CRUD (admin-style — add/edit/remove quests)
@@ -153,45 +141,9 @@ router.delete('/:id', devOnly, async (req, res) => {
 // Returns all active quests with this user's progress attached
 router.get('/user/:userId', self('params.userId'), async (req, res) => {
   try {
-    const { userId } = req.params;
-    const quests = await db.Quest.findAll({
-      where: { isActive: true, type: 'individual' },
-    });
-
-    const results = await Promise.all(quests.map(async (quest) => {
-      let progress = await db.UserQuestProgress.findOne({
-        where: { userId, questId: quest.id },
-      });
-
-      // Create progress row if it doesn't exist yet
-      if (!progress) {
-        progress = await db.UserQuestProgress.create({
-          userId,
-          questId: quest.id,
-          progress: 0,
-          completed: false,
-          lastResetAt: new Date(),
-        });
-      }
-
-      // Handle resets for daily/weekly quests
-      if (shouldReset(progress, quest.resetType)) {
-        await progress.update({
-          progress: 0,
-          completed: false,
-          lastResetAt: new Date(),
-        });
-      }
-
-      return {
-        ...quest.toJSON(),
-        userProgress: progress.progress,
-        completed: progress.completed,
-        completedAt: progress.completedAt,
-      };
-    }));
-
-    return res.status(200).json({ quests: results });
+    // Creates missing progress rows and applies resets on read (questService, task 076).
+    const quests = await listUserQuests(Number(req.params.userId));
+    return res.status(200).json({ quests });
   } catch (err) {
     console.error('Error fetching user quests:', err?.message || err);
     return res.status(500).json({ error: 'Internal server error' });
@@ -208,58 +160,9 @@ router.post('/user/increment', self('body.userId'), async (req, res) => {
     if (!userId || !gameType) {
       return res.status(400).json({ error: 'userId and gameType are required' });
     }
-
-    // Find all individual quests matching this game type (or null = any game)
-    const { Op } = (await import('sequelize'));
-    const quests = await db.Quest.findAll({
-      where: {
-        isActive: true,
-        type: 'individual',
-        gameType: { [Op.or]: [gameType, null] },
-      },
-    });
-
-    const updated = [];
-    for (const quest of quests) {
-      let [progress] = await db.UserQuestProgress.findOrCreate({
-        where: { userId, questId: quest.id },
-        defaults: { progress: 0, completed: false, lastResetAt: new Date() },
-      });
-
-      // Skip if already completed (for permanent quests)
-      if (progress.completed && quest.resetType === 'permanent') continue;
-
-      // Handle reset if needed
-      if (shouldReset(progress, quest.resetType)) {
-        await progress.update({ progress: 0, completed: false, lastResetAt: new Date() });
-      }
-
-      const newProgress = progress.progress + 1;
-      const nowComplete = newProgress >= quest.goal;
-      const wasCompleted = progress.completed; // update() below overwrites it
-
-      await progress.update({
-        progress: newProgress,
-        completed: nowComplete,
-        completedAt: nowComplete && !wasCompleted ? new Date() : progress.completedAt,
-      });
-
-      // Award XP if just completed
-      if (nowComplete && !wasCompleted) {
-        const user = await db.UserAccount.findByPk(userId);
-        if (user) {
-          let newXp    = user.xp + quest.xpReward;
-          let newLevel = user.level;
-          while (newXp >= xpForLevel(newLevel)) { newXp -= xpForLevel(newLevel); newLevel++; }
-          await user.update({ xp: newXp, level: newLevel });
-          await recordActivity(userId, { xpEarned: quest.xpReward });
-        }
-        await recordQuestCompleted(userId, quest); // activity feed (task 022), never throws
-      }
-
-      updated.push({ questId: quest.id, progress: newProgress, completed: nowComplete });
-    }
-
+    // Same implementation as POST /api/games/submit (questService, task 076).
+    const { quests } = await advanceIndividualQuests(Number(userId), gameType);
+    const updated = quests.map(({ questId, progress, completed }) => ({ questId, progress, completed }));
     return res.status(200).json({ updated });
   } catch (err) {
     console.error('Error incrementing user quest progress:', err);

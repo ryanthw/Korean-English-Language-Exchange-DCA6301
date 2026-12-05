@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { CalendarClock, ChevronRight } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
@@ -8,6 +8,8 @@ import { Skeleton } from '../ui/skeleton';
 import { FadeIn } from '../motion/FadeIn';
 import { PRESS_CLASS } from '../motion/motionPresets';
 import { UserAvatar } from '../UserAvatar';
+import { CardIconBadge } from './CardIconBadge';
+import { NewBadgesDialog } from '../badges/NewBadgesDialog';
 import { DashboardEmptyState } from './DashboardEmptyState';
 import { useEmptyStateCopy } from './emptyStates';
 import type { PendingItem, Upcoming } from './types';
@@ -37,7 +39,9 @@ interface UpNextCardProps {
 
 export function UpNextCard({ data, loading, onChanged }: UpNextCardProps) {
   const { t, language } = useLanguage();
-  const { act, isBusy, isHandled } = useUpNextActions(onChanged);
+  const { act, isBusy, isHandled, newBadges, clearNewBadges } = useUpNextActions(onChanged);
+  // Focus lands on the card title when the badge pop-up closes; the Accept row is gone by then.
+  const titleRef = useRef<HTMLSpanElement>(null);
   const emptyCopy = useEmptyStateCopy();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -213,9 +217,20 @@ export function UpNextCard({ data, loading, onChanged }: UpNextCardProps) {
   return (
     <Card className="gap-4">
       <CardHeader className="pt-5">
-        <CardTitle className="font-semibold">{t('Up next', '다음 일정')}</CardTitle>
+        <div className="flex min-w-0 items-center gap-2">
+          <CardIconBadge icon={CalendarClock} tone="blue" />
+          <CardTitle className="font-semibold">
+            <span ref={titleRef} tabIndex={-1} className="focus:outline-none">{t('Up next', '다음 일정')}</span>
+          </CardTitle>
+        </div>
       </CardHeader>
       <CardContent className="pb-5">{loading ? body : <FadeIn>{body}</FadeIn>}</CardContent>
+      <NewBadgesDialog
+        badges={newBadges}
+        open={newBadges.length > 0}
+        onOpenChange={(open) => { if (!open) clearNewBadges(); }}
+        returnFocusRef={titleRef}
+      />
     </Card>
   );
 }

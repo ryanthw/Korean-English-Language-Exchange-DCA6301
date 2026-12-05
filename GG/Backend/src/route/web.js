@@ -3,8 +3,9 @@ import homeController from '../controller/homeController.js';
 import userController from '../controller/userController.js';
 import messageController from '../controller/messageController.js';
 import chatController from '../controller/chatController.js';
-import { requireAuth, self } from '../middleware/auth.js';
-let router = express.Router();
+import { devOnly, requireAuth, self } from '../middleware/auth.js';
+import { wrapAsyncRouter } from '../middleware/asyncErrors.js';
+let router = wrapAsyncRouter(express.Router());
 
 
 let initWebRoute = (app) => {
@@ -28,7 +29,8 @@ let initWebRoute = (app) => {
 
     // GET /api/findMatch, /api/getProfile/:id and /api/v1/user-preferences were removed in task 044 (D6KELE-73):
     // no callers, and they returned other users' whole profile rows. Partner suggestions: matchingService.findMatches.
-    router.get('/populateData', requireAuth, userController.handleDataPopulation)
+    // Creates 100 sample accounts: development only (task 082, D3).
+    router.get('/populateData', requireAuth, devOnly, userController.handleDataPopulation)
 
 
 

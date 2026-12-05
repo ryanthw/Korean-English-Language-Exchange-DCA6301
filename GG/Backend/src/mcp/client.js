@@ -3,6 +3,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { partnerMatching } from "./tools/partnerMatching.js";
 import { scheduleMeeting } from "./tools/scheduleMeeting.js";
 import { summarizePracticeSession } from "./tools/summarizePracticeSession.js";
+import { pronunciationHelp } from "./tools/pronunciation.js";
 
 let mcpClientInstance = null;
 let mcpClientPromise = null;
@@ -105,7 +106,8 @@ export async function callPronunciationHelp(audioPart, userId) {
     return await callToolWithInProcessFallback(
       "pronunciationHelp",
       args,
-      async () => ({ error: "pronunciationHelp requires MCP server in this deployment" })
+      // In process when the MCP server is off (production), like the other tools (D6KELE-125).
+      () => pronunciationHelp(args)
     );
 
   } catch (error) {

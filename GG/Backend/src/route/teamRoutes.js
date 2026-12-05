@@ -7,8 +7,9 @@ import { Op } from 'sequelize';
 import db from '../models/index.js';
 import { self } from '../middleware/auth.js';
 import { recordEvent } from '../Service/activityFeedService.js';
+import { wrapAsyncRouter } from '../middleware/asyncErrors.js';
 
-const router = express.Router();
+const router = wrapAsyncRouter(express.Router());
  
 // Generate a random 6-character invite code
 const generateInviteCode = () => {

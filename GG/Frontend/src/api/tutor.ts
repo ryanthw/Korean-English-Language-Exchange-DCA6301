@@ -19,6 +19,8 @@ export interface TutorSummary {
   proficiencyLevel?: string;
   stats?: {
     learnerMessages?: number; durationMinutes?: number; xpEarned?: number;
+    /** The session bonus inside xpEarned (task 072). Missing in recaps written before it. */
+    bonusXp?: number;
     corrections?: Partial<Record<TutorFeedbackType, number>>;
   };
   newVocabulary?: { term: string; translation: string; timesSeen?: number }[];
@@ -121,9 +123,12 @@ export const sendTutorMessage = (id: number, body: SendTutorMessageBody) =>
 export const updateSession = (id: number, body: { voiceEnabled?: boolean; saveHistory?: boolean }) =>
   http.patch(`/api/tutor/sessions/${id}`, body) as Promise<{ session: TutorSession }>;
 
-/** Completes the session with the fixed tip (no LLM call), so it doesn't return 429/503. 409 if not active. */
+/**
+ * Completes the session. 409 if not active. A completed session also returns the account level
+ * before this session's XP and after it (task 072); an abandoned one doesn't.
+ */
 export const endSession = (id: number) =>
-  http.post(`/api/tutor/sessions/${id}/end`) as Promise<{ session: TutorSession }>;
+  http.post(`/api/tutor/sessions/${id}/end`) as Promise<{ session: TutorSession; levelBefore?: number; levelAfter?: number }>;
 
 export const deleteSession = (id: number) =>
   http.delete(`/api/tutor/sessions/${id}`) as Promise<void>;

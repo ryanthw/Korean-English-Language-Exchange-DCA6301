@@ -59,6 +59,8 @@ jobs:
           cache-dependency-path: GG/Frontend/package-lock.json
       - run: npm ci --legacy-peer-deps
       - run: npm run lint
+      # Conversation starter bank rules (task 068). Blocking.
+      - run: npm run check:starters
       # Vitest unit tests for pure frontend logic (task 075). Blocking.
       - run: npm test
       # 66 pre-existing type errors in v5 code (mostly http.ts interceptor typing).

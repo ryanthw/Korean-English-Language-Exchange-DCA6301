@@ -24,8 +24,9 @@ import {
 } from './summaryDisplay';
 
 // Shown after End session (tutor-scenarios.md 5.4) and when a completed session is reopened from history.
-// The End handler (D6KELE-15) may pass `{ levelUp: { from, to } }` in router state; it is never
-// shown on a reopen, because a reload or history click has no state.
+// TutorChat's End handler passes `{ levelUp: { from, to } }` in router state when /end reports a level
+// crossed (task 072). A history click has no state. The browser keeps router state across a reload,
+// so the page reads it once and then clears it, and the banner shows only once.
 interface LocationState { levelUp?: { from: number; to: number } }
 
 export function TutorSummary() {
@@ -34,7 +35,7 @@ export function TutorSummary() {
   const location = useLocation();
   const params = useParams();
   const sessionId = Number(params.sessionId);
-  const levelUp = (location.state as LocationState | null)?.levelUp;
+  const [levelUp] = useState(() => (location.state as LocationState | null)?.levelUp);
 
   const [session, setSession] = useState<TutorSession | null>(null);
   const [loading, setLoading] = useState(true);
@@ -67,6 +68,12 @@ export function TutorSummary() {
   }, [sessionId]);
 
   useEffect(() => { void load(); }, [load]);
+
+  useEffect(() => {
+    if ((location.state as LocationState | null)?.levelUp) {
+      navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+    }
+  }, [location, navigate]);
 
   useEffect(() => {
     if (session && summaryViewState(session) === 'redirectActive') {

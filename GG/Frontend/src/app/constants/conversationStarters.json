@@ -1,0 +1,186 @@
+{
+  "_about": [
+    "Conversation starter bank shared by Chat and video calls (task 068, D6KELE-107). Validate with: npm run check:starters",
+    "Pre-generated: drafted once, offline, during development (LLM-assisted), then reviewed line by line by a team member; the Korean is reviewed by Dr. Kim before release. Nothing is generated at runtime.",
+    "Ids are stable: never rename or reuse one. The 20 v5 ids (ice-1..4, hob-1..4, food-1..4, cul-1..4, prac-1..4) are kept."
+  ],
+  "_rules": [
+    "Open-ended: not a yes/no question ('Would you rather ...' choices are fine).",
+    "Suitable for two people who just met.",
+    "At most 120 characters per language.",
+    "Natural, polite Korean (해요체). Avoid 당신.",
+    "No politics, religion, dating/romance or money, and never ask for personal data (address, school name, phone number, ...)."
+  ],
+  "categories": [
+    {
+      "id": "icebreakers",
+      "labelEn": "Icebreakers",
+      "labelKo": "대화 시작",
+      "emoji": "👋",
+      "prompts": [
+        { "id": "ice-1", "english": "Hi! Nice to meet you. How's your day going?", "korean": "안녕하세요! 만나서 반가워요. 오늘 하루 어때요?", "emoji": "😊" },
+        { "id": "ice-2", "english": "What made you want to learn this language?", "korean": "이 언어를 배우고 싶은 이유가 뭐예요?", "emoji": "💭" },
+        { "id": "ice-3", "english": "How long have you been studying, and how did you start?", "korean": "공부한 지 얼마나 됐어요? 어떻게 시작하게 됐어요?", "emoji": "📚" },
+        { "id": "ice-4", "english": "What's something you love about the place where you grew up?", "korean": "자란 곳에서 가장 좋아하는 점이 뭐예요?", "emoji": "🌍" },
+        { "id": "ice-5", "english": "What's something that made you smile this week?", "korean": "이번 주에 웃게 만든 일이 있다면 뭐예요?", "emoji": "😄" },
+        { "id": "ice-6", "english": "How would your friends describe you in three words?", "korean": "친구들이 세 단어로 표현한다면 어떤 사람이라고 할 것 같아요?", "emoji": "🤔" },
+        { "id": "ice-7", "english": "What are you looking forward to this month?", "korean": "이번 달에 가장 기대되는 일이 뭐예요?", "emoji": "📅" },
+        { "id": "ice-8", "english": "What's a small thing that always makes your day better?", "korean": "하루를 항상 기분 좋게 만들어 주는 작은 일이 뭐예요?", "emoji": "☀️" },
+        { "id": "ice-9", "english": "What are you most curious about in my country?", "korean": "저희 나라에 대해 가장 궁금한 게 뭐예요?", "emoji": "🗺️" }
+      ]
+    },
+    {
+      "id": "hobbies",
+      "labelEn": "Hobbies",
+      "labelKo": "취미",
+      "emoji": "🎨",
+      "prompts": [
+        { "id": "hob-1", "english": "What do you like to do in your free time?", "korean": "여가 시간에 뭐 하는 걸 좋아해요?", "emoji": "⏰" },
+        { "id": "hob-2", "english": "Which K-pop groups or singers do you like, and why?", "korean": "어떤 케이팝 그룹이나 가수를 좋아해요? 이유도 궁금해요.", "emoji": "🎤" },
+        { "id": "hob-3", "english": "What kind of movies do you enjoy?", "korean": "어떤 영화를 좋아해요?", "emoji": "🎬" },
+        { "id": "hob-4", "english": "What's a game you've enjoyed playing recently?", "korean": "최근에 재미있게 한 게임이 뭐예요?", "emoji": "🎮" },
+        { "id": "hob-5", "english": "What hobby would you like to try someday?", "korean": "언젠가 해 보고 싶은 취미가 뭐예요?", "emoji": "🌱" },
+        { "id": "hob-6", "english": "How did you get into your favorite hobby?", "korean": "가장 좋아하는 취미는 어떻게 시작하게 됐어요?", "emoji": "🧩" },
+        { "id": "hob-7", "english": "What's the best way to spend a rainy day?", "korean": "비 오는 날을 보내는 가장 좋은 방법이 뭐라고 생각해요?", "emoji": "🌧️" },
+        { "id": "hob-8", "english": "What kind of books or webtoons do you like to read?", "korean": "어떤 책이나 웹툰을 즐겨 읽어요?", "emoji": "📖" },
+        { "id": "hob-9", "english": "What sports or exercise do you enjoy?", "korean": "어떤 운동을 즐겨 해요?", "emoji": "⚽" }
+      ]
+    },
+    {
+      "id": "food",
+      "labelEn": "Food",
+      "labelKo": "음식",
+      "emoji": "🍜",
+      "prompts": [
+        { "id": "food-1", "english": "What's your favorite Korean dish?", "korean": "가장 좋아하는 한국 음식이 뭐예요?", "emoji": "🥘" },
+        { "id": "food-2", "english": "How well do you handle spicy food?", "korean": "매운 음식은 얼마나 잘 먹어요?", "emoji": "🌶️" },
+        { "id": "food-3", "english": "What's a dish you'd like to learn to cook?", "korean": "만드는 법을 배우고 싶은 요리가 뭐예요?", "emoji": "👩‍🍳" },
+        { "id": "food-4", "english": "What did you have for lunch today?", "korean": "오늘 점심으로 뭐 먹었어요?", "emoji": "🍱" },
+        { "id": "food-5", "english": "If you could recommend one dish for me to try, what would it be?", "korean": "꼭 먹어 봐야 할 음식을 하나 추천한다면 뭐예요?", "emoji": "🍲" },
+        { "id": "food-6", "english": "What's your go-to comfort food?", "korean": "기분이 안 좋을 때 생각나는 음식이 뭐예요?", "emoji": "🍜" },
+        { "id": "food-7", "english": "What's the most unusual food you've ever tried?", "korean": "지금까지 먹어 본 음식 중에 가장 특이한 게 뭐예요?", "emoji": "🦑" },
+        { "id": "food-8", "english": "What does a typical breakfast look like for you?", "korean": "아침은 보통 어떻게 먹어요?", "emoji": "🍳" },
+        { "id": "food-9", "english": "Which convenience store snack or drink would you recommend?", "korean": "편의점에서 추천하고 싶은 간식이나 음료가 뭐예요?", "emoji": "🏪" }
+      ]
+    },
+    {
+      "id": "culture",
+      "labelEn": "Culture & holidays",
+      "labelKo": "문화와 명절",
+      "emoji": "🌸",
+      "prompts": [
+        { "id": "cul-1", "english": "What place would you most like to visit in my country?", "korean": "저희 나라에서 가장 가 보고 싶은 곳이 어디예요?", "emoji": "✈️" },
+        { "id": "cul-2", "english": "What's a tradition from your culture that you love?", "korean": "가장 좋아하는 전통이나 풍습이 뭐예요?", "emoji": "🎎" },
+        { "id": "cul-3", "english": "What's a holiday you celebrate, and how do you spend it?", "korean": "어떤 명절을 지내요? 보통 어떻게 보내요?", "emoji": "🎉" },
+        { "id": "cul-4", "english": "What's a phrase you wish you had learned earlier?", "korean": "더 일찍 알았으면 좋았을 표현이 뭐예요?", "emoji": "💡" },
+        { "id": "cul-5", "english": "What's something about my culture that surprised you?", "korean": "저희 문화에서 놀라웠던 점이 있다면 뭐예요?", "emoji": "😮" },
+        { "id": "cul-6", "english": "How do people where you live usually celebrate birthdays?", "korean": "사는 곳에서는 보통 생일을 어떻게 축하해요?", "emoji": "🎂" },
+        { "id": "cul-7", "english": "What custom where you live might surprise a visitor?", "korean": "사는 곳에서 외국인이 놀랄 만한 문화가 뭐예요?", "emoji": "🏮" },
+        { "id": "cul-8", "english": "What's your favorite season, and what do people do then?", "korean": "가장 좋아하는 계절은 언제예요? 그때 사람들은 보통 뭘 해요?", "emoji": "🍂" },
+        { "id": "cul-9", "english": "What's a traditional game or activity you enjoyed as a child?", "korean": "어렸을 때 즐겼던 전통 놀이가 뭐예요?", "emoji": "🪁" }
+      ]
+    },
+    {
+      "id": "practice",
+      "labelEn": "Language learning",
+      "labelKo": "언어 공부",
+      "emoji": "🗣️",
+      "prompts": [
+        { "id": "prac-1", "english": "How would you introduce yourself in the language you're learning?", "korean": "배우고 있는 언어로 자기소개를 한다면 어떻게 할 거예요?", "emoji": "🤝" },
+        { "id": "prac-2", "english": "How would you like me to correct your mistakes?", "korean": "실수를 어떻게 고쳐 주면 좋겠어요?", "emoji": "✏️" },
+        { "id": "prac-3", "english": "How do you say this naturally?", "korean": "이걸 자연스럽게 어떻게 말해요?", "emoji": "💬" },
+        { "id": "prac-4", "english": "What's the hardest part of learning this language for you?", "korean": "이 언어를 배울 때 가장 어려운 점이 뭐예요?", "emoji": "🧗" },
+        { "id": "prac-5", "english": "What's your favorite word in the language you're learning?", "korean": "배우고 있는 언어에서 가장 좋아하는 단어가 뭐예요?", "emoji": "🔤" },
+        { "id": "prac-6", "english": "How do you practice when you don't have a partner?", "korean": "연습 상대가 없을 때는 어떻게 연습해요?", "emoji": "🎧" },
+        { "id": "prac-7", "english": "What's a funny mistake you've made while speaking another language?", "korean": "다른 언어로 말하다가 했던 재미있는 실수가 있다면 뭐예요?", "emoji": "😅" },
+        { "id": "prac-8", "english": "What slang or casual expressions should I know?", "korean": "알아 두면 좋은 유행어나 일상 표현이 뭐예요?", "emoji": "🆒" },
+        { "id": "prac-9", "english": "What goal do you have for your language learning this year?", "korean": "올해 언어 공부 목표가 뭐예요?", "emoji": "🎯" }
+      ]
+    },
+    {
+      "id": "travel",
+      "labelEn": "Travel",
+      "labelKo": "여행",
+      "emoji": "🧳",
+      "prompts": [
+        { "id": "trav-1", "english": "What's the best trip you've ever taken?", "korean": "지금까지 가 본 여행 중에 최고는 어디였어요?", "emoji": "🧳" },
+        { "id": "trav-2", "english": "If you could travel anywhere tomorrow, where would you go?", "korean": "내일 어디든 갈 수 있다면 어디로 가고 싶어요?", "emoji": "🌏" },
+        { "id": "trav-3", "english": "What's your ideal way to spend a vacation?", "korean": "가장 이상적인 휴가는 어떤 모습이에요?", "emoji": "🏖️" },
+        { "id": "trav-4", "english": "What's a spot near you that you'd show a visitor?", "korean": "누가 놀러 오면 꼭 보여 주고 싶은 근처 명소가 어디예요?", "emoji": "🗼" },
+        { "id": "trav-5", "english": "What's something you always pack when you travel?", "korean": "여행 갈 때 항상 챙기는 물건이 뭐예요?", "emoji": "🎒" },
+        { "id": "trav-6", "english": "What's a travel story you like to tell?", "korean": "자주 이야기하는 여행 에피소드가 있다면 뭐예요?", "emoji": "📸" },
+        { "id": "trav-7", "english": "If I visited, where would you suggest for a day trip?", "korean": "제가 놀러 간다면 당일치기로 어디를 추천해요?", "emoji": "🚗" },
+        { "id": "trav-8", "english": "What country would you love to visit someday, and why?", "korean": "언젠가 꼭 가 보고 싶은 나라가 어디예요? 이유도 궁금해요.", "emoji": "🗺️" },
+        { "id": "trav-9", "english": "How do you like to get around when you travel?", "korean": "여행할 때 주로 어떻게 이동하는 걸 좋아해요?", "emoji": "🚆" }
+      ]
+    },
+    {
+      "id": "daily-life",
+      "labelEn": "Daily life",
+      "labelKo": "일상",
+      "emoji": "🏠",
+      "prompts": [
+        { "id": "day-1", "english": "What does a usual weekday look like for you?", "korean": "평일은 보통 어떻게 보내요?", "emoji": "🗓️" },
+        { "id": "day-2", "english": "What's the first thing you do in the morning?", "korean": "아침에 일어나면 제일 먼저 뭐 해요?", "emoji": "🌅" },
+        { "id": "day-3", "english": "How do you like to relax after a long day?", "korean": "힘든 하루를 보낸 뒤에는 어떻게 쉬어요?", "emoji": "🛋️" },
+        { "id": "day-4", "english": "What's the weather like where you are today?", "korean": "오늘 그쪽 날씨는 어때요?", "emoji": "🌤️" },
+        { "id": "day-5", "english": "What's something you're trying to make a habit?", "korean": "요즘 습관으로 만들고 있는 게 뭐예요?", "emoji": "💪" },
+        { "id": "day-6", "english": "What did you do last weekend?", "korean": "지난 주말에 뭐 했어요?", "emoji": "🎈" },
+        { "id": "day-7", "english": "What are your plans for this weekend?", "korean": "이번 주말 계획이 뭐예요?", "emoji": "📝" },
+        { "id": "day-8", "english": "What app do you use the most every day?", "korean": "매일 가장 많이 쓰는 앱이 뭐예요?", "emoji": "📱" },
+        { "id": "day-9", "english": "What's your favorite time of day, and why?", "korean": "하루 중에 가장 좋아하는 시간은 언제예요? 왜요?", "emoji": "🌙" }
+      ]
+    },
+    {
+      "id": "entertainment",
+      "labelEn": "Movies, music & K-content",
+      "labelKo": "영화·음악·K-콘텐츠",
+      "emoji": "🎵",
+      "prompts": [
+        { "id": "ent-1", "english": "What's a drama or show you'd recommend?", "korean": "추천하고 싶은 드라마나 예능이 뭐예요?", "emoji": "📺" },
+        { "id": "ent-2", "english": "What song have you been listening to a lot lately?", "korean": "요즘 자주 듣는 노래가 뭐예요?", "emoji": "🎵" },
+        { "id": "ent-3", "english": "What movie could you watch again and again?", "korean": "몇 번이고 다시 볼 수 있는 영화가 뭐예요?", "emoji": "🍿" },
+        { "id": "ent-4", "english": "Which actor or singer would you love to meet?", "korean": "만나 보고 싶은 배우나 가수가 누구예요?", "emoji": "🌟" },
+        { "id": "ent-5", "english": "What's a show from your country that I should watch?", "korean": "제가 꼭 봐야 할 그 나라 드라마나 프로그램이 뭐예요?", "emoji": "🎞️" },
+        { "id": "ent-6", "english": "How do you usually find new music?", "korean": "새로운 음악은 보통 어떻게 찾아요?", "emoji": "🔎" },
+        { "id": "ent-7", "english": "What's the last movie you watched, and how was it?", "korean": "최근에 본 영화가 뭐예요? 어땠어요?", "emoji": "🎟️" },
+        { "id": "ent-8", "english": "What song do you always sing at karaoke?", "korean": "노래방에 가면 꼭 부르는 노래가 뭐예요?", "emoji": "🎙️" },
+        { "id": "ent-9", "english": "Which show or song has helped you learn the most?", "korean": "언어 공부에 가장 도움이 된 드라마나 노래가 뭐예요?", "emoji": "📼" }
+      ]
+    },
+    {
+      "id": "school-work",
+      "labelEn": "School & work",
+      "labelKo": "학교와 일",
+      "emoji": "💼",
+      "prompts": [
+        { "id": "sw-1", "english": "What are you studying or working on these days?", "korean": "요즘 어떤 공부나 일을 하고 있어요?", "emoji": "💼" },
+        { "id": "sw-2", "english": "What subject did you enjoy most in school?", "korean": "학교 다닐 때 가장 좋아했던 과목이 뭐예요?", "emoji": "📐" },
+        { "id": "sw-3", "english": "What's the best part of your day at school or work?", "korean": "학교나 직장에서 하루 중 가장 좋은 순간은 언제예요?", "emoji": "✨" },
+        { "id": "sw-4", "english": "What did you want to be when you were a child?", "korean": "어렸을 때 꿈이 뭐였어요?", "emoji": "🚀" },
+        { "id": "sw-5", "english": "How do you stay focused when you study or work?", "korean": "공부하거나 일할 때 집중하는 방법이 뭐예요?", "emoji": "🧠" },
+        { "id": "sw-6", "english": "What's a skill you'd like to learn for the future?", "korean": "앞으로를 위해 배우고 싶은 기술이 뭐예요?", "emoji": "🛠️" },
+        { "id": "sw-7", "english": "What's school life like where you live?", "korean": "사는 곳의 학교생활은 어때요?", "emoji": "🏫" },
+        { "id": "sw-8", "english": "How do you like to spend your lunch break?", "korean": "점심시간은 주로 어떻게 보내요?", "emoji": "🥪" },
+        { "id": "sw-9", "english": "What job would be fun to try for just one day?", "korean": "딱 하루만 해 보고 싶은 직업이 뭐예요?", "emoji": "🎭" }
+      ]
+    },
+    {
+      "id": "would-you-rather",
+      "labelEn": "Would you rather",
+      "labelKo": "둘 중에 고르기",
+      "emoji": "⚖️",
+      "prompts": [
+        { "id": "wyr-1", "english": "Would you rather spend a week in Seoul or in New York?", "korean": "일주일 동안 서울과 뉴욕 중에 어디에서 지내고 싶어요?", "emoji": "🏙️" },
+        { "id": "wyr-2", "english": "Would you rather speak every language or play every instrument?", "korean": "모든 언어를 하는 것과 모든 악기를 연주하는 것 중에 뭐가 더 좋아요?", "emoji": "🎻" },
+        { "id": "wyr-3", "english": "Would you rather eat only Korean food or only Western food for a month?", "korean": "한 달 동안 한식만 먹기와 양식만 먹기 중에 뭘 고를래요?", "emoji": "🍚" },
+        { "id": "wyr-4", "english": "Would you rather live by the sea or in the mountains?", "korean": "바닷가와 산속 중에 어디에서 살고 싶어요?", "emoji": "🏔️" },
+        { "id": "wyr-5", "english": "Would you rather travel to the past or to the future?", "korean": "과거와 미래 중에 어디로 여행하고 싶어요?", "emoji": "⏳" },
+        { "id": "wyr-6", "english": "Would you rather spend a day without your phone or without music?", "korean": "휴대폰 없는 하루와 음악 없는 하루 중에 뭘 고를래요?", "emoji": "📵" },
+        { "id": "wyr-7", "english": "Would you rather be a famous singer or a famous actor?", "korean": "유명한 가수와 유명한 배우 중에 뭐가 되고 싶어요?", "emoji": "🎤" },
+        { "id": "wyr-8", "english": "Would you rather always be a little too hot or a little too cold?", "korean": "항상 조금 더운 것과 조금 추운 것 중에 뭐가 나아요?", "emoji": "🌡️" },
+        { "id": "wyr-9", "english": "Would you rather learn to cook or learn to dance?", "korean": "요리 배우기와 춤 배우기 중에 뭘 해 보고 싶어요?", "emoji": "💃" }
+      ]
+    }
+  ]
+}
