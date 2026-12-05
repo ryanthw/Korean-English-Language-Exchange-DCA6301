@@ -94,3 +94,13 @@ Verification:
   - 401/403/500/503 responses, thrown errors (including a chunk-load `TypeError`), a string, `null`, `undefined`, and `{ status: 404 }` (not a route response) → `error`
 - `npm run verify`: the build succeeds and the tests pass. `tsc`: 63 errors, an identical list to `main`.
 - **Not done yet:** the manual checks above (signed in and out, EN/KO, 360 px and desktop, light and dark, a temporary `throw`). There was no browser automation in the agent's session, and the signed-in checks need the backend and a DB. They're listed as a checklist in the PR.
+
+### Manual checks (PR review, 2026-12-05)
+
+Run on `main` + this branch, scratch backend and DB, Chrome, dark theme. 360 px checked in a 360 px iframe.
+- [x] Signed out: `/friends` → `/login`, no developer screen (AC2).
+- [x] Signed in, EN, desktop: `/friends` shows "Page not found" inside the shell, with header and nav (AC1).
+- [x] Signed in, KO, 360 px: `/tutors` shows "페이지를 찾을 수 없어요" with 홈으로 가기 inside the shell, no overflow (AC1).
+- [x] A temporary `throw` in `TutorVocabulary` (not committed) shows "문제가 발생했어요" with 새로고침 / 홈으로 가기 inside the shell; the nav stays (AC3).
+- Not checked: light theme (the cards use theme tokens only) and the full-page root error card.
+
