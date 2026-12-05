@@ -25,7 +25,7 @@ In the Korean UI, `/create-profile` and `/edit-profile` showed Korean field labe
 | Languages | 영어, 한국어 |
 | Level | 초급, 초중급, 중급, 상급, 유창 |
 | Profession | 학생, 교육, 공학, 소매·유통, 금융, 법률, 의료, 과학자 |
-| Zodiac | 양자리, 황소자리, 쌍둥이자리, 게자리, 사자자리, 처녀자리, 천칭자리, 전갈자리, 사수자리, 염소자리, 물병자리, 물고기자리 |
+| Zodiac | 양자리, 황소자리, 쌍둥이자리, 게자리, 사자자리, 처녀자리, 천칭자리, 전갈자리, 궁수자리, 염소자리, 물병자리, 물고기자리 |
 | Time zone | UTC, 미국 동부 (뉴욕), 미국 중부 (시카고), 미국 산악 (덴버), 미국 서부 (LA), 런던, 파리, 서울, 도쿄 |
 | Visibility | 공개, 비공개 |
 | Learning goal | 유창한 회화, 비즈니스/업무, 여행 준비, 학업, 문화 이해, K-pop/K-드라마 팬 |

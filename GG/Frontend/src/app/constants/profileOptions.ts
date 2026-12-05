@@ -56,7 +56,7 @@ export const ZodiacOptions: ProfileOption[] = [
   { value: 'Virgo', en: 'Virgo', ko: '처녀자리' },
   { value: 'Libra', en: 'Libra', ko: '천칭자리' },
   { value: 'Scorpio', en: 'Scorpio', ko: '전갈자리' },
-  { value: 'Sagittarius', en: 'Sagittarius', ko: '사수자리' },
+  { value: 'Sagittarius', en: 'Sagittarius', ko: '궁수자리' },
   { value: 'Capricorn', en: 'Capricorn', ko: '염소자리' },
   { value: 'Aquarius', en: 'Aquarius', ko: '물병자리' },
   { value: 'Pisces', en: 'Pisces', ko: '물고기자리' },
