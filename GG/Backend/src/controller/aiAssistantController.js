@@ -3,6 +3,7 @@ import { isAiAccessAllowed } from "../Service/privacyService.js";
 import aiAssistantService from "../Service/aiAssistantService.js";
 import { recordAiOtherCall } from "../Service/tutorLimits.js";
 import { callPartnerMatching, callSummarizePracticeSession, callScheduleMeeting, callPronunciationHelp } from "../mcp/client.js";
+import { formatPronunciationReply } from "../mcp/tools/pronunciation.js";
 import dotenv from "dotenv";
 dotenv.config();
 
@@ -105,17 +106,7 @@ function formatToolResponse(toolName, result) {
   }
 
   if (toolName == "pronunciationHelp") {
-    const { success, numericalRating, qualitativeResponse } = result;
-    if (!success) {
-      return "I'm sorry, something went wrong.";
-    }
-    let output = "Output the following to the user, word for word:\n\n";
-    if (numericalRating != null) {
-      output += `Your pronunciation is rated at a ${numericalRating} out of 10\n\n`;
-    }
-
-    output += qualitativeResponse;
-    return output;
+    return formatPronunciationReply(result);
   }
 
   return `Result from ${toolName}: ${JSON.stringify(result, null, 2)}`;
