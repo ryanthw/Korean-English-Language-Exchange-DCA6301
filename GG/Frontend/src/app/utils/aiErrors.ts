@@ -23,6 +23,19 @@ export function assistantErrorText(err: unknown, t: Translate): string {
       '죄송해요! 지금은 AI 도우미가 바빠요. 잠시 후 다시 시도해 주세요.',
     );
   }
+  // Voice clips over the server's limit (10 MB; task 090) or not audio.
+  if (status === 413 || code === 'FILE_TOO_LARGE') {
+    return t(
+      'Sorry! That voice message is too long. Please send a shorter one.',
+      '죄송해요! 음성 메시지가 너무 길어요. 더 짧게 보내 주세요.',
+    );
+  }
+  if (code === 'INVALID_FILE_TYPE' || code === 'INVALID_UPLOAD') {
+    return t(
+      "Sorry! That recording couldn't be sent. Please try recording again.",
+      '죄송해요! 녹음을 보낼 수 없었어요. 다시 녹음해 주세요.',
+    );
+  }
   if (status === 503) {
     return t(
       "Sorry! The AI assistant isn't available right now. Please try again later.",

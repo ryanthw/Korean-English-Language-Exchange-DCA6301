@@ -31,6 +31,7 @@ import tutorRoutes from './tutorRoutes.js';
 import journalRoutes from './journalRoutes.js';
 import { devOnly, self, selfAny } from '../middleware/auth.js';
 import { requireAiAllowance } from '../middleware/aiLimit.js';
+import { assistantAudioUpload } from '../middleware/assistantUpload.js';
 import { wrapAsyncRouter } from '../middleware/asyncErrors.js';
 
 // ES module equivalent of __dirname
@@ -66,21 +67,6 @@ const upload = multer({
       cb(null, true);
     } else {
       cb(new Error('Invalid file type. Only webm audio files are allowed.'));
-    }
-  }
-});
-
-const memoryStorage = multer.memoryStorage();
-
-// --- 2. Configure Multer Instance ---
-const memoryUpload = multer({ 
-  storage: memoryStorage, // <-- Key Change
-  limits: { fileSize: 100 * 1024 * 1024 }, // 100MB limit
-  fileFilter: (req, file, cb) => {
-    if (file.mimetype.startsWith('audio/') || file.mimetype.startsWith('video/')) {
-      cb(null, true);
-    } else {
-      cb(new Error('Invalid file type. Only audio/video files are allowed for recording.'));
     }
   }
 });
@@ -186,7 +172,7 @@ const initAPIRoute = (app) => {
 
     // AI routes (chat, history, parse — unified under /ai-assistant)
     router.post('/translate', requireAiAllowance('other'), translate);
-    router.post('/ai-assistant/chat', memoryUpload.single('audioFile'), self('body.userId'), requireAiAllowance('other'), aiAssistantController.chatWithAssistant);
+    router.post('/ai-assistant/chat', assistantAudioUpload(), self('body.userId'), requireAiAllowance('other'), aiAssistantController.chatWithAssistant);
     router.post('/ai-assistant/save', self('body.userId'), aiAssistantController.saveConversation);
     router.post('/ai-assistant/load', self('body.userId'), aiAssistantController.loadConversationFromDB);
     router.post('/ai-assistant/clear', self('body.userId'), aiAssistantController.clearConversation);
