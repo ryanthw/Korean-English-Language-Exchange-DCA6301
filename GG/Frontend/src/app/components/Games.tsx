@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { motion, AnimatePresence } from 'motion/react';
 import {
@@ -49,6 +49,10 @@ import {
 } from '@/api/challengesApi';
 import { fetchUserGameStats, fetchUserProfilePayload, submitGameResult, type GameType, type SubmitGameResultResponse } from '@/api/profileApi';
 import { getUserBadges, type UserBadgeRow } from '@/api/badgesApi';
+import { Skeleton } from './ui/skeleton';
+import { EmptyState } from './ui/empty-state';
+import { ErrorBanner } from './ui/error-banner';
+import { actionErrorMessage, friendlyLoadError } from '@/lib/loadError';
 
 interface QuizQuestion {
   prompt: string;
@@ -259,8 +263,18 @@ export function Games() {
   const [showTeamModal, setShowTeamModal] = useState(false);
   const [newTeamName, setNewTeamName] = useState('');
   const [apiTeam, setApiTeam] = useState<TeamRow | null>(null);
+  const apiTeamRef = useRef<TeamRow | null>(null);
+  apiTeamRef.current = apiTeam;
   const [myTeamRole, setMyTeamRole] = useState<string | null>(null);
   const [teamLoading, setTeamLoading] = useState(false);
+  // Friendly text per failed page-level load (task 056); each Retry re-runs its loader.
+  const [teamError, setTeamError] = useState<string | null>(null);
+  // Latest `t` and team for the polled loaders below, so a language switch doesn't refetch them.
+  const tRef = useRef(t);
+  tRef.current = t;
+  const [challengesError, setChallengesError] = useState<string | null>(null);
+  const [challengePartnersError, setChallengePartnersError] = useState<string | null>(null);
+  const [playerStatsError, setPlayerStatsError] = useState<string | null>(null);
   const [creatingTeam, setCreatingTeam] = useState(false);
   const [teamFriendPool, setTeamFriendPool] = useState<FriendRow[]>([]);
   const [teamFriendPoolLoading, setTeamFriendPoolLoading] = useState(false);
@@ -300,6 +314,7 @@ export function Games() {
       return;
     }
     setTeamLoading(true);
+    setTeamError(null);
     try {
       const res = await fetchMyTeam(userId);
       const next = res?.team ?? null;
@@ -307,9 +322,12 @@ export function Games() {
       // that depend on the team do not refetch and the page does not re-render.
       setApiTeam((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
       setMyTeamRole(res?.myRole ?? null);
-    } catch {
-      setApiTeam(null);
-      setMyTeamRole(null);
+    } catch (e) {
+      // Keep the team already on screen if a background poll fails; only report when there is none to show,
+      // so a failed load never reads as "you have no team".
+      if (!apiTeamRef.current) {
+        setTeamError(friendlyLoadError(e, tRef.current, tRef.current("We couldn't load your team.", '팀을 불러오지 못했어요.')));
+      }
     } finally {
       setTeamLoading(false);
     }
@@ -325,12 +343,15 @@ export function Games() {
       return;
     }
     setPlayerStatsLoading(true);
+    setPlayerStatsError(null);
     try {
       const [stats, badges, leaderboard] = await Promise.all([
         fetchUserGameStats(userId),
         getUserBadges(userId),
         getFriendsLeaderboard(userId),
       ]);
+      // profileApi returns null instead of throwing, so a null account/stats is a failed load (task 056).
+      if (!stats) throw new Error('stats load failed');
       setPlayerXp(typeof stats?.xp === 'number' ? stats.xp : null);
       setPlayerLevel(typeof stats?.level === 'number' ? stats.level : null);
       setPlayerXpToNext(typeof stats?.xpToNext === 'number' ? stats.xpToNext : null);
@@ -347,13 +368,14 @@ export function Games() {
             }
           : null
       );
-    } catch {
+    } catch (e) {
       setPlayerXp(null);
       setPlayerLevel(null);
       setPlayerXpToNext(null);
       setPlayerBadges([]);
       setPlayerActivity(null);
       setFriendsLeaderboard(null);
+      setPlayerStatsError(friendlyLoadError(e, tRef.current, tRef.current("We couldn't load your stats.", '통계를 불러오지 못했어요.')));
     } finally {
       setPlayerStatsLoading(false);
     }
@@ -546,6 +568,7 @@ export function Games() {
       return;
     }
     setChallengesLoading(true);
+    setChallengesError(null);
     try {
       const rows = await getChallengesForUser(userId);
       setChallenges(rows);
@@ -558,13 +581,14 @@ export function Games() {
         return false;
       }).length;
       setChallengeNotifCount(myTurns);
-    } catch {
+    } catch (e) {
       setChallenges([]);
       setChallengeNotifCount(0);
+      setChallengesError(friendlyLoadError(e, t, t("We couldn't load your challenges.", '대결을 불러오지 못했어요.')));
     } finally {
       setChallengesLoading(false);
     }
-  }, [userId]);
+  }, [userId, t]);
 
   const loadChallengePartners = useCallback(async () => {
     if (!userId) {
@@ -573,15 +597,16 @@ export function Games() {
       return;
     }
     setChallengePartnersLoading(true);
+    setChallengePartnersError(null);
     try {
       const rows = await getFriendsList(userId);
       const mapped = rows.map(friendRowToChallengePartner);
       setChallengePartners(mapped);
       setSelectedChallengePartnerId((prev) => prev ?? mapped[0]?.id ?? null);
-    } catch {
+    } catch (e) {
       setChallengePartners([]);
       setSelectedChallengePartnerId(null);
-      toast.error(t('Could not load partners', '파트너를 불러오지 못했습니다'));
+      setChallengePartnersError(friendlyLoadError(e, t, t("We couldn't load your partners.", '파트너를 불러오지 못했어요.')));
     } finally {
       setChallengePartnersLoading(false);
     }
@@ -818,9 +843,12 @@ export function Games() {
             </div>
 
             {playerStatsLoading && playerXp === null && !playerActivity ? (
-              <div className="flex justify-center py-3">
-                <Loader2 className="h-4 w-4 animate-spin text-accent-blue" />
+              <div className="mt-3 space-y-2" role="status" aria-busy="true" aria-label={t('Loading your stats…', '통계 불러오는 중…')}>
+                <Skeleton className="h-1.5 w-full" />
+                <Skeleton className="h-4 w-2/3" />
               </div>
+            ) : playerStatsError ? (
+              <ErrorBanner className="mt-3 mb-0" message={playerStatsError} onRetry={() => void loadPlayerGamePanel()} />
             ) : !userId ? (
               <p className="mt-2 text-xs text-muted-foreground">
                 {t('Sign in to see your stats.', '통계를 보려면 로그인하세요.')}
@@ -1088,9 +1116,25 @@ export function Games() {
 
           <div className="space-y-4">
             {challengesLoading ? (
-              <div className="flex justify-center py-8">
-                <Loader2 className="w-6 h-6 animate-spin text-accent-orange" />
+              <div className="space-y-3" role="status" aria-busy="true" aria-label={t('Loading challenges…', '대결 불러오는 중…')}>
+                {[0, 1].map((i) => (
+                  <div key={i} className="rounded-2xl border border-border bg-card p-4 space-y-3">
+                    <Skeleton className="h-4 w-40 max-w-full" />
+                    <Skeleton className="h-3 w-28" />
+                    <Skeleton className="h-8 w-24" />
+                  </div>
+                ))}
               </div>
+            ) : null}
+            {challengesError ? (
+              <ErrorBanner message={challengesError} onRetry={() => void loadChallenges()} />
+            ) : null}
+            {!challengesLoading && !challengesError && challenges.length === 0 ? (
+              <EmptyState
+                icon={Swords}
+                title={t('No challenges yet', '아직 대결이 없습니다')}
+                body={t('Challenge a partner to start your first match.', '파트너에게 도전해 첫 대결을 시작해 보세요.')}
+              />
             ) : null}
             {challenges.map(challenge => {
               const isChallenger = Number(challenge.challengerId) === Number(userId);
@@ -1305,9 +1349,12 @@ export function Games() {
                 </div>
                 <div className="space-y-3 mb-6">
                   {challengePartnersLoading ? (
-                    <div className="flex justify-center py-4">
-                      <Loader2 className="w-6 h-6 animate-spin text-accent-orange" />
+                    <div className="space-y-2" role="status" aria-busy="true" aria-label={t('Loading partners…', '파트너 불러오는 중…')}>
+                      <Skeleton className="h-12 w-full rounded-lg" />
+                      <Skeleton className="h-12 w-full rounded-lg" />
                     </div>
+                  ) : challengePartnersError ? (
+                    <ErrorBanner className="mb-0" message={challengePartnersError} onRetry={() => void loadChallengePartners()} />
                   ) : challengePartners.length === 0 ? (
                     <div className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground text-center">
                       {t('No accepted partners yet.', '아직 수락된 파트너가 없습니다.')}
@@ -1514,9 +1561,13 @@ export function Games() {
           </button>
 
           {teamLoading && !apiTeam ? (
-            <div className="flex justify-center py-12">
-              <Loader2 className="w-8 h-8 animate-spin text-accent-blue" />
+            <div className="space-y-3 py-4" role="status" aria-busy="true" aria-label={t('Loading your team…', '팀 불러오는 중…')}>
+              <Skeleton className="h-6 w-40" />
+              <Skeleton className="h-24 w-full rounded-2xl" />
+              <Skeleton className="h-16 w-full rounded-2xl" />
             </div>
+          ) : teamError && !apiTeam ? (
+            <ErrorBanner message={teamError} onRetry={() => void refreshTeam()} />
           ) : (
             <div className="space-y-4">
               {teamInvitesLoading ? (
@@ -1798,12 +1849,7 @@ export function Games() {
                                   });
                                   toast.success(t('Invite sent', '초대를 보냈습니다'));
                                 } catch (err: unknown) {
-                                  const ax = err as { response?: { data?: { error?: string } }; message?: string };
-                                  toast.error(
-                                    ax.response?.data?.error ||
-                                      ax.message ||
-                                      t('Could not send invite', '초대를 보내지 못했습니다')
-                                  );
+                                  toast.error(actionErrorMessage(err, t, t('Could not send invite', '초대를 보내지 못했습니다')));
                                 } finally {
                                   setInvitingFriendId(null);
                                   void loadTeamFriendPool();
@@ -1920,12 +1966,7 @@ export function Games() {
                       setShowTeamModal(false);
                       await refreshTeam();
                     } catch (err: unknown) {
-                      const ax = err as { response?: { data?: { error?: string } }; message?: string };
-                      toast.error(
-                        ax.response?.data?.error ||
-                          ax.message ||
-                          t('Could not create team', '팀을 만들 수 없습니다')
-                      );
+                      toast.error(actionErrorMessage(err, t, t('Could not create team', '팀을 만들 수 없습니다')));
                     } finally {
                       setCreatingTeam(false);
                     }
@@ -1978,12 +2019,7 @@ export function Games() {
                         setShowTeamModal(false);
                         await refreshTeam();
                       } catch (err: unknown) {
-                        const ax = err as { response?: { data?: { error?: string } }; message?: string };
-                        toast.error(
-                          ax.response?.data?.error ||
-                            ax.message ||
-                            t('Could not create team', '팀을 만들 수 없습니다')
-                        );
+                        toast.error(actionErrorMessage(err, t, t('Could not create team', '팀을 만들 수 없습니다')));
                       } finally {
                         setCreatingTeam(false);
                       }

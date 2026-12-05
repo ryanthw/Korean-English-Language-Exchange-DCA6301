@@ -22,6 +22,8 @@ export interface AIMessage {
   role: 'user' | 'assistant';
   content: string;
   timestamp: Date;
+  /** Set on an error reply to a typed message: the text to send again when the user taps Try again. */
+  retryText?: string;
 }
 
 function normalizeServerConversation(raw: unknown): AIMessage[] {
@@ -116,7 +118,9 @@ export function AIAssistantProvider({ children }: { children: ReactNode }) {
           {
             id: `a-${Date.now()}`,
             role: 'assistant',
-            content: reply || "I couldn't generate a reply. Please try again.",
+            content:
+              reply ||
+              tRef.current("I couldn't generate a reply. Please try again.", '답변을 만들지 못했어요. 다시 시도해 주세요.'),
             timestamp: new Date(),
           },
         ]);
@@ -128,6 +132,7 @@ export function AIAssistantProvider({ children }: { children: ReactNode }) {
             role: 'assistant',
             content: assistantErrorText(err, tRef.current),
             timestamp: new Date(),
+            retryText: trimmed,
           },
         ]);
       } finally {
@@ -170,7 +175,12 @@ export function AIAssistantProvider({ children }: { children: ReactNode }) {
           {
             id: `a-${Date.now()}`,
             role: 'assistant',
-            content: reply || "I couldn't process that audio. Try again or type your question.",
+            content:
+              reply ||
+              tRef.current(
+                "I couldn't process that audio. Try again or type your question.",
+                '음성을 처리하지 못했어요. 다시 시도하거나 질문을 입력해 주세요.',
+              ),
             timestamp: new Date(),
           },
         ]);

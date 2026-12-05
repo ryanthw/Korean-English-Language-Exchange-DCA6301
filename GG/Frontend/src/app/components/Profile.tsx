@@ -21,6 +21,9 @@ import {
   resolveInterestIds,
 } from '@/api/matchmakingProfileApi';
 import { PROFILE_INTEREST_OPTIONS } from '../constants/profileInterests';
+import { Skeleton } from './ui/skeleton';
+import { ErrorBanner } from './ui/error-banner';
+import { actionErrorMessage, friendlyLoadError } from '@/lib/loadError';
 
 function profilePayloadHasBioKey(profile: Record<string, unknown> | null | undefined): boolean {
   return profile != null && Object.prototype.hasOwnProperty.call(profile, 'bio');
@@ -83,6 +86,7 @@ export function Profile() {
   const { userId } = useAuth();
   const { t } = useLanguage();
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [hasProfile, setHasProfile] = useState(false);
   const [opts, setOpts] = useState<ProfileOptions | null>(null);
@@ -123,6 +127,7 @@ export function Profile() {
   const load = useCallback(async (): Promise<ProfileRow | null> => {
     if (!userId) return null;
     setLoading(true);
+    setLoadError(null);
     let profile: ProfileRow | null = null;
     try {
       const [account, profileRow, options, interestNames] = await Promise.all([
@@ -171,8 +176,7 @@ export function Profile() {
         setVisibility('Show');
       }
     } catch (e) {
-      console.error(e);
-      toast.error(t('Could not load profile', '프로필을 불러오지 못했습니다'));
+      setLoadError(friendlyLoadError(e, t, t("We couldn't load your profile.", '프로필을 불러오지 못했어요.')));
     } finally {
       setLoading(false);
     }
@@ -294,12 +298,7 @@ export function Profile() {
       navigate('/discover');
     } catch (e: unknown) {
       console.error(e);
-      const ax = e as { response?: { data?: { message?: string } }; message?: string };
-      toast.error(
-        ax.response?.data?.message ||
-          ax.message ||
-          t('Save failed', '저장 실패')
-      );
+      toast.error(actionErrorMessage(e, t, t('Save failed', '저장 실패')));
     } finally {
       setSaving(false);
     }
@@ -317,8 +316,29 @@ export function Profile() {
 
   if (loading) {
     return (
-      <div className="flex justify-center py-16">
-        <Loader2 className="w-8 h-8 animate-spin text-accent-blue" />
+      <div
+        className="max-w-2xl mx-auto p-6 space-y-4"
+        role="status"
+        aria-busy="true"
+        aria-label={t('Loading profile…', '프로필 불러오는 중…')}
+      >
+        <div className="flex items-center gap-4">
+          <Skeleton className="size-20 shrink-0 rounded-full" />
+          <Skeleton className="h-5 w-40 max-w-full" />
+        </div>
+        <Skeleton className="h-10 w-full" />
+        <Skeleton className="h-10 w-full" />
+        <Skeleton className="h-24 w-full" />
+        <Skeleton className="h-10 w-full" />
+      </div>
+    );
+  }
+
+  // No form on a failed load: a blank one could be saved over the real profile.
+  if (loadError) {
+    return (
+      <div className="max-w-md mx-auto p-6">
+        <ErrorBanner message={loadError} onRetry={() => void load()} />
       </div>
     );
   }

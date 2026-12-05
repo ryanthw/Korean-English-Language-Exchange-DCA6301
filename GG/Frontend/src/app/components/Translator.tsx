@@ -134,7 +134,16 @@ export function Translator() {
                         {t('Translating…', '번역 중…')}
                       </span>
                     ) : errorMsg ? (
-                      <span className="text-destructive">{errorMsg}</span>
+                      <span className="flex flex-col items-start gap-2 text-destructive" role="alert">
+                        <span>{errorMsg}</span>
+                        <button
+                          type="button"
+                          onClick={() => void handleTranslate()}
+                          className="text-xs font-medium underline"
+                        >
+                          {t('Try again', '다시 시도')}
+                        </button>
+                      </span>
                     ) : outputText ? (
                       outputText
                     ) : (
