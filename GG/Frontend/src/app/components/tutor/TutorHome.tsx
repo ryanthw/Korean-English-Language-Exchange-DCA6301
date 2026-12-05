@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { BookOpen, Loader2, MessageCircle, Trash2, UserRoundCog } from 'lucide-react';
+import { BookOpen, Loader2, MessageCircle, NotebookPen, Trash2, UserRoundCog } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   createTutorSession,
@@ -225,6 +225,12 @@ export function TutorHome() {
                   <Link to="/tutor/vocabulary">
                     <BookOpen className="h-4 w-4" aria-hidden />
                     {t('View vocabulary', '단어장 보기')}
+                  </Link>
+                </Button>
+                <Button asChild variant="outline" className="w-full sm:w-auto">
+                  <Link to="/journal">
+                    <NotebookPen className="h-4 w-4" aria-hidden />
+                    {t('Daily journal', '오늘의 일기')}
                   </Link>
                 </Button>
               </section>

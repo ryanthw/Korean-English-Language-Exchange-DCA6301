@@ -127,13 +127,15 @@ describe('GET /api/dashboard/summary', () => {
       assert.ok(body.trends.points.every((p) => p.xpEarned === 0 && p.activities === 0));
       // A new user still gets the rule cards (plan D2): the tutor is enabled and unused → tutor
       // (priority 4, ahead of find-partner), no friends → find-partner, no game today → play-today, and a quest card when the DB has an active individual quest (rule 8). With only
-      // two cards, the fill adds the closest badge, Level 2 (task 015).
+      // two cards, the fill adds the closest badge, Level 2 (task 015). No checked journal entry today →
+      // journal-today (priority 8, after a quest card by rule order, before play-today; task 066).
       const keys = body.recommendations.map((r) => r.key);
       const activeQuests = await db.Quest.count({ where: { isActive: true, type: 'individual' } });
       assert.equal(keys[0], 'tutor');
       assert.equal(keys[1], 'find-partner');
+      assert.equal(keys.at(-2), 'journal-today');
       assert.equal(keys.at(-1), 'play-today');
-      assert.deepEqual(keys.filter((k) => !['tutor', 'find-partner', 'play-today'].includes(k)).map((k) => k.split(':')[0]),
+      assert.deepEqual(keys.filter((k) => !['tutor', 'find-partner', 'journal-today', 'play-today'].includes(k)).map((k) => k.split(':')[0]),
         activeQuests > 0 ? ['quest'] : ['badge']);
     });
 

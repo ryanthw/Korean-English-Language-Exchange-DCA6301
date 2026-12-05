@@ -166,7 +166,7 @@ export interface PendingItem {
 
 export type RecommendationReason =
   | 'meetingSoon' | 'streakAtRisk' | 'sayHi' | 'tryTutor' | 'findPartner'
-  | 'badgeClose' | 'weakPronunciation' | 'questActive' | 'playGameToday';
+  | 'badgeClose' | 'weakPronunciation' | 'questActive' | 'playGameToday' | 'journalToday';
 export interface Recommendation {
   key: string;                         // dismissal key, see the rules table below
   priority: number;                    // 1 (most urgent) … 9
@@ -200,6 +200,7 @@ export interface ActivityItem {
 | 7 | `weakPronunciation` | `weak-pronunciation` | `score` (drill **completion** %, see below) | `/games` |
 | 8 | `questActive` | `quest:{questId}` | `quest`, `progress`, `goal` | `/games` |
 | 9 | `playGameToday` | `play-today` | none | `/games` |
+| 8 | `journalToday` | `journal-today` | none (shown until today's `UserDailyActivity.journalEntries` > 0; task 066, D6KELE-105) | `/journal` |
 
 ### Endpoints
 

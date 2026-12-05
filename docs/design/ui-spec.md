@@ -65,8 +65,8 @@ Accent and status colors are CSS variables in `src/styles/theme.css`, with light
 | Trends | Activities = green, XP = gold |
 | Up next, My profile | blue |
 | Activity feed | dot per event: social = blue, games = green, badges/quests = gold |
-| Quick links | icon in its section's color (Games green, AI Tutor purple, the rest blue) |
-| For you | neutral header; each card by `reasonKey` (`RECOMMENDATION_TONE`) |
+| Quick links | icon in its section's color (Games and Journal green, AI Tutor purple, the rest blue) |
+| For you | neutral header; each card by `reasonKey` (`RECOMMENDATION_TONE`). The journal card is green: journaling is practice (task 066) |
 
 ### Moving old pages to tokens (tasks 054 and 055)
 

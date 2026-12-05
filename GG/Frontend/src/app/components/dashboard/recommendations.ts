@@ -41,6 +41,7 @@ export const RECOMMENDATION_TONE: Record<RecommendationReason, Tone> = {
   questActive: 'gold',
   playGameToday: 'green',
   weakPronunciation: 'green',
+  journalToday: 'green', // a checked journal entry is practice (task 063)
 };
 
 const str = (v: string | number | undefined): string | null => (v === undefined || v === '' ? null : String(v));
@@ -122,6 +123,8 @@ export function buildCardCopy(rec: Recommendation, t: Translate): CardCopy | nul
     }
     case 'playGameToday':
       return { text: t('Play a game today', '오늘 게임 한 판 해 보세요'), buttonLabel: t('Play a game', '게임하기') };
+    case 'journalToday':
+      return { text: t("Write today's journal entry", '오늘의 일기를 써 보세요'), buttonLabel: t('Write', '쓰기') };
     default:
       return null;
   }

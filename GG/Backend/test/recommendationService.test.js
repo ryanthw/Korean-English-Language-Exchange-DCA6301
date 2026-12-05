@@ -20,7 +20,7 @@ const quiet = (overrides = {}) => ({
   meetings: [],
   streak: { days: 0, practicedToday: true },
   onlineFriends: [],
-  today: { gamesCompleted: 1, tutorSessions: 1 },
+  today: { gamesCompleted: 1, tutorSessions: 1, journalEntries: 1 },
   friendsCount: 3,
   nextBadges: [],
   recentDrillScores: [],
@@ -180,6 +180,33 @@ describe('rule 9: play a game today', () => {
   });
 });
 
+describe("rule 10: write today's journal (task 066)", () => {
+  test('fires with no checked journal entry today (including no activity row)', () => {
+    assert.deepEqual(find(quiet({ today: { gamesCompleted: 1, tutorSessions: 1, journalEntries: 0 } }), 'journalToday'),
+      { key: 'journal-today', priority: 8, reasonKey: 'journalToday', params: {}, action: { route: '/journal' } });
+    assert.equal(find(quiet({ today: null }), 'journalToday').key, 'journal-today');
+    assert.equal(find(quiet({ today: { gamesCompleted: 1, tutorSessions: 1 } }), 'journalToday').key, 'journal-today');
+  });
+
+  test("does not fire after the day's first checked entry, and the fill never re-adds it", () => {
+    assert.equal(find(quiet({ friendsCount: 0 }), 'journalToday'), undefined);
+    assert.ok(!keys(quiet()).includes('journal-today'));
+  });
+
+  test('can be dismissed', () => {
+    const facts = quiet({ today: { gamesCompleted: 1, tutorSessions: 1, journalEntries: 0 } });
+    assert.equal(find({ ...facts, dismissedKeys: ['journal-today'] }, 'journalToday'), undefined);
+  });
+
+  test('ranks with the quest card, above play-today', () => {
+    const facts = quiet({
+      today: { gamesCompleted: 0, tutorSessions: 1, journalEntries: 0 },
+      quests: [{ questId: 4, title: 'Play 3 games', progress: 2, goal: 3 }],
+    });
+    assert.deepEqual(keys(facts).slice(-3), ['quest:4', 'journal-today', 'play-today']);
+  });
+});
+
 describe('ranking and count', () => {
   const busy = quiet({
     meetings: [{ id: 1, partner: { id: 9, firstName: 'Minji', photo: null }, startsAt: inHours(2), endsAt: inHours(3), topic: null }],
@@ -204,7 +231,7 @@ describe('ranking and count', () => {
   });
 
   test('3–5 cards when enough rules apply', () => {
-    const three = quiet({ streak: { days: 3, practicedToday: false }, today: { gamesCompleted: 0, tutorSessions: 1 }, onlineFriends: [{ id: 3, firstName: 'A' }] });
+    const three = quiet({ streak: { days: 3, practicedToday: false }, today: { gamesCompleted: 0, tutorSessions: 1, journalEntries: 1 }, onlineFriends: [{ id: 3, firstName: 'A' }] });
     assert.equal(keys(three).length, 3);
   });
 
@@ -226,7 +253,7 @@ describe('fill below 3 cards (plan Q1)', () => {
   test('stops once there are 3 cards', () => {
     const facts = quiet({
       streak: { days: 3, practicedToday: false },
-      today: { gamesCompleted: 0, tutorSessions: 1 },
+      today: { gamesCompleted: 0, tutorSessions: 1, journalEntries: 1 },
       nextBadges: [{ badgeId: 7, name: 'Vocab Builder', progress: 1, goal: 10, criteriaType: 'term_matching_played' }],
     });
     assert.deepEqual(keys(facts), ['streak', 'badge:7', 'play-today']);
@@ -279,7 +306,7 @@ describe('openQuests', () => {
 describe('validateKey', () => {
   test('accepts every key shape the rules produce, trimmed', () => {
     for (const key of ['meeting:5', 'say-hi:31', 'badge:7', 'quest:12', 'streak', 'tutor',
-      'find-partner', 'weak-pronunciation', 'play-today']) assert.equal(validateKey(key), key);
+      'find-partner', 'weak-pronunciation', 'play-today', 'journal-today']) assert.equal(validateKey(key), key);
     assert.equal(validateKey('  streak '), 'streak');
   });
 

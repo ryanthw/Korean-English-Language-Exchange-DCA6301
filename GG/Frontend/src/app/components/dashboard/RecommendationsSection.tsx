@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { Calendar, Flame, Gamepad2, Mic, Medal, MessageCircle, Search, Sparkles, Target, X } from 'lucide-react';
+import { Calendar, Flame, Gamepad2, Mic, Medal, MessageCircle, NotebookPen, Search, Sparkles, Target, X } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { toast } from 'sonner';
@@ -35,6 +35,7 @@ const ICONS: Record<RecommendationReason, LucideIcon> = {
   weakPronunciation: Mic,
   questActive: Target,
   playGameToday: Gamepad2,
+  journalToday: NotebookPen,
 };
 
 // No more columns than cards, so 1 or 2 cards fill the row instead of leaving empty columns (AC3).
