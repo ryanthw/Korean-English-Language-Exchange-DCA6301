@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { X, ArrowRightLeft, Volume2, Loader2 } from 'lucide-react';
 import { useTranslator } from '../context/TranslatorContext';
 import { useLanguage } from '../context/LanguageContext';
-import { dailyLimitMessage, dailyLimitRetrySeconds } from '../utils/aiLimit';
+import { translateErrorText } from '../utils/aiErrors';
 
 export function Translator() {
   const { isTranslatorOpen, setIsTranslatorOpen, translateText } = useTranslator();
@@ -24,17 +24,7 @@ export function Translator() {
       const translated = await translateText(inputText, fromLang, toLang);
       setOutputText(translated);
     } catch (e: unknown) {
-      const limitSeconds = dailyLimitRetrySeconds(e);
-      if (limitSeconds !== null) {
-        setErrorMsg(dailyLimitMessage(limitSeconds, t));
-        return;
-      }
-      const err = e as { response?: { data?: { error?: string } }; message?: string };
-      setErrorMsg(
-        err.response?.data?.error ||
-          err.message ||
-          t('Translation failed', '번역에 실패했습니다')
-      );
+      setErrorMsg(translateErrorText(e, t));
     } finally {
       setTranslating(false);
     }

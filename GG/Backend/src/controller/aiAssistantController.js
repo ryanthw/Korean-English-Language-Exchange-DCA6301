@@ -26,6 +26,25 @@ function isGeminiQuotaError(err) {
   return /429|Too Many Requests|quota|free_tier|ResourceExhausted|exceeded your current quota/i.test(msg);
 }
 
+// User-facing error text. Operator details (keys, quota links, raw errors) go to the server log
+// only, never into a response (D6KELE-126, task 089).
+export const GENERIC_ERROR = "Something went wrong. Please try again.";
+export const UNAVAILABLE_ERROR = "The AI assistant isn't available right now. Please try again later.";
+export const BUSY_ERROR = "The AI assistant is busy right now. Please try again in a little while.";
+
+/** Status and body for a failed chat turn. The codes are the ones this endpoint already used. */
+export function chatErrorResponse(err) {
+  if (isGeminiKeyBlockedError(err)) {
+    console.error("[AI Assistant] Gemini rejected the API key (invalid, revoked, or reported as leaked). Create a new key at https://aistudio.google.com/apikey , set GEMINI_API_KEY on the server and restart the backend.");
+    return { status: 503, body: { code: "GEMINI_KEY_REVOKED", error: UNAVAILABLE_ERROR } };
+  }
+  if (isGeminiQuotaError(err)) {
+    console.warn("[AI Assistant] Gemini quota or rate limit exceeded. See https://ai.google.dev/gemini-api/docs/rate-limits");
+    return { status: 503, body: { code: "GEMINI_QUOTA", error: BUSY_ERROR } };
+  }
+  return { status: 500, body: { error: GENERIC_ERROR } };
+}
+
 const conversationStore = new Map();
 
 /**
@@ -299,13 +318,11 @@ export async function chatWithAssistant(req, res) {
     if (!GEMINI_KEY || GEMINI_KEY === "your_gemini_api_key_here") {
       if (!warnedMissingGeminiKey) {
         console.warn(
-          "[AI Assistant] GEMINI_API_KEY is missing or placeholder. Chat Assistant endpoints will return 503 until configured."
+          "[AI Assistant] GEMINI_API_KEY is missing or placeholder. Chat Assistant endpoints will return 503 until configured (see .env.example; get a key at https://aistudio.google.com/apikey)."
         );
         warnedMissingGeminiKey = true;
       }
-      return res.status(503).json({
-        error: "Chat Assistant is not configured. Add GEMINI_API_KEY to GG/Backend/.env (see .env.example). Get a key at https://aistudio.google.com/apikey",
-      });
+      return res.status(503).json({ code: "AI_UNAVAILABLE", error: UNAVAILABLE_ERROR });
     }
     const { message, userId, chatId } = req.body;
     console.log(req.body);
@@ -469,21 +486,8 @@ When giving longer responses, use markdown formatting for clarity: use **bold** 
     return res.json({ reply });
   } catch (err) {
     console.error("chatWithAssistant error:", err);
-    if (isGeminiKeyBlockedError(err)) {
-      return res.status(503).json({
-        code: "GEMINI_KEY_REVOKED",
-        error:
-          "The Gemini API key was rejected (invalid, revoked, or reported as leaked). Create a new key at https://aistudio.google.com/apikey , set GEMINI_API_KEY on the server, restart the backend, and never commit keys to git or expose them in the browser.",
-      });
-    }
-    if (isGeminiQuotaError(err)) {
-      return res.status(503).json({
-        code: "GEMINI_QUOTA",
-        error:
-          "Gemini API quota or rate limit was exceeded (free tier has low daily limits per model). Wait and retry, reduce chat assistant usage, set GEMINI_MODEL to another allowed model, or enable billing and higher quotas. See https://ai.google.dev/gemini-api/docs/rate-limits and https://ai.dev/rate-limit",
-      });
-    }
-    res.status(500).json({ error: err.message });
+    const { status, body } = chatErrorResponse(err);
+    return res.status(status).json(body);
   }
 }
 
@@ -528,7 +532,7 @@ export async function saveConversation(req, res) {
     return res.json({ message: "Conversation saved successfully" });
   } catch (err) {
     console.error("saveConversation error:", err);
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: GENERIC_ERROR });
   }
 }
 
@@ -551,7 +555,7 @@ export async function clearConversation(req, res) {
     return res.json({ message: "Conversation cleared" });
   } catch (err) {
     console.error("clearConversation error:", err);
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: GENERIC_ERROR });
   }
 }
 
@@ -574,7 +578,7 @@ export async function getConversation(req, res) {
     return res.json({ conversation });
   } catch (err) {
     console.error("getConversation error:", err);
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: GENERIC_ERROR });
   }
 }
 
@@ -642,8 +646,10 @@ export async function loadConversationFromDB(req, res) {
       conversation: conversation
     });
   } catch (err) {
+    // aiAssistantService throws { status: 404 } for an unknown chat id.
+    if (err?.status === 404) return res.status(404).json({ error: "AI chat not found" });
     console.error("loadConversationFromDB error:", err);
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: GENERIC_ERROR });
   }
 }
 
@@ -688,6 +694,6 @@ export async function getAllAIChats(req, res) {
     });
   } catch (err) {
     console.error("getAllAIChats error:", err);
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: GENERIC_ERROR });
   }
 }
