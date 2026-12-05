@@ -101,7 +101,7 @@ For the realistic first users, that's enough as long as usage is spread across t
 
 Gemini returns HTTP 429 `RESOURCE_EXHAUSTED` with a `QuotaFailure` naming the quota that was hit (per-minute or per-day) and a `RetryInfo` delay. The gateway should handle it like this:
 
-1. **Per-minute quota:** retry once after `RetryInfo.retryDelay` if it's short (≤ 2 s; fits the 10 s gateway timeout). Otherwise try the fallback model. If that fails too, return 429 `RATE_LIMITED` with `retryAfterSeconds` from Google.
+1. **Per-minute quota:** retry once after `RetryInfo.retryDelay` if it's short (≤ 2 s; fits the gateway's time budget, 20 s since D6KELE-124). Otherwise try the fallback model. If that fails too, return 429 `RATE_LIMITED` with `retryAfterSeconds` from Google.
 2. **Per-day quota on the primary:** switch to the fallback model.
 3. **Per-day quota on all models:** return 429 `RATE_LIMITED`. `retryAfterSeconds` is the time until **midnight Pacific** (Google's reset), not the learner's local midnight (our per-user limiter's reset). The UI can't tell "you've used your 50 today" from "the tutor is out of capacity today" unless the response says which one it is (see D1).
 

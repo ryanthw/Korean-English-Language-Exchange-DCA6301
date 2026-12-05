@@ -18,7 +18,9 @@ import { buildJournalInstruction } from './tutorPrompts.js';
 
 export const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 export const DEFAULT_FALLBACK_MODEL = 'gemini-3.1-flash-lite';
-export const TIMEOUT_MS = 10_000;
+// 20 s, not 10: the fallback model sometimes took about 15 s (2026-11-19), and the fallback is used
+// exactly when the primary is out of quota (D6KELE-124, task 087). The frontend has no timeout of its own.
+export const TIMEOUT_MS = 20_000;
 export const MAX_HISTORY_TURNS = 12;
 /** A per-minute 429 is retried on the same model only if Google asks us to wait at most this long. */
 export const MAX_QUICK_RETRY_SECONDS = 2;
