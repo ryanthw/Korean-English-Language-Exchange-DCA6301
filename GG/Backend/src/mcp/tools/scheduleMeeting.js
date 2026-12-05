@@ -19,7 +19,7 @@ export async function scheduleMeeting(args) {
   try {
     const { userId, targetUserName, preferredDay, preferredTime } = args;
 
-    console.log(`[scheduleMeeting] Called with userId: ${userId}, targetUserName: ${targetUserName}`);
+    console.log(`[scheduleMeeting] Called with userId: ${userId}`);
 
     if (!userId) {
       return {
@@ -70,7 +70,7 @@ export async function scheduleMeeting(args) {
       };
     }
 
-    console.log(`[scheduleMeeting] Found target user: ${targetUserId} (${targetUser.firstName} ${targetUser.lastName})`);
+    console.log(`[scheduleMeeting] Found target user: ${targetUserId}`);
 
     // Verify they are friends using FriendsModel
     try {
