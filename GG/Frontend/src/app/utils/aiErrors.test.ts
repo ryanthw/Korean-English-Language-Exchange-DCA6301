@@ -35,6 +35,15 @@ describe('assistantErrorText', () => {
     expect(assistantErrorText(axiosError(500, {}), ko)).toBe('죄송해요! 문제가 발생했어요. 다시 시도해 주세요.');
   });
 
+  it('a voice clip over the limit or of the wrong type gets its own message (task 090)', () => {
+    expect(assistantErrorText(axiosError(413, { code: 'FILE_TOO_LARGE', error: 'server text' }), en)).toBe('Sorry! That voice message is too long. Please send a shorter one.');
+    expect(assistantErrorText(axiosError(413, 'Payload Too Large'), ko)).toBe('죄송해요! 음성 메시지가 너무 길어요. 더 짧게 보내 주세요.');
+    for (const code of ['INVALID_FILE_TYPE', 'INVALID_UPLOAD']) {
+      expect(assistantErrorText(axiosError(400, { code, error: 'server text' }), en)).toMatch(/couldn't be sent/);
+      expect(assistantErrorText(axiosError(400, { code }), ko)).toMatch(/다시 녹음해/);
+    }
+  });
+
   it('keeps the daily-limit message for the user 429', () => {
     const err = axiosError(429, { code: 'RATE_LIMITED', scope: 'user', retryAfterSeconds: 3600 });
     expect(assistantErrorText(err, en)).toMatch(/today's AI limit/);
