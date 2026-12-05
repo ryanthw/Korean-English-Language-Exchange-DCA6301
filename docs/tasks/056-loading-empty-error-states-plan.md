@@ -139,3 +139,11 @@ Vitest is on `origin/task/075-frontend-vitest` (PR #70, open), not on `main`. Se
 | Trimmed to 1 image for background placement | 배경에는 이미지 1개만 사용할 수 있어 줄였습니다 |
 | Could not upload image | 이미지를 업로드하지 못했습니다 |
 | Loading … (skeleton screen-reader labels: partners, chat, messages, availability, meetings, postcards, profile, game profile, stats, team, challenges) | … 불러오는 중… |
+
+### Browser checks (PR review, 2026-12-05)
+
+Run on this branch merged with `main`, scratch backend and DB, Chrome, KO UI, 360 px iframes, a brand-new account.
+- Empty states: Partners ("아직 파트너가 없습니다" + 파트너 찾기), Postcards ("아직 엽서가 없습니다" + 엽서 쓰기), Discover (profile prompt). Schedule shows its grid. No horizontal scroll.
+- Errors (backend stopped): Partners, Postcards, Schedule (availability), Games profile, View profile and the Games stats panel show the friendly message with 다시 시도. With the backend back, every page loads normally.
+- **Fixed in review:** `profileApi`'s `fetchUserAccount` / `fetchUserGameStats` return `null` instead of throwing, so View profile, Games profile and the Games stats panel showed an empty page instead of the error. A `null` account or stats now counts as a failed load on those pages.
+- Not checked: EN at 360 px, light theme, slow-3G skeletons, Chat and the AI Assistant/Translator error bubbles (the latter now use `main`'s `aiErrors`, unit-tested in #99).

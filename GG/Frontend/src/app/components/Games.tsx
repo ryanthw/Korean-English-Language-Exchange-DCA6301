@@ -350,6 +350,8 @@ export function Games() {
         getUserBadges(userId),
         getFriendsLeaderboard(userId),
       ]);
+      // profileApi returns null instead of throwing, so a null account/stats is a failed load (task 056).
+      if (!stats) throw new Error('stats load failed');
       setPlayerXp(typeof stats?.xp === 'number' ? stats.xp : null);
       setPlayerLevel(typeof stats?.level === 'number' ? stats.level : null);
       setPlayerXpToNext(typeof stats?.xpToNext === 'number' ? stats.xpToNext : null);

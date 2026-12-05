@@ -67,6 +67,8 @@ export function GamesProfile() {
           fetchMyTeam(targetUserId),
         ]);
         if (cancelled) return;
+        // profileApi returns null instead of throwing, so a null account/stats is a failed load (task 056).
+        if (!account || !stats) throw new Error('game profile load failed');
 
         setName(`${account?.firstName || ''} ${account?.lastName || ''}`.trim());
         setXp(typeof stats?.xp === 'number' ? stats.xp : null);

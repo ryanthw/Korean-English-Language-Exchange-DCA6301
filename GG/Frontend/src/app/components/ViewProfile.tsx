@@ -101,6 +101,8 @@ export function ViewProfile() {
           fetchUserGameStats(userId),
           fetchUserInterestNames(userId).catch(() => [] as string[]),
         ]);
+        // profileApi returns null instead of throwing, so a null account/stats is a failed load (task 056).
+        if (!account) throw new Error('account load failed');
 
         if (account) {
           setFirstName(account.firstName || '');
