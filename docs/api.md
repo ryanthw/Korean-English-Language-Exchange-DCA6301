@@ -229,5 +229,5 @@ All three take the v5 `userId` and check it with `self()` (403 unless it's the s
 - Over limit → 429 `{ code: "RATE_LIMITED", message, retryAfterSeconds, scope }`. `scope` tells the UI which limit was hit (llm-options.md D1, approved 2026-11-03 in task 025):
   - `"user"`: the learner's own daily limit. `retryAfterSeconds` = seconds until the learner's local midnight.
   - `"service"`: the shared Gemini free-tier quota is used up on every model (LLM Gateway). `retryAfterSeconds` comes from Google: its retry delay for per-minute limits, or the seconds until **midnight Pacific** for daily limits.
-- The AI is unreachable, too slow (> 10 s), overloaded or misconfigured, or returns invalid output twice → 503 `{ code: "AI_UNAVAILABLE", message }`.
+- The AI is unreachable, too slow (> 20 s), overloaded or misconfigured, or returns invalid output twice → 503 `{ code: "AI_UNAVAILABLE", message }`.
 - Revisit the values after measuring real usage against the Gemini free-tier quota.

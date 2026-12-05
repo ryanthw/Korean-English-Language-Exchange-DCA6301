@@ -45,13 +45,13 @@ Give learners a short, daily **writing** practice that doesn't need a partner or
   - write notes and the comment in the native language (`feedbackLanguage`);
   - match the explanations to the level.
 - Nothing else is sent: no ids, names, emails or other profile fields.
-- Same structured-output schema approach (zod → `responseJsonSchema`, `feedbackItemSchema` reused, trimmed to 5), the same models, fallback, 10 s budget and error mapping as the tutor (`run()`): 429 `RATE_LIMITED` `scope: "service"`, 503 `AI_UNAVAILABLE`.
+- Same structured-output schema approach (zod → `responseJsonSchema`, `feedbackItemSchema` reused, trimmed to 5), the same models, fallback, 20 s budget and error mapping as the tutor (`run()`): 429 `RATE_LIMITED` `scope: "service"`, 503 `AI_UNAVAILABLE`.
 
 ## Non-functional requirements
 
 | Requirement | Target |
 |---|---|
-| Check latency (request → response) | Like a tutor turn: ≤ 3 s typical, 10 s gateway budget |
+| Check latency (request → response) | Like a tutor turn: ≤ 3 s typical, 20 s gateway budget |
 | Cost | Gemini free tier only. **3 checks per user per local day**, separate from the tutor's 50 messages and 20 other calls. `JournalEntry.tokenCount` records the last check for measuring real use |
 | Privacy | Only the entry text + target/native language + level reach Gemini (security.md). Entries are visible to their owner only |
 | i18n | Every UI string through `t('English', '한국어')`. Korean copy reviewed by Dr. Kim before release. `targetLanguage` is never hard-coded |

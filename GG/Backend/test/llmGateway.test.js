@@ -20,6 +20,7 @@ import {
   OPENING_TURN_TEXT,
   SUMMARY_MESSAGE_PREFIX,
   SUMMARIZE_OLDER_TURNS_LINE,
+  TIMEOUT_MS,
 } from '../src/Service/llmGateway.js';
 
 // --- Helpers ----------------------------------------------------------------------------------
@@ -299,7 +300,7 @@ describe('generateTutorTurn', () => {
   it('a short per-minute retry that would not fit in the time budget → straight to the fallback', async () => {
     let clock = 0;
     const slow429 = () => {
-      clock += 9_500; // 0.5 s left, Google asks for 1 s
+      clock += TIMEOUT_MS - 500; // 0.5 s left, Google asks for 1 s
       throw perMinuteError('1s');
     };
     const { gw, client, sleeps } = gateway([slow429, ok(validTurn)], { now: () => clock });
@@ -383,12 +384,27 @@ describe('generateTutorTurn', () => {
   it('the time budget covers retries: no attempt starts once it is spent', async () => {
     let clock = 0;
     const slowInvalid = () => {
-      clock += 10_000; // the first attempt uses the whole 10 s budget
+      clock += TIMEOUT_MS; // the first attempt uses the whole budget
       return { text: 'not json' };
     };
     const { gw, client } = gateway([slowInvalid], { now: () => clock });
     await rejectsWith(gw.generateTutorTurn(turnInput()), { code: 'AI_UNAVAILABLE' });
     assert.equal(client.calls.length, 1);
+  });
+
+  it('the default time budget is 20 s (D6KELE-124)', () => {
+    assert.equal(TIMEOUT_MS, 20_000);
+  });
+
+  it('a 12 s attempt still leaves time for the output retry (it ran out under the old 10 s budget)', async () => {
+    let clock = 0;
+    const slowInvalid = () => {
+      clock += 12_000;
+      return { text: 'not json' };
+    };
+    const { gw, client } = gateway([slowInvalid, ok(validTurn)], { now: () => clock });
+    assert.equal((await gw.generateTutorTurn(turnInput())).reply, validTurn.reply);
+    assert.equal(client.calls.length, 2);
   });
 
   it('no API key → AI_UNAVAILABLE without calling Google', async () => {
