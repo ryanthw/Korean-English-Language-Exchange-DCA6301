@@ -1,172 +1,132 @@
-# Language Exchange Matchmaker - Database Overview
+# LangMatch — Database Overview
 
-**Database:** MySQL - `languageexchangematchmaker`  
-**Generated:** March 19, 2026
+**Database:** MySQL 8, `languageexchangematchmaker` (utf8mb4) · **40 tables** · **Last updated:** December 7, 2026
 
----
+This is a map of what is stored where. For column types, constraints and the rules for changing the schema, see:
 
-## Servers Running
-
-| Service | URL | Status |
-|---------|-----|--------|
-| **Backend** | http://localhost:8080 | ✅ Running |
-| **Frontend** | http://localhost:3000 | ✅ Running |
+- [docs/data-model.md](docs/data-model.md): rules and notes per table
+- [GG/Backend/database/schema.mysql.sql](GG/Backend/database/schema.mysql.sql): SQL schema (see [Known gaps](#known-gaps))
+- [GG/Backend/src/models/](GG/Backend/src/models/): Sequelize models
 
 ---
 
-## Website Feature → Database Table
+## Feature → tables
 
-| Website Feature | Database Table |
-|-----------------|----------------|
-| **Login / Register** | useraccount |
-| **Profile (Edit Profile, Set Profile)** | useraccount, UserProfile |
-| **Find Friends** | UserProfile, UserAvailability, UserInterest, Interest |
-| **Friends List** | FriendsModel, FriendRequest |
-| **Challenges (1v1)** | **Challenge** |
-| **Games (Term Matching, Grammar Quiz, Pronunciation)** | GameSession |
-| **Badges / Achievements** | Badge, UserBadge |
-| **Quests** | Quest, UserQuestProgress, TeamQuestProgress |
-| **Teams** | Team, TeamMember, TeamInvite |
-| **Scheduler / Meetings** | MeetingModel, UserAvailability |
-| **AI Chat Assistant** | AIChats |
-| **Chat with friends** | ChatModel, MessageModel |
-| **Video call transcripts** | Transcripts |
-| **Post-video ratings** | UserRatings |
-| **Pronunciation feedback** | PronunciationRatings |
-
----
-
-## Database Tables Summary
-
-| Table | Description |
-|-------|-------------|
-| **Challenge** | 1v1 game challenges (challengerId, challengedId, gameType, status, scores) |
-| useraccount | User accounts (email, password, name, XP, level, profileImage) |
-| UserProfile | User profiles (language, age, MBTI, zodiac, interests) |
-| FriendsModel | Friend connections between users |
-| FriendRequest | Pending/accepted friend requests |
-| GameSession | Game play history (term-matching, grammar, pronunciation) |
-| Badge, UserBadge | Badge definitions + badges earned by users |
-| Quest, UserQuestProgress, TeamQuestProgress | Quests and progress |
-| Team, TeamMember, TeamInvite | Teams |
-| UserAvailability, MeetingModel | Availability + scheduled meetings |
-| UserInterest, Interest | User interests |
-| AIChats | Saved AI chat conversations |
-| ChatModel, MessageModel | Chat rooms and messages |
-| UserRatings, PronunciationRatings, Transcripts | Ratings, pronunciation feedback, transcripts |
+| Website feature | Tables |
+|---|---|
+| Login, register, sessions | `useraccount`, `Session` |
+| Profile and interests | `useraccount`, `UserProfile`, `Interest`, `UserInterest` |
+| Find friends / matching | `UserProfile`, `UserAvailability`, `UserInterest`, `Interest` |
+| Friends | `FriendRequest`, `FriendsModel` (legacy) |
+| Chat with friends | `ChatModel`, `MessageModel` |
+| Postcards | `PostcardModel`, `PostcardRecentMediaModel` |
+| Video calls and transcripts | `VideoCallInvite`, `Transcripts`, `TranscriptUsers` |
+| Scheduler / meetings | `MeetingModel`, `UserAvailability`, `MeetingCallActivity` |
+| Ratings and pronunciation feedback | `UserRatings`, `PronunciationRatings` |
+| Games and 1v1 challenges | `GameSession`, `Challenge` |
+| Badges and quests | `Badge`, `UserBadge`, `Quest`, `UserQuestProgress`, `TeamQuestProgress` |
+| Teams | `Team`, `TeamMember`, `TeamInvite`, `TeamMatch` |
+| Home dashboard | `UserDailyActivity`, `ActivityEvent`, `RecommendationDismissal` |
+| AI Tutor (text and voice) | `TutorScenario`, `TutorSession`, `TutorMessage`, `TutorVocabulary` |
+| Writing Journal | `JournalEntry` |
+| AI Assistant | `AIChats` |
+| Translations | `UserTranslations` |
 
 ---
 
-## Sample Data
+## Tables and columns
 
-### useraccount (Users)
-| id | email | firstName | lastName | xp | level |
-|----|-------|-----------|----------|-----|-------|
-| 1 | prumyantseva3@gatech.edu | Patrisiya | Rumyantseva | 9 | 1 |
-| 2 | kotokelleran@gmail.com | Patrisiya | Rumyantseva | 272 | 1 |
-| 3 | 123 | 1 | 1 | 0 | 1 |
-| 4 | kkk1 | Ko | Kelleran | 77 | 1 |
-| 5 | 3 | 1 | 2 | 0 | 1 |
+Most tables also have `createdAt` and `updatedAt`, which are left out here.
 
-### UserProfile (Sample)
-| id | native_language | target_language | age | profession | visibility |
-|----|-----------------|-----------------|-----|------------|------------|
-| 6 | Korean | Korean | 22 | Education | Show |
+### Accounts and profiles
 
-### FriendsModel (Friend Connections)
-| user1_ID | user2_ID | status |
-|----------|----------|--------|
-| 1 | 2 | accepted |
-| 1 | 4 | pending |
-| 2 | 4 | pending |
-| 3 | 4 | pending |
+| Table | Columns |
+|---|---|
+| `useraccount` | `id`, `email`, `password` (bcrypt hash), `firstName`, `lastName`, `loggedIn`, `xp`, `level`, `gameStats`, `profileImage` |
+| `UserProfile` | `id` (= `useraccount.id`), `native_language`, `target_language`, `target_language_proficiency`, `age`, `gender`, `profession`, `mbti`, `zodiac`, `default_time_zone`, `rating`, `learning_goal`, `bio`, `communication_style`, `commitment_level`, `preferred_partner_gender` (private), `visibility` |
+| `Session` | `sid`, `userId`, `expires`, `data` |
+| `Interest` | `id`, `interest_name` |
+| `UserInterest` | `user_id`, `interest_id` |
+| `UserAvailability` | `id`, `user_id`, `day_of_week`, `start_time`, `end_time` |
+| `UserRatings` | `id`, `userId`, `rating` |
+| `PronunciationRatings` | `id`, `userId`, `rating`, `time` |
+| `UserTranslations` | `en`, `ko` |
 
-### Badge (Sample - Game Achievements)
-| id | name | description | tier |
-|----|------|-------------|------|
-| 1 | First Steps | Complete your first game | bronze |
-| 2 | Getting Started | Complete 5 games | bronze |
-| 3 | Game Enthusiast | Complete 25 games | silver |
-| 4 | Game Master | Complete 100 games | gold |
-| 5 | Legendary Player | Complete 500 games | platinum |
+### Social, calls and meetings
 
-### GameSession (Sample)
-| userId | gameType | difficulty | score | xpEarned | status |
-|--------|----------|------------|-------|----------|--------|
-| 2 | term-matching | Beginner | 0 | 0 | completed |
-| 2 | grammar-quiz | Beginner | 20 | 10 | completed |
-| 2 | pronunciation-drill | Beginner | 100 | 40 | completed |
+| Table | Columns |
+|---|---|
+| `FriendRequest` | `id`, `requesterId`, `recipientId`, `pairUser1Id`, `pairUser2Id`, `status`, `respondedAt`, `lastActionBy`, `blockedUntil` |
+| `FriendsModel` | `id`, `user1_ID`, `user2_ID`, `status`, `requester_id` |
+| `ChatModel` | `id`, `senderId`, `receiverId`, `aiAccessAllowed` |
+| `MessageModel` | `id`, `chatId`, `senderId`, `text` |
+| `PostcardModel` | `id`, `senderId`, `receiverId`, `message`, `backgroundRef`, `stickerRefs`, `sentAt`, `readAt`, `imageUrls`, `imagePlacement` |
+| `PostcardRecentMediaModel` | `id`, `userId`, `assetType`, `assetRef`, `lastUsedAt` |
+| `VideoCallInvite` | `id`, `callerId`, `calleeId`, `channelId`, `status`, `respondedAt` |
+| `Transcripts` | `id`, `sessionId`, `transcript`, `aiAccess` |
+| `TranscriptUsers` | `id`, `transcriptId`, `userAccountId` |
+| `MeetingModel` | `id`, `user1_id`, `user2_id`, `day_of_week`, `start_time`, `end_time`, `topic`, `zoom_link`, `created_at`, `updated_at` |
+| `MeetingCallActivity` | `userId`, `meetingId`, `activityDate` |
 
----
+### Games, quests and teams
 
-## Key Table Schemas
+| Table | Columns |
+|---|---|
+| `GameSession` | `id`, `userId`, `gameType`, `difficulty`, `score`, `correct`, `total`, `xpEarned`, `status`, `challengeId`, `completedAt` |
+| `Challenge` | `id`, `challengerId`, `challengedId`, `gameType`, `difficulty`, `status`, `challengerScore`, `challengedScore`, `winnerId`, `completedAt` |
+| `Badge` | `id`, `name`, `description`, `icon`, `category`, `tier`, `criteriaType`, `criteriaValue`, `isActive` |
+| `UserBadge` | `id`, `userId`, `badgeId`, `earnedAt` |
+| `Quest` | `id`, `title`, `description`, `type`, `gameType`, `goal`, `xpReward`, `resetType`, `isActive` |
+| `UserQuestProgress` | `id`, `userId`, `questId`, `progress`, `completed`, `completedAt`, `lastResetAt` |
+| `TeamQuestProgress` | `id`, `teamId`, `questId`, `progress`, `completed`, `completedAt`, `lastResetAt` |
+| `Team` | `id`, `name`, `logo`, `inviteCode`, `totalXP`, `ownerID`, `teamImage` |
+| `TeamMember` | `id`, `teamId`, `userId`, `role` |
+| `TeamInvite` | `id`, `teamId`, `inviterId`, `inviteeId`, `status` |
+| `TeamMatch` | `id`, `teamAId`, `teamBId`, `status`, `startedAt`, `endedAt` |
 
-### Challenge (1v1 challenges)
-- challengerId, challengedId (user IDs)
-- gameType (term-matching, grammar-quiz, pronunciation-drill)
-- difficulty (Beginner, Intermediate, Advanced)
-- status (pending, accepted, completed, declined)
-- challengerScore, challengedScore, winnerId, completedAt
+### Home dashboard
 
-### useraccount
-- id, email, password, firstName, lastName
-- createdAt, updatedAt, loggedIn
-- gameStats (JSON), xp, level
+| Table | Columns |
+|---|---|
+| `UserDailyActivity` | `userId`, `activityDate`, `xpEarned`, `gamesCompleted`, `tutorMessages`, `tutorSessions`, `chatMessages`, `speakingSeconds`, `callMinutes`, `callsCompleted`, `aiOtherCalls`, `tutorXpEarned`, `journalChecks`, `journalEntries` |
+| `ActivityEvent` | `id`, `recipientId`, `actorId`, `eventType`, `entityType`, `entityId`, `previewText`, `isRead` |
+| `RecommendationDismissal` | `userId`, `recKey`, `dismissedUntil` |
 
-### UserProfile  
-- id, native_language, target_language, target_language_proficiency
-- age, gender, profession, mbti, zodiac
-- visibility, rating, default_time_zone
-- learning_goal, communication_style, commitment_level
+### AI Tutor, Writing Journal and AI Assistant
 
-### FriendsModel
-- user1_ID, user2_ID (composite primary key)
-- status (pending/accepted), requester_id
+| Table | Columns |
+|---|---|
+| `TutorScenario` | `id`, `slug`, `title_en`, `title_ko`, `description_en`, `description_ko`, `targetLanguage`, `difficulty`, `systemPrompt` (never sent to the browser), `isActive` |
+| `TutorSession` | `id`, `userId`, `scenarioId`, `targetLanguage`, `proficiencyLevel`, `status`, `messageCount`, `xpEarned`, `summary`, `contextSummary`, `saveHistory`, `voiceEnabled`, `startedAt`, `endedAt` |
+| `TutorMessage` | `id`, `sessionId`, `role`, `inputMode`, `content`, `speechDurationMs`, `correctedText`, `feedback`, `tokenCount` |
+| `TutorVocabulary` | `id`, `userId`, `sessionId`, `term`, `translation`, `language`, `timesSeen`, `mastered`, `lastSeenAt` |
+| `JournalEntry` | `id`, `userId`, `entryDate`, `targetLanguage`, `content`, `checkedContent`, `correctedText`, `feedback`, `overallComment`, `checkCount`, `checkedAt`, `xpAwarded`, `tokenCount`, `model` |
+| `AIChats` | `id`, `userId`, `conversation` |
 
----
-
-## Viewing the Database
-
-**Quick reference:**
-- **View all data as tables in terminal:** `bash scripts/view-database.sh`
-- **MySQL CLI:** `mysql -u root` → `USE languageexchangematchmaker;` → `SHOW TABLES;` → `SELECT * FROM useraccount;` (etc.)
-- **GUI (MySQL Workbench / VS Code):** Host: localhost, Port: 3306, User: root, Password: (empty), Database: languageexchangematchmaker
+No tutor audio is stored; speech is handled in the browser.
 
 ---
 
-### Option 1: MySQL command line
+## Known gaps
+
+`schema.mysql.sql` does not fully match the models:
+
+- Missing tables: `PostcardModel`, `PostcardRecentMediaModel`, `VideoCallInvite`, `TeamMatch` (created by `sequelize.sync()` at server startup)
+- Missing columns: `MeetingModel.topic`, `MeetingModel.zoom_link` (added by migration 23)
+- Missing key: unique (`userId`, `questId`) on `UserQuestProgress` (added by migration 18)
+- Extra column: `UserProfile.friends_list` (legacy, not in the model)
+
+---
+
+## Setup and viewing
+
+To set up a local database, follow [docs/development.md](docs/development.md) → "First-time setup".
+
 ```bash
-mysql -u root
-```
-Then in the MySQL prompt:
-```sql
-USE languageexchangematchmaker;
-SHOW TABLES;
-SELECT * FROM UserAccount;
-SELECT * FROM UserProfile;
+mysql -u root languageexchangematchmaker -e "SHOW TABLES;"
+mysql -u root languageexchangematchmaker -e "DESCRIBE TutorSession;"
 ```
 
-### Option 2: Run SQL file
-```bash
-mysql -u root languageexchangematchmaker -e "SELECT * FROM UserAccount;"
-```
+`bash scripts/view-database.sh` prints the rows of the original (v5) tables. It does not include the newer dashboard, tutor or journal tables.
 
-### Option 3: MySQL Workbench / GUI client
-- **Host:** localhost (127.0.0.1)
-- **Port:** 3306
-- **User:** root
-- **Password:** (leave empty)
-- **Database:** languageexchangematchmaker
-
-### Option 4: VS Code
-Install the "MySQL" or "Database Client" extension, then add a connection with the same credentials above.
-
----
-
-## Cleanup Script (Keep Only Patrisiya & Ko Kelleran)
-
-To remove all users except Patrisiya (id 2, with profile pic) and Ko Kelleran (id 4):
-```bash
-mysql -u root languageexchangematchmaker < scripts/cleanup-users-keep-2-and-4.sql
-```
-Or run the SQL file from MySQL Workbench.
+For a GUI client (MySQL Workbench, VS Code): host `localhost`, port `3306`, user `root`, empty password (local development only).
