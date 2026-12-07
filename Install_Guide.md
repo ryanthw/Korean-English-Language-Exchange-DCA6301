@@ -1,166 +1,283 @@
-# Install Guide — LangMatch (DCC 6118)
+# LangMatch Install Guide
 
-This guide walks a new operator through installing, building, and running LangMatch locally. The deployed instance is at https://languagematchmaker.modlangs.gatech.edu — these instructions are for self-hosting / development.
+This guide explains how to install and run LangMatch 6.0.0 on your own computer. For features and known issues, see the [README](README.md).
+
+**You do not need to install anything to use LangMatch.** Open https://languagematchmaker.modlangs.gatech.edu in a browser. To update that site, go to [section 8](#8-update-the-live-site).
+
+## Contents
+
+1. [Prerequisites](#1-prerequisites)
+2. [Download](#2-download)
+3. [Install dependent libraries](#3-install-dependent-libraries)
+4. [Set up the database](#4-set-up-the-database)
+5. [Run the application](#5-run-the-application)
+6. [Turn on AI and video calls (optional)](#6-turn-on-ai-and-video-calls-optional)
+7. [Build for production](#7-build-for-production)
+8. [Update the live site](#8-update-the-live-site)
+9. [Troubleshooting](#9-troubleshooting)
 
 ## 1. Prerequisites
 
-### Hardware
-* Any modern macOS, Linux, or Windows machine (~4 GB RAM minimum free).
-* ~2 GB free disk space (for `node_modules` of both Backend and Frontend).
+**Hardware:** a Windows, macOS, or Linux computer with about 4 GB of free memory and 2 GB of free disk space. Docker needs additional space. Voice and video calls need a microphone, and video calls also need a camera.
 
-### Software
-| Tool | Version | Link |
-|---|---|---|
-| Git | latest | https://git-scm.com/downloads |
-| Node.js + npm | 18 LTS or newer (tested on 22) | https://nodejs.org/en |
-| MySQL Server | 8.x (use the "full" installer for the easiest setup) | https://dev.mysql.com/downloads/installer/ |
-| Python 3 | 3.9+ (only if you need on-device transcription via Whisper) | https://www.python.org/downloads/ |
-| Modern browser | Chrome / Edge / Firefox | — |
+**Software:**
 
-### External accounts (optional, but several features require them)
-| Service | Used for | How to get a key |
+| Software | Version | Download |
 |---|---|---|
-| Google Gemini | AI Chat Assistant + in-site translator | https://aistudio.google.com/apikey (free tier available) |
-| Agora | In-app video calls (RTC SDK) | https://console.agora.io/ — create a project to get an App ID |
+| Git | Any recent version | https://git-scm.com/downloads |
+| Node.js (includes npm) | 22 | https://nodejs.org/en/download |
+| MySQL **or** Docker Desktop | MySQL 8 | https://dev.mysql.com/downloads/ or https://www.docker.com/products/docker-desktop/ |
+| Google Chrome | Any recent version | https://www.google.com/chrome/ |
+
+We recommend Docker because it sets up MySQL for you. Chrome is the only browser in which we tested voice.
+
+Check your installation:
+
+```bash
+git --version
+node --version     # should start with v22
+docker --version   # only if you use Docker
+```
+
+**Optional accounts:** the app runs without these, but the features listed will not work.
+
+| Account | Needed for | Get a key |
+|---|---|---|
+| Google AI Studio (free tier) | AI Tutor, Writing Journal checks, AI Assistant, translator | https://aistudio.google.com/apikey |
+| Agora | Video calls | https://console.agora.io/ |
 
 ## 2. Download
 
 ```bash
-git clone https://github.com/patrisiyarum/KoreanMatchmakingApp-DCC-6118-.git
-cd KoreanMatchmakingApp-DCC-6118-/GG
+git clone https://github.com/ryanthw/Korean-English-Language-Exchange-DCA6301.git
+cd Korean-English-Language-Exchange-DCA6301
 ```
 
-All commands below assume you are inside `KoreanMatchmakingApp-DCC-6118-/GG`.
+If GitHub says the repository is not found, it is private. Ask the repository owner to give your GitHub account access.
 
-## 3. Install Dependencies
+This folder is called the **project folder** below. Each section starts from it.
 
-### Backend
+## 3. Install dependent libraries
+
+npm downloads every third-party library the app needs.
+
+**Backend:**
+
 ```bash
-cd Backend
-npm install
-# Optional — only if you want local Whisper transcription:
-python install_whisper.py            # macOS / Linux
-python install_whisper_windows.py    # Windows
+cd GG/Backend
+npm ci
 ```
 
-### Frontend
+**Frontend**, from the project folder:
+
 ```bash
-cd ../Frontend
-npm install --legacy-peer-deps
+cd GG/Frontend
+npm ci --legacy-peer-deps
 ```
 
-### Socket.io chat server
-```bash
-cd ../socket
-npm install
-```
+Warnings are normal. Do not run `npm audit fix --force`, because it can install incompatible versions.
 
-## 4. Configure the Database
+## 4. Set up the database
 
-1. Start MySQL and connect as root.
-2. Create an empty schema named exactly `languageexchangematchmaker`:
-   ```sql
-   CREATE SCHEMA languageexchangematchmaker;
-   ```
-3. Either set your MySQL root password to empty (`SET PASSWORD FOR 'root'@'localhost' = '';`) **or** edit `GG/Backend/src/config/sequelize.config.cjs` and put your password where the value is `null`.
-> **Note (Fall 2026):** migrations currently fail on an *empty* database (ordering bug; see `docs/development.md` → Known issues). Import `database-import-all-in-one.sql` (step 5) **before** running step 4.
+> **Warning:** the import in step 2 deletes and recreates LangMatch tables. Never run it on the live database or on one whose data you need.
 
-4. Run the migrations:
-   ```bash
-   cd GG/Backend
-   npx sequelize-cli db:migrate --config src/config/sequelize.config.cjs
-   ```
-5. *(Optional)* Seed sample data:
-   ```bash
-   cat ../../database-import-all-in-one.sql | mysql -u root languageexchangematchmaker
-   ```
+### Step 1: Create the settings file
 
-## 5. Configure Environment Variables
+From the project folder:
 
 ```bash
 cd GG/Backend
 cp .env.example .env
 ```
 
-Open `.env` and set:
-* `SESSION_SECRET` — a long random string that signs the login cookie (required in production; generate one with `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`).
-* `GEMINI_API_KEY` — your Google AI Studio key (required for AI Chat + translator).
-* `AGORA_APP_ID` — your Agora project App ID (required for video calls).
-* *(Optional)* `AGORA_APP_CERTIFICATE` — required only if your Agora project enforces token-based authentication.
-* *(Optional)* `GEMINI_MODEL` — override the default `gemini-2.5-flash-lite`.
-* *(Optional)* `PORT` — backend port (defaults to `8080`).
+In the Windows Command Prompt, use `copy .env.example .env`.
 
-The Frontend reads its API base from `GG/Frontend/public/config.js`. Leaving `API_BASE_URL: ''` lets the dev server proxy `/api` to the backend automatically (no edit needed for local dev).
+The default settings work with Docker. If you use your own MySQL, open `GG/Backend/.env` and set `DB_USER` and `DB_PASSWORD` to your MySQL login.
 
-## 6. Build the Frontend
+Never commit `.env` to Git. It holds your passwords and keys.
 
-For local development, you do **not** need a production build — `npm run dev` runs Vite with hot reload.
+### Step 2: Create and fill the database
 
-For deployment / static hosting:
+Choose **one** option and run it from the project folder.
+
+**Option A: Docker**
+
 ```bash
-cd GG/Frontend
-npm run build           # outputs to GG/Frontend/build/
-# or
-npm run build:zip       # also produces build.zip for upload
+docker compose up -d --wait db
+docker compose cp database-import-all-in-one.sql db:/tmp/import.sql
+docker compose exec db sh -c "mysql -uroot --default-character-set=utf8mb4 languageexchangematchmaker < /tmp/import.sql"
 ```
-The Express backend serves the built `index.html` and `assets/` from `GG/Backend/src/public/` when present. To deploy locally, copy `build/` contents into `GG/Backend/src/public/`.
 
-## 7. Run the Application
+**Option B: your own MySQL**
 
-You will need **three terminals** running simultaneously.
+```bash
+mysql -u root -p -e "CREATE DATABASE languageexchangematchmaker CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+mysql -u root -p --default-character-set=utf8mb4 languageexchangematchmaker -e "source database-import-all-in-one.sql"
+```
 
-**Terminal 1 — Backend (port 8080):**
+### Step 3: Update the database to version 6.0.0
+
+From the project folder:
+
+```bash
+cd GG/Backend
+npm run migrate
+```
+
+Always do this **after** the import. Migrations fail on an empty database.
+
+### Step 4: Check the connection
+
+In the same folder:
+
+```bash
+npm run diagnose
+```
+
+You should see `Node OK` and `DB OK`.
+
+## 5. Run the application
+
+Local use needs no build step. Open **two terminals** in the project folder and leave both running.
+
+**Terminal 1: backend**
+
 ```bash
 cd GG/Backend
 npm start
 ```
 
-**Terminal 2 — Frontend (dev server, port 5173):**
+Wait for `Example app listening on port 8080`.
+
+**Terminal 2: frontend**
+
 ```bash
 cd GG/Frontend
 npm run dev
 ```
 
-**Terminal 3 — Socket.io chat (port 8800):**
-```bash
-cd GG/socket
-node index.js
-```
+Open **http://localhost:5173**, choose the sign-up option, and create an account and profile. You should arrive at the Home Dashboard.
 
-Open http://localhost:5173 in your browser.
+To check the backend separately, open http://localhost:8080/api/health and http://localhost:8080/api/db-health.
 
-## 8. Using AI / Video Features
+**To stop:** press `Ctrl+C` in each terminal. If you use Docker, also run `docker compose down` from the project folder. Your data is kept.
 
-### AI Chat Assistant (Gemini)
-1. Confirm `GEMINI_API_KEY` is set in `GG/Backend/.env` (see step 5).
-2. Restart the backend after changing the key.
-Without a valid key the assistant returns "Sorry! There was a backend error."
+**To start again later:** run `docker compose up -d --wait db` if you use Docker, then repeat this section. Do not import the database again.
 
-### Video Calls (Agora)
-1. Create a project at https://console.agora.io/ and copy the **App ID**. For token-secured channels also copy the **App Certificate**.
-2. In `GG/Backend/.env` set:
+**To test with two users:** use a normal window for one and a private window for the other. Tabs in the same window share a login.
+
+## 6. Turn on AI and video calls (optional)
+
+Open `GG/Backend/.env`, add the keys you need, save, and restart the backend.
+
+| Setting | Value |
+|---|---|
+| `GEMINI_API_KEY` | Your Google AI Studio key |
+| `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL` | Keep the values from `.env.example` |
+| `AGORA_APP_ID` | The App ID of your Agora project |
+| `AGORA_APP_CERTIFICATE` | The App Certificate, if your Agora project requires tokens |
+
+For local use, create your own Google key. The free quota is shared by every key in a Google project, so using the live site's key would use up its quota.
+
+Voice needs no key, but the AI Tutor does. Allow microphone access when the browser asks.
+
+## 7. Build for production
+
+Skip this section unless you are hosting LangMatch.
+
+1. From the project folder, build the frontend:
+
+   ```bash
+   cd GG/Frontend
+   npm run build
    ```
-   AGORA_APP_ID=your_app_id
-   AGORA_APP_CERTIFICATE=your_app_certificate   # optional; required if your project enforces tokens
+
+   The result is in `GG/Frontend/build/`.
+
+2. Copy the **contents** of `GG/Frontend/build/` into `GG/Backend/src/public/`. Create that folder if it does not exist. The backend then serves both the website and the API.
+
+3. Set these environment variables on the server, along with the `DB_*` settings and any keys from section 6:
+
+   | Variable | Value |
+   |---|---|
+   | `NODE_ENV` | `production` |
+   | `SESSION_SECRET` | A random string of at least 32 characters |
+   | `DB_SYNC_MODE` | `off` |
+
+   To generate a secret:
+
+   ```bash
+   node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
    ```
-3. Restart the backend. Calls run inside the SPA via the Agora Web SDK (no external app or invite link required).
+
+4. From the project folder, start the server:
+
+   ```bash
+   cd GG/Backend
+   npm run serve
+   ```
+
+Production needs HTTPS. Without it, login does not work and browsers block the microphone and camera.
+
+To try the built version on your own computer, do steps 1, 2, and 4 without setting `NODE_ENV`, then open http://localhost:8080.
+
+## 8. Update the live site
+
+The live site runs on Georgia Tech Plesk. You need Plesk access and the Georgia Tech VPN.
+
+Follow **[Build and deploy (Plesk)](docs/development.md#build-and-deploy-plesk)**, which has the server settings and full steps. In short:
+
+1. Build the frontend.
+2. Back up the database, uploaded files, and settings.
+3. Disable the app in Plesk.
+4. Pull and deploy the code, then upload the frontend build.
+5. Install libraries and run the migrations.
+6. Enable and restart the app, then check that it works.
+
+**Never import `database-import-all-in-one.sql` on the live site.** It would delete user data.
 
 ## 9. Troubleshooting
 
-| Symptom | Cause / Fix |
+### Installation
+
+| Problem | Solution |
 |---|---|
-| `db:migrate` fails with auth error | MySQL root has a password but `sequelize.config.cjs` has `null`. Either remove the password (`SET PASSWORD FOR 'root'@'localhost' = '';`) or edit the config file. |
-| `db:migrate` fails with "Unknown database" | The `languageexchangematchmaker` schema does not exist. Create it (see step 4.2). |
-| Backend won't start on port 8080 | Another process is using the port. Find and kill it: `lsof -t -i:8080 | xargs kill` (macOS/Linux). |
-| Frontend shows blank page in production | The Express SPA static dir (`GG/Backend/src/public/`) doesn't have your latest `index.html`/`assets/`. Re-run `npm run build` and copy `build/` contents in. |
-| AI Chat returns "Sorry! There was a backend error." | `GEMINI_API_KEY` missing/invalid in `.env`, or the free-tier daily quota was hit. Check Google AI Studio. |
-| Chat messages not delivered | Socket.io server (`GG/socket`) is not running, or the client URL doesn't match. The client expects `ws://localhost:8800`. |
-| `npm install` fails with peer-dep errors | Use `npm install --legacy-peer-deps` in `GG/Frontend`. |
-| Login fails on a deployed site | Check `GG/Frontend/public/config.js` — `API_BASE_URL` should be `''` when the same Node app serves both SPA and API; otherwise set the absolute backend URL. |
+| `npm ci` reports a peer dependency error in `GG/Frontend` | Use `npm ci --legacy-peer-deps`. |
+| npm reports an unsupported engine, or the backend fails with a syntax error | Run `node --version`. Install Node.js 22 if yours is older. |
+| `docker compose` cannot connect to Docker | Start Docker Desktop and wait until it is running. |
+| Docker says port 3306 is already in use | Another MySQL is running. Stop it, or use it with Option B in section 4. |
 
-## 10. Tutorial Resources
+### Database
 
-* Sequelize migrations — https://sequelize.org/docs/v6/other-topics/migrations/
-* React tutorial — https://react.dev/learn
-* React + Node + Express + MySQL walkthrough — https://www.bezkoder.com/react-node-express-mysql/
-* Vite docs — https://vite.dev/guide/
+| Problem | Solution |
+|---|---|
+| `Access denied for user` | Correct `DB_USER` and `DB_PASSWORD` in `GG/Backend/.env`. |
+| `No database user/password in environment` | Create `GG/Backend/.env` (section 4, step 1). |
+| `Unknown database` | Create the database (section 4, step 2). |
+| `ECONNREFUSED` on port 3306 | MySQL is not running. Start it, or run `docker compose up -d --wait db`. |
+| `npm run migrate` says a table does not exist | The database was empty. Import the SQL file, then migrate again. |
+| `npm run migrate` says a table already exists | The backend was started before migrating. On a **new local install only**, stop the backend, delete and recreate the database, then repeat section 4 from step 2. With Docker, `docker compose down -v` deletes the local database and all its data. |
+
+Do not run `db:migrate:undo` without naming a migration. It can erase every user's XP and level. See [Rolling back a migration](docs/development.md#rolling-back-a-migration-always-name-it).
+
+### Running the app
+
+| Problem | Solution |
+|---|---|
+| Port 8080 is already in use | Close the other program. On macOS or Linux, `lsof -i :8080` shows which one it is. |
+| The page opens, but login or sign-up cannot reach the server | Check that the backend is running and that http://localhost:8080/api/db-health works. |
+| `Refusing to start: SESSION_SECRET…` | `NODE_ENV` is `production`. Set a random `SESSION_SECRET` of at least 32 characters, or remove `NODE_ENV` for local use. |
+| Login does not last when running locally | Remove `NODE_ENV=production`. Production logins need HTTPS. |
+| The built site shows a blank or old page | Build again and copy the new contents of `build/` into `GG/Backend/src/public/`. |
+
+### AI, voice, and video
+
+| Problem | Solution |
+|---|---|
+| AI features are unavailable | Check `GEMINI_API_KEY`, then restart the backend. |
+| AI says a limit was reached | Wait for the daily limit to reset. The limit may be yours or the whole site's. |
+| The Gemini model is not found | Use the model names from `.env.example`. New Google projects cannot use `gemini-2.5-flash-lite`. |
+| The microphone button is disabled | Use Chrome, and allow the microphone in the browser's site settings. |
+| A video call does not connect | Check `AGORA_APP_ID` and `AGORA_APP_CERTIFICATE`, restart the backend, and allow the camera and microphone. |
+
+If your problem is not listed, open an issue in this repository. Include the command you ran, the full error message, your operating system, and your Node.js version. Remove any passwords or keys first.
