@@ -46,7 +46,7 @@ jobs:
       # VideoCallInvite has no migration yet (the server creates it with sync()). Create it before
       # the tests: creating it while another test file holds a transaction on useraccount hangs MySQL.
       - run: |
-          node -e"import('./src/models/index.js').then(async ({ default: db }) => { await db.VideoCallInvite.sync(); await db.sequelize.close(); })"
+          node -e "import('./src/models/index.js').then(async ({ default: db }) => { await db.VideoCallInvite.sync(); await db.sequelize.close(); })"
       - run: npm test
 
   frontend:
