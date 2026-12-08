@@ -54,50 +54,64 @@ describe('tutor scenario catalog', () => {
   });
 });
 
+// Other test files use the real catalog at the same time (docs/development.md, "Writing tests"),
+// and this migration rewrites and deletes all of it. So it runs against temporary copies of the
+// two tables, which only this file's single connection can see.
 describe('31seed-TutorScenario', { skip: !process.env.DB_HOST }, () => {
-  let db;
+  let sequelize;
   let queryInterface;
   const migration = require('../src/migrations/31seed-TutorScenario.cjs');
   const slugs = TUTOR_SCENARIOS.map((s) => s.slug);
 
+  const run = (sql, ...replacements) => sequelize.query(sql, { replacements });
+  const select = async (sql, ...replacements) => (await run(sql, ...replacements))[0];
+  const scenario = async (slug) => (await select('SELECT * FROM `TutorScenario` WHERE slug = ?', slug))[0];
+
   before(async () => {
-    ({ default: db } = await import('../src/models/index.js'));
-    queryInterface = db.sequelize.getQueryInterface();
+    const { default: db } = await import('../src/models/index.js');
+    const { database, username, password } = db.sequelize.config;
+    await db.sequelize.close();
+    // One connection that never idles out: temporary tables disappear with their connection.
+    sequelize = new db.Sequelize(database, username, password, {
+      ...db.sequelize.options,
+      pool: { max: 1, min: 1, idle: 600000 },
+    });
+    for (const table of ['TutorScenario', 'TutorSession']) {
+      await run(`CREATE TEMPORARY TABLE \`${table}Copy\` LIKE \`${table}\``);
+      await run(`ALTER TABLE \`${table}Copy\` RENAME TO \`${table}\``);
+    }
+    queryInterface = sequelize.getQueryInterface();
   });
 
   after(async () => {
-    await migration.up(queryInterface); // leave the catalog in place for the other tests
-    await db.sequelize.close().catch(() => {});
+    await sequelize?.close().catch(() => {});
   });
 
   it('running it again keeps exactly one row per slug and refreshes the text', async () => {
-    await db.TutorScenario.update({ title_en: 'stale' }, { where: { slug: 'cafe-order-ko' } });
     await migration.up(queryInterface);
+    await run("UPDATE `TutorScenario` SET title_en = 'stale' WHERE slug = 'cafe-order-ko'");
     await migration.up(queryInterface);
-    assert.equal(await db.TutorScenario.count({ where: { slug: slugs } }), 14);
-    const cafe = await db.TutorScenario.findOne({ where: { slug: 'cafe-order-ko' } });
+    assert.equal((await select('SELECT id FROM `TutorScenario` WHERE slug IN (?)', slugs)).length, 14);
+    const cafe = await scenario('cafe-order-ko');
     assert.equal(cafe.title_en, 'Ordering at a café');
     assert.equal(cafe.systemPrompt, TUTOR_SCENARIOS.find((s) => s.slug === 'cafe-order-ko').systemPrompt);
   });
 
   it('keeps a deactivated scenario off when it runs again', async () => {
-    await db.TutorScenario.update({ isActive: false }, { where: { slug: 'shopping-en' } });
+    await run("UPDATE `TutorScenario` SET isActive = 0 WHERE slug = 'shopping-en'");
     await migration.up(queryInterface);
-    assert.equal((await db.TutorScenario.findOne({ where: { slug: 'shopping-en' } })).isActive, false);
-    await db.TutorScenario.update({ isActive: true }, { where: { slug: 'shopping-en' } });
+    assert.equal(Boolean((await scenario('shopping-en')).isActive), false);
   });
 
   it('down deletes unused rows and deactivates rows a session still uses', async () => {
-    const used = await db.TutorScenario.findOne({ where: { slug: 'job-interview-en' } });
-    const user = await db.UserAccount.create({ email: `test+seed-${Date.now()}@example.com`, password: 'x', firstName: 'T', lastName: 'S' });
-    try {
-      await db.TutorSession.create({ userId: user.id, scenarioId: used.id, targetLanguage: 'English', proficiencyLevel: 'Fluent' });
-      await migration.down(queryInterface);
-      const left = await db.TutorScenario.findAll({ where: { slug: slugs }, raw: true });
-      assert.deepEqual(left.map((r) => [r.slug, Boolean(r.isActive)]), [['job-interview-en', false]]);
-    } finally {
-      await user.destroy(); // cascades to the session
-      await db.TutorScenario.destroy({ where: { slug: 'job-interview-en' } });
-    }
+    const used = await scenario('job-interview-en');
+    // The copy has no foreign keys, so no user row is needed (tutorTables.db.test.js covers RESTRICT).
+    await run(
+      "INSERT INTO `TutorSession` (userId, scenarioId, targetLanguage, proficiencyLevel) VALUES (1, ?, 'English', 'Fluent')",
+      used.id,
+    );
+    await migration.down(queryInterface);
+    const left = await select('SELECT slug, isActive FROM `TutorScenario`');
+    assert.deepEqual(left.map((r) => [r.slug, Boolean(r.isActive)]), [['job-interview-en', false]]);
   });
 });
