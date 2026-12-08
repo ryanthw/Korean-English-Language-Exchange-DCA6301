@@ -27,7 +27,6 @@ LangMatch is a web app that pairs Georgia Tech students learning Korean with Kor
 | [Detailed Design Document (PDF)](docs/LangMatch_Detailed_Design_Document_v2.pdf) | Understand the architecture, data design, and security design |
 | [Developer documentation](docs/README.md) | Find the feature specs, API, data model, and test instructions |
 | [Build and deploy (Plesk)](docs/development.md#build-and-deploy-plesk) | Update the live site on Georgia Tech hosting |
-| [Version 5 design document (PDF)](DCC-6118_Detailed%20Design.pdf) | Look up the previous team's design |
 
 ---
 
